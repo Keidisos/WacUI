@@ -61,15 +61,21 @@ Two top-bar features rely on APIs Windows uses internally but does not document.
     "ShowDate": true,        // "15 déc."
     "CustomFormat": null     // .NET format string overriding the options above, e.g. "dddd d MMMM HH:mm"
   },
+  "TopBar": {
+    "AutoHide": true         // overlap mode (see below); false reserves the bar's space
+  },
   "Dock": {
-    "IconSize": 48,          // DIP, 32 to 96
+    "IconSize": 40,          // DIP, 24 to 96
     "Magnification": true,   // grow icons under the pointer
-    "MagnifiedSize": 80      // DIP, size of the icon under the pointer
+    "MagnifiedSize": 64,     // DIP, size of the icon under the pointer
+    "AutoHide": true         // overlap mode (see below); false reserves the Dock's space
   }
 }
 ```
 
-The Dock content lives in `%LOCALAPPDATA%\WacUI\dock.json`. It is filled once from the apps pinned to the Windows taskbar, then managed from the Dock: drag icons to reorder them, drag one off the Dock to remove it, drop an `.exe` or `.lnk` on it to add one, or use the right-click menu.
+Overlap mode (the default): each bar stays on screen while no window overlaps it, slides away when one does (a maximised window, or one dragged over it), and comes back while the pointer rests on its screen edge: the top edge for the menu bar, the bottom edge under the Dock. The two bars work independently.
+
+The Dock content lives in `%LOCALAPPDATA%\WacUI\dock.json`. It is filled once from the apps pinned to the Windows taskbar, then managed from the Dock: drag icons to reorder them, drag one off the Dock to remove it, drop an `.exe` or `.lnk` on it to add one, or use the right-click menu. Running apps can be dragged into place too, which keeps them in the Dock.
 
 Debug builds accept `--simulate-crash=ui` or `--simulate-crash=thread` to check that the crash handlers log the error and restore the taskbar:
 ```powershell
