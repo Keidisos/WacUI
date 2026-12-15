@@ -6,7 +6,7 @@
 | 1 | TopBar de base | ✅ terminée (PR #2) |
 | 2 | Indicateurs système | ✅ terminée (PR #3) |
 | 3 | Dock | ✅ terminée (PR #4) |
-| 4 | Launchpad et intégration | ⏳ |
+| 4 | Launchpad et intégration | 🚧 en validation |
 | 5 | Réglages et finitions | ⏳ |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
@@ -105,11 +105,25 @@ Branche `feat/phase-N` → commits Conventional Commits → `dotnet build` et `d
 
 
 ## Phase 4 — Launchpad et intégration
-- 📸 **Prendre un snapshot de la VM avant de commencer.**
 - Launchpad : grille plein écran (Start Menu ProgramData + AppData, applications UWP via `shell:AppsFolder`), recherche, Échap pour fermer.
-- Masquage de la barre des tâches Windows : état initial sauvegardé dans `HKCU\Software\WacUI`, `ABM_SETSTATE` (auto-hide), masquage de `Shell_TrayWnd` / `Shell_SecondaryTrayWnd`, ré-application après un redémarrage d'Explorer (`TaskbarCreated`), restauration garantie. ⚠ À confirmer avec l'utilisateur : combinaison auto-hide et `ShowWindow(SW_HIDE)`, une approche répandue mais non officielle.
+- Masquage de la barre des tâches Windows : état initial sauvegardé dans `HKCU\Software\WacUI`, `ABM_SETSTATE` (auto-hide), masquage de `Shell_TrayWnd` / `Shell_SecondaryTrayWnd`, ré-application après un redémarrage d'Explorer (`TaskbarCreated`), restauration garantie.
 - Multi-écrans (une TopBar par écran, en option ; Dock sur l'écran principal), changements de DPI et d'écran à chaud (`WM_DPICHANGED`, `WM_DISPLAYCHANGE`).
 - `WacUI.exe --restore-taskbar` (réutilisé par l'installeur).
+
+**Réalisé**
+- 📸 Snapshot de la VM pris avant de commencer.
+- **Barre des tâches Windows** (méthode validée avec l'utilisateur : auto-hide + `ShowWindow(SW_HIDE)`, approche répandue mais non officielle) :
+  - le réglage « masquer automatiquement » d'origine est lu (`ABM_GETSTATE`) et sauvegardé dans `HKCU\Software\WacUI\TaskbarInitialAutoHide` avant tout changement ; une valeur déjà présente (WacUI tué au lancement précédent) n'est pas écrasée ;
+  - auto-hide activé (`ABM_SETSTATE`), puis `Shell_TrayWnd` et chaque `Shell_SecondaryTrayWnd` masqués ;
+  - restauration (réglage d'origine, fenêtres réaffichées, valeur effacée) à la fermeture, sur exception non gérée, à la fin de session, et par `WacUI.exe --restore-taskbar` ou `tools/restore-taskbar.ps1` ;
+  - si Windows réaffiche la barre, le hook WinEvent existant la remasque (regroupement sur 300 ms, au plus 10 fois en 30 s pour ne jamais boucler) ; après un redémarrage d'Explorer (`TaskbarCreated`), la barre est remasquée et les AppBars réenregistrées ;
+  - réglage `Taskbar.HideWindowsTaskbar` (true par défaut) ; logique dans `TaskbarGuard` (Core), testée avec des doubles.
+- **Launchpad** : bouton à gauche du Dock, fenêtre plein écran avec fond Acrylic et grille des applications de `shell:AppsFolder` (raccourcis du menu Démarrer et applications Store, ~80 applications en ~300 ms sur la VM). Désinstalleurs, liens web et documents filtrés. Recherche insensible aux accents (début du nom, puis début d'un mot, puis contenu) ; Entrée lance le premier résultat ; Échap efface puis ferme ; un clic sur le fond ou la perte du focus ferme. ⚠ Sur la VM, le fond reste gris uni (pas d'accélération 3D) : le flou est à vérifier sur le PC principal.
+- **Animation de réduction vers le Dock** (`Dock.MinimizeToDock`, true par défaut) : `RegisterShellHookWindow` + `HSHELL_GETMINRECT` (API « not intended for general use »), isolée dans `ShellHook` ; le rectangle de l'icône n'est écrit que si la mémoire pointée est valide et inscriptible.
+- **Multi-écrans** : `TopBar.AllMonitors` (false par défaut) ouvre une TopBar sur chaque écran secondaire, chacune dans sa propre portée DI, et suit le branchement et le débranchement des écrans. Le Dock reste sur l'écran principal. Non testable sur la VM (un seul écran) : à vérifier sur le PC principal.
+- **DPI à chaud** : chaque barre prend sa hauteur selon le DPI de son écran ; le Dock recharge ses icônes à la bonne taille en pixels quand l'échelle change.
+- `WacUI.exe --restore-taskbar` : demande l'arrêt de WacUI (8 s, puis arrêt forcé) et restaure la barre des tâches ; prévu pour l'installeur.
+- Vérifié sur la VM : arrêt normal, `--restore-taskbar`, crash simulé, arrêt forcé suivi de `restore-taskbar.ps1`. Dans tous les cas, la barre des tâches revient avec son réglage d'origine.
 
 ## Phase 5 — Réglages et finitions
 - Fenêtre Réglages : position et taille du Dock, grossissement, masquage automatique, format de l'heure, TopBar sur tous les écrans, démarrage avec Windows (clé `HKCU\...\Run`, seulement si l'utilisateur l'active). Persistance dans `%LOCALAPPDATA%\WacUI\settings.json`.
