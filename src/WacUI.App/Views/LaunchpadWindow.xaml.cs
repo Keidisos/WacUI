@@ -27,10 +27,17 @@ public partial class LaunchpadWindow : Window
     private static readonly Duration OpenDuration = new(TimeSpan.FromMilliseconds(180));
     private static readonly Duration CloseDuration = new(TimeSpan.FromMilliseconds(120));
 
+    /// <summary>
+    /// Clicking the Dock button while the panel is open first deactivates the panel (it closes),
+    /// then delivers the click: a toggle this soon after that closing must not reopen it.
+    /// </summary>
+    private static readonly TimeSpan ReopenGuard = TimeSpan.FromMilliseconds(400);
+
     private readonly LaunchpadViewModel _vm;
     private readonly ILogger<LaunchpadWindow> _logger;
     private nint _hwnd;
     private bool _closing;
+    private DateTime _deactivatedAtUtc = DateTime.MinValue;
 
     public LaunchpadWindow(LaunchpadViewModel vm, ILogger<LaunchpadWindow> logger)
     {
@@ -41,7 +48,15 @@ public partial class LaunchpadWindow : Window
         AppGrid.Width = Columns * TileWidth;
 
         SourceInitialized += OnSourceInitialized;
-        Deactivated += (_, _) => CloseLaunchpad("switched away");
+        Deactivated += (_, _) =>
+        {
+            if (IsOpen)
+            {
+                _deactivatedAtUtc = DateTime.UtcNow;
+            }
+
+            CloseLaunchpad("switched away");
+        };
         PreviewKeyDown += OnKeyDown;
         SearchBox.TextChanged += (_, _) =>
             Placeholder.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -55,6 +70,11 @@ public partial class LaunchpadWindow : Window
         if (IsOpen)
         {
             CloseLaunchpad("toggled");
+        }
+        else if (DateTime.UtcNow - _deactivatedAtUtc < ReopenGuard)
+        {
+            // The click on the Dock button already closed it (deactivation).
+            _logger.LogDebug("Launchpad toggle ignored: just closed by the same click");
         }
         else
         {

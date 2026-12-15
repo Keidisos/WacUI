@@ -35,8 +35,12 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     private const double ReservedGap = 4;
     private const double DragThreshold = 6;
 
-    /// <summary>Height of the bottom-edge strip that brings the hidden Dock back, in physical pixels.</summary>
-    private const int RevealEdgePixels = 2;
+    /// <summary>
+    /// Height of the bottom-edge strip that brings the hidden Dock back, in DIP. Taller than the
+    /// top bar's: the pointer does not always reach the last pixel row (VM windows, some
+    /// touchpads), while the top row always maps to 0.
+    /// </summary>
+    private const double RevealEdgeDip = 6;
 
     private const int WM_ACTIVATE = 0x0006;
     private const int WM_SETTINGCHANGE = 0x001A;
@@ -352,7 +356,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     /// <summary>The (magnified) icons and everything below them, down to the screen edge.</summary>
     PixelRect IAutoHideSurface.KeepZone => KeepZone;
 
-    PixelRect IAutoHideSurface.EdgeZone => new(_shown.Left, _monitor.Bottom - RevealEdgePixels, _shown.Right, _monitor.Bottom);
+    PixelRect IAutoHideSurface.EdgeZone => new(_shown.Left, _monitor.Bottom - Math.Max(2, Px(RevealEdgeDip)), _shown.Right, _monitor.Bottom);
 
     bool IAutoHideSurface.IsBusy => _dragged is not null || _menuOpen;
 

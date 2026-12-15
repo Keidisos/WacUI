@@ -48,6 +48,7 @@ public sealed class AutoHideController
     private bool _running;
     private bool _suspended;
     private bool _covered;
+    private bool _pointerAtEdge;
 
     // Slide animation (0 = shown, 1 = hidden).
     private double _progress;
@@ -138,6 +139,12 @@ public sealed class AutoHideController
             _surface.EdgeZone.Contains(x, y),
             _surface.KeepZone.Contains(x, y),
             _surface.IsBusy);
+
+        if (input.PointerAtEdge != _pointerAtEdge)
+        {
+            _pointerAtEdge = input.PointerAtEdge;
+            _logger.LogDebug("{Bar}: pointer {State} the reveal edge at ({X},{Y})", _name, _pointerAtEdge ? "on" : "off", x, y);
+        }
 
         var wasVisible = _policy.IsVisible;
         var now = _clock.Elapsed;
