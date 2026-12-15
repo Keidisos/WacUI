@@ -442,6 +442,18 @@ public partial class DockWindow : Window, IAutoHideSurface
         menu.PlacementTarget = container;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
         menu.VerticalOffset = -6;
+        menu.Opened += (_, _) =>
+        {
+            // The Dock never activates, so its menu would not be told about clicks elsewhere
+            // (no mouse capture for a background window) and would stay open. Bring the menu
+            // to the foreground, which Windows allows right after the click on WacUI: clicking
+            // outside then closes it, and the keyboard works (arrows, Enter, Esc).
+            if (PresentationSource.FromVisual(menu) is HwndSource source)
+            {
+                WindowInfo.TryActivate(source.Handle);
+                menu.Focus();
+            }
+        };
         menu.Closed += (_, _) =>
         {
             _menuOpen = false;
