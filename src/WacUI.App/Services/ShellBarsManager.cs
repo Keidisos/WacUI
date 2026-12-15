@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using WacUI.Core.Settings;
 using WacUI.Interop;
+using WacUI.Themes;
 using WacUI.Views;
 
 namespace WacUI.Services;
@@ -110,6 +111,9 @@ public sealed class ShellBarsManager : IDisposable
 
         Sync();
         _logger.LogInformation("Bars rebuilt after a settings change (top bars: {TopBars}, Docks: {Docks})", topBars, docks);
+#if DEBUG
+        ReportLeaks();
+#endif
     }
 
     private Window? Find(Kind kind, string? device) =>
@@ -170,6 +174,7 @@ public sealed class ShellBarsManager : IDisposable
             : scope.ServiceProvider.GetRequiredService<DockWindow>();
         ((IShellBar)window).RecreateRequested += (_, _) => ScheduleRecreate(kind, device, window);
         _bars[(kind, device)] = (scope, window);
+        Motion.FadeIn(window);
         window.Show();
     }
 
@@ -182,7 +187,28 @@ public sealed class ShellBarsManager : IDisposable
 
         bar.Window.Close();
         bar.Scope.Dispose();
+#if DEBUG
+        _closed.Add((key.Kind, new WeakReference(bar.Window), new WeakReference(bar.Scope)));
+#endif
     }
+
+#if DEBUG
+    private readonly List<(Kind Kind, WeakReference Window, WeakReference Scope)> _closed = [];
+
+    /// <summary>Debug: closed bars must be collectable; one still alive is held by a subscription.</summary>
+    private void ReportLeaks()
+    {
+        Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            var alive = _closed.Where(c => c.Window.IsAlive).ToList();
+            _logger.LogDebug("Leak check: {Alive} of {Closed} closed bars still in memory ({Kinds}); managed heap {Heap:N0} KB",
+                alive.Count, _closed.Count, string.Join(", ", alive.Select(a => a.Kind)), GC.GetTotalMemory(false) / 1024);
+        }, DispatcherPriority.ApplicationIdle);
+    }
+#endif
 
     private void ScheduleRecreate(Kind kind, string? device, Window window)
     {

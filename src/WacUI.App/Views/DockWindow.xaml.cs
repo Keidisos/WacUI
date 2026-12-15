@@ -12,6 +12,7 @@ using WacUI.Core.Dock;
 using WacUI.Core.Settings;
 using WacUI.Interop;
 using WacUI.Services;
+using WacUI.Themes;
 using WacUI.ViewModels;
 
 namespace WacUI.Views;
@@ -527,6 +528,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
 
             _autoHide?.Evaluate();
         };
+        menu.Opened += (_, _) => Motion.Appear(menu, Motion.Slide); // rises from the Dock
         _menuOpen = true;
         menu.IsOpen = true;
         e.Handled = true;

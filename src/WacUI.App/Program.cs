@@ -27,6 +27,12 @@ public static class Program
                 return RestoreTaskbarCommand.Run(log);
             }
 
+            if (CatalogCommand.IsRequested(args))
+            {
+                // Launchpad helper process: no single instance, no shell crash handlers.
+                return CatalogCommand.Run(args, paths, log);
+            }
+
             // After "Restart WacUI", the previous instance may still be closing: wait for it.
             var restarted = args.Contains(Services.AppLifetime.RestartedArgument, StringComparer.OrdinalIgnoreCase);
             using var instance = new SingleInstance(AppIdentity.SingleInstanceMutexName,

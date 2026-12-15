@@ -21,6 +21,9 @@ public sealed class AppPaths
     /// <summary>Dock content (pinned apps).</summary>
     public string DockFile => Path.Combine(Root, "dock.json");
 
+    /// <summary>Launchpad catalog and icons, written by the helper process (WacUI.exe --catalog).</summary>
+    public string LaunchpadCacheDirectory => Path.Combine(Root, "cache", "launchpad");
+
     /// <summary>Serilog rolling-file pattern; the date is inserted before the extension.</summary>
     public string LogFilePattern => Path.Combine(LogsDirectory, "wacui-.log");
 

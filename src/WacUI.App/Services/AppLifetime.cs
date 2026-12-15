@@ -11,7 +11,7 @@ public sealed class AppLifetime(ILogger<AppLifetime> logger)
     public const string RestartedArgument = "--restarted";
 
     // One-shot debug switches that must not run again after a restart.
-    private static readonly string[] OneShotPrefixes = [RestartedArgument, "--simulate-crash", "--open-"];
+    private static readonly string[] OneShotPrefixes = [RestartedArgument, "--simulate-crash", "--open-", "--launchpad-cycle"];
 
     public void Quit(string from)
     {

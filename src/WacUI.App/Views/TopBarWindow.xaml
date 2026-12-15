@@ -215,7 +215,6 @@
                IsOpen="{Binding IsMenuOpen, Mode=TwoWay}"
                Placement="Bottom"
                PlacementTarget="{Binding ElementName=LogoButton}"
-               PopupAnimation="Fade"
                StaysOpen="False"
                VerticalOffset="6">
             <Border MinWidth="250" Style="{StaticResource PopupCard}">
@@ -288,7 +287,6 @@
                IsOpen="{Binding IsTrayOpen, Mode=TwoWay}"
                Placement="Bottom"
                PlacementTarget="{Binding ElementName=TrayButton}"
-               PopupAnimation="Fade"
                StaysOpen="False"
                VerticalOffset="6">
             <Border Padding="4" Style="{StaticResource PopupCard}">
@@ -335,7 +333,6 @@
                IsOpen="{Binding Bluetooth.IsOpen, Mode=TwoWay}"
                Placement="Bottom"
                PlacementTarget="{Binding ElementName=BluetoothButton}"
-               PopupAnimation="Fade"
                StaysOpen="False"
                VerticalOffset="6">
             <Border Style="{StaticResource PopupCard}">
@@ -349,7 +346,6 @@
                IsOpen="{Binding Network.IsOpen, Mode=TwoWay}"
                Placement="Bottom"
                PlacementTarget="{Binding ElementName=NetworkButton}"
-               PopupAnimation="Fade"
                StaysOpen="False"
                VerticalOffset="6">
             <Border Style="{StaticResource PopupCard}">
@@ -363,7 +359,6 @@
                IsOpen="{Binding Sound.IsOpen, Mode=TwoWay}"
                Placement="Bottom"
                PlacementTarget="{Binding ElementName=SoundButton}"
-               PopupAnimation="Fade"
                StaysOpen="False"
                VerticalOffset="6">
             <Border Style="{StaticResource PopupCard}">
@@ -377,7 +372,6 @@
                IsOpen="{Binding Battery.IsOpen, Mode=TwoWay}"
                Placement="Bottom"
                PlacementTarget="{Binding ElementName=BatteryButton}"
-               PopupAnimation="Fade"
                StaysOpen="False"
                VerticalOffset="6">
             <Border Style="{StaticResource PopupCard}">
@@ -393,7 +387,6 @@
                IsOpen="{Binding IsCalendarOpen, Mode=TwoWay}"
                Placement="Bottom"
                PlacementTarget="{Binding ElementName=ClockButton}"
-               PopupAnimation="Fade"
                StaysOpen="False"
                VerticalOffset="6">
             <Border Padding="10,8,10,10" Style="{StaticResource PopupCard}">

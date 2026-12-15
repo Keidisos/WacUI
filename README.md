@@ -20,7 +20,7 @@ src/WacUI.App/          WPF app (WacUI.exe): windows, views, view models, hostin
 src/WacUI.Core/         services, models and interfaces (no UI)
 src/WacUI.Interop/      Win32 / DWM / AppBar / Shell interop (CsWin32)
 tests/WacUI.Core.Tests/ xUnit tests
-tools/                  dev scripts (run, stop, screenshot, taskbar restore)
+tools/                  dev scripts (run, stop, screenshot, taskbar restore, perf)
 docs/                   roadmap and setup guide
 ```
 
@@ -31,6 +31,7 @@ dotnet test                                        # unit tests
 powershell -File tools/run-dev.ps1                 # build, stop the previous instance, start WacUI in the background
 powershell -File tools/run-dev.ps1 -Stop           # stop WacUI (clean exit, taskbar restored)
 powershell -File tools/screenshot.ps1 [path]       # full-screen PNG, default .\artifacts\screen.png
+powershell -File tools/perf.ps1 [-Seconds 30]      # CPU, memory, handles and GDI/USER objects of WacUI (average and peak)
 ```
 
 Logs are written to `%LOCALAPPDATA%\WacUI\logs` (one file per day, 7 days kept).
@@ -83,7 +84,7 @@ Open **Settings…** from the WacUI menu (the W logo): every option below is the
 
 While WacUI runs, the Windows taskbar is hidden: its "automatically hide" setting is turned on (your original setting is saved first in `HKCU\Software\WacUI`) and its windows are hidden on every monitor. Everything is put back when WacUI exits, crashes or the session ends, and the taskbar is hidden again if Explorer restarts. `WacUI.exe --restore-taskbar` stops WacUI and restores the taskbar (the installer uses it).
 
-The **Launchpad** button, on the left of the Dock, opens a panel above the Dock, like the Windows 11 Start menu, with every Start menu app, Store apps included. Type to search (accents are ignored), press Enter to open the first result, and press Esc or click anywhere else to close it.
+The **Launchpad** button, on the left of the Dock, opens a panel above the Dock, like the Windows 11 Start menu, with every Start menu app, Store apps included. Type to search (accents are ignored), press Enter to open the first result, and press Esc or click anywhere else to close it. The app list and icons are prepared by a short-lived helper process (`WacUI.exe --catalog`) and cached in `%LOCALAPPDATA%\WacUI\cache\launchpad`: the panel opens at once from the cache, which is refreshed in the background. Extracting Store app icons loads a large part of the Windows XAML stack, which would otherwise stay in WacUI's memory.
 
 The **chevron** on the right of the top bar lists the icons of the apps running in the background, like the arrow of the Windows taskbar. Click, double-click and right-click work as on the taskbar.
 
