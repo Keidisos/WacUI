@@ -1,0 +1,116 @@
+using System.Globalization;
+using System.Windows;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using WacUI.Core.Clock;
+using WacUI.Core.Session;
+using WacUI.Core.Settings;
+using WacUI.Services;
+
+namespace WacUI.ViewModels;
+
+public sealed partial class TopBarViewModel : ObservableObject, IDisposable
+{
+    private readonly ClockService _clock;
+    private readonly ClockSettings _clockSettings;
+    private readonly ForegroundAppService _foreground;
+    private readonly ISessionActions _sessionActions;
+    private readonly DialogService _dialogs;
+    private readonly ILogger<TopBarViewModel> _logger;
+
+    [ObservableProperty]
+    private string _activeAppName = string.Empty;
+
+    [ObservableProperty]
+    private string _clockText = string.Empty;
+
+    [ObservableProperty]
+    private string _clockTooltip = string.Empty;
+
+    [ObservableProperty]
+    private bool _isMenuOpen;
+
+    [ObservableProperty]
+    private bool _isCalendarOpen;
+
+    public TopBarViewModel(
+        ClockService clock,
+        AppSettings settings,
+        ForegroundAppService foreground,
+        ISessionActions sessionActions,
+        DialogService dialogs,
+        CalendarViewModel calendar,
+        ILogger<TopBarViewModel> logger)
+    {
+        _clock = clock;
+        _clockSettings = settings.Clock;
+        _foreground = foreground;
+        _sessionActions = sessionActions;
+        _dialogs = dialogs;
+        _logger = logger;
+        Calendar = calendar;
+
+        _clock.Tick += (_, now) => OnUiThread(() => UpdateClock(now));
+        _foreground.Changed += (_, name) => ActiveAppName = name;
+    }
+
+    public CalendarViewModel Calendar { get; }
+
+    /// <summary>Call on the UI thread once the window exists.</summary>
+    public void Start()
+    {
+        UpdateClock(_clock.Now);
+        _clock.Start(_clockSettings.ShowSeconds);
+        _foreground.Start();
+        ActiveAppName = _foreground.CurrentName;
+    }
+
+    partial void OnIsCalendarOpenChanged(bool value)
+    {
+        if (value)
+        {
+            Calendar.ShowToday();
+        }
+    }
+
+    [RelayCommand]
+    private void ShowAbout()
+    {
+        IsMenuOpen = false;
+        _dialogs.ShowAbout();
+    }
+
+    [RelayCommand]
+    private void RunSessionAction(SessionAction action)
+    {
+        IsMenuOpen = false;
+        if (SessionActionInfo.RequiresConfirmation(action) && !_dialogs.ConfirmSessionAction(action))
+        {
+            _logger.LogInformation("Session action {Action} cancelled by the user", action);
+            return;
+        }
+        _sessionActions.Execute(action);
+    }
+
+    [RelayCommand]
+    private void Quit()
+    {
+        IsMenuOpen = false;
+        _logger.LogInformation("Quit requested from the WacUI menu");
+        Application.Current.Shutdown();
+    }
+
+    private void UpdateClock(DateTimeOffset now)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        ClockText = ClockFormatter.Format(now.DateTime, _clockSettings, culture);
+        var full = now.DateTime.ToString("D", culture);
+        ClockTooltip = full.Length > 0 ? char.ToUpper(full[0], culture) + full[1..] : full;
+    }
+
+    private static void OnUiThread(Action action) =>
+        Application.Current?.Dispatcher.BeginInvoke(action);
+
+    public void Dispose() => _foreground.Dispose();
+}

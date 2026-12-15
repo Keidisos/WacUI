@@ -1,0 +1,144 @@
+<Window x:Class="WacUI.Views.TopBarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:conv="clr-namespace:WacUI.Converters"
+        xmlns:session="clr-namespace:WacUI.Core.Session;assembly=WacUI.Core"
+        xmlns:views="clr-namespace:WacUI.Views"
+        xmlns:vm="clr-namespace:WacUI.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:TopBarViewModel}"
+        Title="WacUI TopBar"
+        Height="28"
+        Width="1280"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        AllowsTransparency="False"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        UseLayoutRounding="True">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0"
+                      CornerRadius="0"
+                      GlassFrameThickness="-1"
+                      ResizeBorderThickness="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <conv:InverseBooleanConverter x:Key="Not" />
+    </Window.Resources>
+
+    <Grid x:Name="Root" Background="{DynamicResource Bar.Background}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left: WacUI menu + active application -->
+        <StackPanel Grid.Column="0" Margin="8,0,0,0" Orientation="Horizontal">
+            <ToggleButton x:Name="LogoButton"
+                          Padding="10,0"
+                          AutomationProperties.Name="Menu WacUI"
+                          IsChecked="{Binding IsMenuOpen, Mode=TwoWay}"
+                          IsHitTestVisible="{Binding IsOpen, ElementName=MenuPopup, Converter={StaticResource Not}}"
+                          Style="{StaticResource BarToggle}">
+                <Path Width="15"
+                      Height="14"
+                      Data="{StaticResource LogoGeometry}"
+                      Stretch="Uniform"
+                      Stroke="{DynamicResource Bar.Foreground}"
+                      StrokeEndLineCap="Round"
+                      StrokeLineJoin="Round"
+                      StrokeStartLineCap="Round"
+                      StrokeThickness="2" />
+            </ToggleButton>
+
+            <TextBlock Margin="8,0,0,0"
+                       AutomationProperties.AutomationId="ActiveAppName"
+                       FontWeight="SemiBold"
+                       Style="{StaticResource BarText}"
+                       Text="{Binding ActiveAppName}"
+                       TextTrimming="CharacterEllipsis"
+                       MaxWidth="420" />
+        </StackPanel>
+
+        <!-- Right: status items (phase 2) + clock -->
+        <StackPanel Grid.Column="2" Margin="0,0,8,0" Orientation="Horizontal">
+            <ToggleButton x:Name="ClockButton"
+                          AutomationProperties.Name="Horloge"
+                          IsChecked="{Binding IsCalendarOpen, Mode=TwoWay}"
+                          IsHitTestVisible="{Binding IsOpen, ElementName=CalendarPopup, Converter={StaticResource Not}}"
+                          Style="{StaticResource BarToggle}"
+                          ToolTip="{Binding ClockTooltip}">
+                <TextBlock AutomationProperties.AutomationId="ClockText"
+                           Style="{StaticResource BarText}"
+                           Text="{Binding ClockText}" />
+            </ToggleButton>
+        </StackPanel>
+
+        <!-- WacUI menu -->
+        <Popup x:Name="MenuPopup"
+               AllowsTransparency="True"
+               HorizontalOffset="-12"
+               IsOpen="{Binding IsMenuOpen, Mode=TwoWay}"
+               Placement="Bottom"
+               PlacementTarget="{Binding ElementName=LogoButton}"
+               PopupAnimation="Fade"
+               StaysOpen="False"
+               VerticalOffset="6">
+            <Border MinWidth="250" Style="{StaticResource PopupCard}">
+                <StackPanel>
+                    <Button Command="{Binding ShowAboutCommand}" Content="À propos de WacUI" Style="{StaticResource MenuEntry}" />
+                    <Border Style="{StaticResource MenuSeparator}" />
+                    <Button Content="Réglages…" IsEnabled="False" Style="{StaticResource MenuEntry}" />
+                    <Border Style="{StaticResource MenuSeparator}" />
+                    <Button Command="{Binding RunSessionActionCommand}"
+                            CommandParameter="{x:Static session:SessionAction.Sleep}"
+                            Content="Suspendre l'activité"
+                            Style="{StaticResource MenuEntry}" />
+                    <Button Command="{Binding RunSessionActionCommand}"
+                            CommandParameter="{x:Static session:SessionAction.Restart}"
+                            Content="Redémarrer…"
+                            Style="{StaticResource MenuEntry}" />
+                    <Button Command="{Binding RunSessionActionCommand}"
+                            CommandParameter="{x:Static session:SessionAction.ShutDown}"
+                            Content="Éteindre…"
+                            Style="{StaticResource MenuEntry}" />
+                    <Border Style="{StaticResource MenuSeparator}" />
+                    <Button Command="{Binding RunSessionActionCommand}"
+                            CommandParameter="{x:Static session:SessionAction.Lock}"
+                            Content="Verrouiller l'écran"
+                            Style="{StaticResource MenuEntry}"
+                            Tag="⊞ L" />
+                    <Button Command="{Binding RunSessionActionCommand}"
+                            CommandParameter="{x:Static session:SessionAction.SignOut}"
+                            Content="Se déconnecter…"
+                            Style="{StaticResource MenuEntry}" />
+                    <Border Style="{StaticResource MenuSeparator}" />
+                    <Button Command="{Binding QuitCommand}" Content="Quitter WacUI" Style="{StaticResource MenuEntry}" />
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- Calendar -->
+        <Popup x:Name="CalendarPopup"
+               AllowsTransparency="True"
+               HorizontalOffset="-12"
+               IsOpen="{Binding IsCalendarOpen, Mode=TwoWay}"
+               Placement="Bottom"
+               PlacementTarget="{Binding ElementName=ClockButton}"
+               PopupAnimation="Fade"
+               StaysOpen="False"
+               VerticalOffset="6">
+            <Border Padding="10,8,10,10" Style="{StaticResource PopupCard}">
+                <views:CalendarView DataContext="{Binding Calendar}" />
+            </Border>
+        </Popup>
+    </Grid>
+</Window>

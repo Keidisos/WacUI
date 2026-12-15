@@ -1,0 +1,41 @@
+<Window x:Class="WacUI.Views.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="À propos de WacUI"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="True"
+        SizeToContent="WidthAndHeight"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" GlassFrameThickness="-1" ResizeBorderThickness="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Border Width="300"
+            Padding="28,26,28,20"
+            Background="{DynamicResource Dialog.Background}"
+            TextElement.FontFamily="{StaticResource UiFont}"
+            TextElement.Foreground="{DynamicResource Popup.Foreground}"
+            TextOptions.TextFormattingMode="Display">
+        <StackPanel>
+            <Border Width="64" Height="64" HorizontalAlignment="Center" Background="{DynamicResource Accent}" CornerRadius="16">
+                <Path Width="34" Height="30" Data="{StaticResource LogoGeometry}" Stretch="Uniform"
+                      Stroke="{DynamicResource Accent.Foreground}" StrokeThickness="2.4"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+            </Border>
+            <TextBlock Margin="0,14,0,2" HorizontalAlignment="Center" FontSize="20" FontWeight="SemiBold" Text="WacUI" />
+            <TextBlock x:Name="VersionText" HorizontalAlignment="Center" FontSize="12" Foreground="{DynamicResource Popup.Secondary}" />
+            <TextBlock Margin="0,14,0,6" HorizontalAlignment="Center" FontSize="13" TextAlignment="Center" TextWrapping="Wrap"
+                       Text="Barre de menus et Dock façon macOS pour Windows 11." />
+            <TextBlock HorizontalAlignment="Center" FontSize="12">
+                <Hyperlink NavigateUri="https://github.com/Keidisos/WacUI" RequestNavigate="OnRequestNavigate"
+                           Foreground="{DynamicResource Accent}">github.com/Keidisos/WacUI</Hyperlink>
+            </TextBlock>
+            <Button Margin="0,20,0,0" HorizontalAlignment="Center" Click="OnClose" Content="OK"
+                    IsCancel="True" IsDefault="True" Style="{StaticResource PrimaryDialogButton}" />
+        </StackPanel>
+    </Border>
+</Window>

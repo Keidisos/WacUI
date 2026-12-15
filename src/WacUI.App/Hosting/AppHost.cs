@@ -3,8 +3,15 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
 using WacUI.Core;
+using WacUI.Core.Apps;
+using WacUI.Core.Clock;
 using WacUI.Core.Lifetime;
+using WacUI.Core.Session;
+using WacUI.Core.Settings;
 using WacUI.Core.Taskbar;
+using WacUI.Core.Theme;
+using WacUI.Services;
+using WacUI.Themes;
 using WacUI.ViewModels;
 using WacUI.Views;
 
@@ -23,14 +30,32 @@ internal static class AppHost
         builder.Logging.ClearProviders();
         builder.Services.AddSerilog();
 
+        var services = builder.Services;
+
         // Core
-        builder.Services.AddSingleton(paths);
-        builder.Services.AddSingleton<ITaskbarGuard, NullTaskbarGuard>();
-        builder.Services.AddSingleton(_ => new ShutdownSignal(AppIdentity.ShutdownEventName));
+        services.AddSingleton(paths);
+        services.AddSingleton(DevOptions.Parse(args));
+        services.AddSingleton<ITaskbarGuard, NullTaskbarGuard>();
+        services.AddSingleton(_ => new ShutdownSignal(AppIdentity.ShutdownEventName));
+        services.AddSingleton(sp => new SettingsStore(paths.SettingsFile, sp.GetRequiredService<ILogger<SettingsStore>>()));
+        services.AddSingleton(sp => sp.GetRequiredService<SettingsStore>().Load());
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<ClockService>();
+        services.AddSingleton<ThemeService>();
+        services.AddSingleton<IThemeService>(sp => sp.GetRequiredService<ThemeService>());
+        services.AddSingleton<AppNameResolver>();
+
+        // App services
+        services.AddSingleton<ThemeManager>();
+        services.AddSingleton<ForegroundAppService>();
+        services.AddSingleton<ISessionActions, SessionActions>();
+        services.AddSingleton<DialogService>();
 
         // UI
-        builder.Services.AddTransient<DevBadgeViewModel>();
-        builder.Services.AddTransient<DevBadgeWindow>();
+        services.AddSingleton<CalendarViewModel>();
+        services.AddSingleton<TopBarViewModel>();
+        services.AddSingleton<TopBarWindow>();
+        services.AddTransient<AboutWindow>();
 
         return builder.Build();
     }
