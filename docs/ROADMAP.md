@@ -7,8 +7,8 @@
 | 2 | Indicateurs système | ✅ terminée (PR #3) |
 | 3 | Dock | ✅ terminée (PR #4) |
 | 4 | Launchpad et intégration | ✅ terminée (PR #5) |
-| 4b | Zone de notification dans la TopBar | 🚧 en validation |
-| 5 | Réglages et finitions | ⏳ |
+| 4b | Zone de notification dans la TopBar | ✅ terminée (PR #6) |
+| 5 | Réglages et finitions | 🚧 en cours (fenêtre Réglages en validation) |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
@@ -142,6 +142,18 @@ Demande de l'utilisateur après la phase 4 : la petite flèche de la barre des t
 ## Phase 5 — Réglages et finitions
 - Fenêtre Réglages : position et taille du Dock, grossissement, masquage automatique, format de l'heure, TopBar sur tous les écrans, démarrage avec Windows (clé `HKCU\...\Run`, seulement si l'utilisateur l'active). Persistance dans `%LOCALAPPDATA%\WacUI\settings.json`.
 - Animations ; performances : RAM < 150 Mo, CPU au repos ≈ 0 % (pas de polling, cache d'icônes borné). Mesure avec `tools/perf.ps1`.
+
+**Réalisé**
+- **Menu WacUI** (logo W) : une icône Segoe Fluent devant chaque entrée (propriété attachée `MenuIcon.Glyph` sur le style `MenuEntry`), « Réglages… » activé, nouvelle entrée « Redémarrer WacUI ».
+- **Fenêtre Réglages**, à la manière des Réglages système de macOS : sections à gauche (Général, Barre de menus, Horloge, Dock, WacUI), fond opaque pour la lecture, Échap ou × pour fermer, déplaçable. Fenêtre normale (Alt+Tab), pas au premier plan ; le menu la ramène devant.
+  - Général : ouverture à la session (clé `HKCU\...\Run`, écrite seulement quand l'option est activée, supprimée quand elle est désactivée), masquage de la barre des tâches Windows.
+  - Barre de menus : masquage sous les fenêtres, tous les écrans, zone de notification.
+  - Horloge : 24 h, secondes, jour, date, format personnalisé avec aperçu et message si le format est invalide.
+  - Dock : taille des icônes, agrandissement et sa taille, masquage sous les fenêtres, tous les écrans.
+  - WacUI : version, Redémarrer / Quitter WacUI, afficher le fichier de réglages, ouvrir les journaux, rétablir les réglages par défaut.
+- **Application à chaud**, 400 ms après la dernière modification : `SettingsService` enregistre `settings.json`, recopie les valeurs dans les objets de réglages existants (les services gardent leur référence), puis n'applique que ce qui a changé (`SettingsChanges.Compare`, testé) : horloge redessinée, barres concernées reconstruites (`ShellBarsManager.Rebuild`), suivi des déplacements de fenêtres activé ou non (`WindowEventsHook.SetTrackLayout`), barre des tâches masquée ou rendue (`TaskbarHider.Apply`), zone de notification démarrée ou rendue à Explorer.
+- **Redémarrer WacUI** : lance une nouvelle instance avec `--restarted`, qui attend la fin de l'ancienne (verrou d'instance unique, 20 s au plus), puis l'ancienne se ferme normalement (barre des tâches restaurée puis remasquée).
+- Vérifié sur la VM (UI Automation, sans souris) : bascules de la barre de menus et du Dock appliquées à chaud et enregistrées, redémarrage en ~2 s. En Debug, `--open-settings=<page>` et `--open-menu` ouvrent la fenêtre ou le menu au démarrage.
 
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.
