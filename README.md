@@ -2,7 +2,7 @@
 
 A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visually replace the Windows taskbar. WacUI runs on top of Explorer (it never replaces it), needs no administrator rights, and always restores the Windows taskbar when it exits or crashes.
 
-> **Status:** early development, phase 3 (Dock). See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** early development, phase 3 (Dock) done, phase 4 (Launchpad, taskbar hiding) next. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Planned features
 - **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup.

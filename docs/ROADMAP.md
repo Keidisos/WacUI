@@ -5,7 +5,7 @@
 | 0 | Squelette (solution, logs, scripts, CI) | ✅ terminée (PR #1) |
 | 1 | TopBar de base | ✅ terminée (PR #2) |
 | 2 | Indicateurs système | ✅ terminée (PR #3) |
-| 3 | Dock | 🚧 en validation (`feat/phase-3`) |
+| 3 | Dock | ✅ terminée (PR #4) |
 | 4 | Launchpad et intégration | ⏳ |
 | 5 | Réglages et finitions | ⏳ |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
