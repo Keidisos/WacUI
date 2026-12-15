@@ -77,6 +77,14 @@ internal static class AppHost
         services.AddSingleton<SettingsLauncher>();
 
         // Dock (phase 3)
+        // One WinEvent hook for the running apps and the auto-hiding bars. Window moves and cursor
+        // moves are only tracked when a bar uses overlap mode.
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<AppSettings>();
+            return new WacUI.Interop.WindowEventsHook(trackLayout: settings.TopBar.AutoHide || settings.Dock.AutoHide);
+        });
+        services.AddSingleton<OverlapWatcher>();
         services.AddSingleton(sp => new DockStore(paths.DockFile, sp.GetRequiredService<ILogger<DockStore>>()));
         services.AddSingleton<RunningAppsService>();
         services.AddSingleton<ShellIconProvider>();

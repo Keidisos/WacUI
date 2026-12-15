@@ -15,14 +15,15 @@ public sealed class RunningAppsService : IDisposable
 
     private readonly ILogger<RunningAppsService> _logger;
     private readonly DispatcherTimer _timer;
-    private WindowEventsHook? _hook;
+    private readonly WindowEventsHook _hook;
     private HashSet<nint> _known = [];
     private (string App, nint Handle, string Title, bool Minimized)[] _signature = [];
     private bool _refreshing;
     private bool _again;
 
-    public RunningAppsService(ILogger<RunningAppsService> logger)
+    public RunningAppsService(WindowEventsHook hook, ILogger<RunningAppsService> logger)
     {
+        _hook = hook;
         _logger = logger;
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = Coalesce };
         _timer.Tick += (_, _) =>
@@ -40,7 +41,6 @@ public sealed class RunningAppsService : IDisposable
     /// <summary>Call on the UI thread (the WinEvent hooks need its message loop).</summary>
     public void Start()
     {
-        _hook ??= new WindowEventsHook();
         _hook.WindowChanged += OnWindowChanged;
         _ = RefreshAsync();
     }
@@ -59,8 +59,14 @@ public sealed class RunningAppsService : IDisposable
         _timer.Start();
     }
 
-    private void OnWindowChanged(nint hwnd)
+    private void OnWindowChanged(nint hwnd, WindowEventKind kind)
     {
+        // Moves and resizes do not change the list.
+        if (kind == WindowEventKind.Layout)
+        {
+            return;
+        }
+
         // Destroy events for windows we never listed are noise (tooltips, menus...).
         if (!TopLevelWindows.Exists(hwnd) && !_known.Contains(hwnd))
         {
@@ -117,6 +123,6 @@ public sealed class RunningAppsService : IDisposable
     public void Dispose()
     {
         _timer.Stop();
-        _hook?.Dispose();
+        _hook.WindowChanged -= OnWindowChanged;
     }
 }

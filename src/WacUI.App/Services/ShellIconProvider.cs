@@ -12,8 +12,11 @@ namespace WacUI.Services;
 /// </summary>
 public sealed class ShellIconProvider : IDisposable
 {
-    /// <summary>Pixel size requested from the shell: sharp up to the magnified size at 200 % scaling.</summary>
-    public const int IconPixels = 256;
+    /// <summary>
+    /// Pixel size requested from the shell. The Dock sets it to its magnified size at the screen
+    /// scale: a source close to the drawn size keeps per-frame scaling cheap (magnification).
+    /// </summary>
+    public int IconPixels { get; set; } = 256;
 
     private readonly ILogger<ShellIconProvider> _logger;
     private readonly BlockingCollection<Action> _queue = new();

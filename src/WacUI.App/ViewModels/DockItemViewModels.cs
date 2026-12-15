@@ -31,6 +31,10 @@ public sealed partial class DockAppItemViewModel : DockItemViewModel
     [ObservableProperty]
     private bool _isLaunching;
 
+    /// <summary>Being dragged off the Dock: dropping it now removes it.</summary>
+    [ObservableProperty]
+    private bool _isDraggedOff;
+
     public DockAppItemViewModel(DockApp app)
     {
         Key = app.Key;

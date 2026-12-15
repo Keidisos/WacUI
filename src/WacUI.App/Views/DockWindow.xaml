@@ -9,8 +9,8 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:DockViewModel}"
         Title="WacUI Dock"
-        Width="1280"
-        Height="150"
+        Width="400"
+        Height="120"
         AllowDrop="True"
         AllowsTransparency="True"
         Background="Transparent"
@@ -64,7 +64,7 @@
                             <Storyboard RepeatBehavior="Forever">
                                 <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Bounce" Storyboard.TargetProperty="Y">
                                     <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0" />
-                                    <EasingDoubleKeyFrame KeyTime="0:0:0.3" Value="-18">
+                                    <EasingDoubleKeyFrame KeyTime="0:0:0.3" Value="-16">
                                         <EasingDoubleKeyFrame.EasingFunction>
                                             <QuadraticEase EasingMode="EaseOut" />
                                         </EasingDoubleKeyFrame.EasingFunction>
@@ -86,6 +86,9 @@
                 <Trigger SourceName="Root" Property="IsMouseOver" Value="True">
                     <Setter TargetName="Icon" Property="Opacity" Value="0.92" />
                 </Trigger>
+                <DataTrigger Binding="{Binding IsDraggedOff}" Value="True">
+                    <Setter TargetName="Icon" Property="Opacity" Value="0.35" />
+                </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
 
@@ -150,7 +153,7 @@
                     Background="{DynamicResource Dock.Background}"
                     BorderBrush="{DynamicResource Popup.Border}"
                     BorderThickness="1"
-                    CornerRadius="16" />
+                    CornerRadius="14" />
             <ItemsControl x:Name="ItemsHost"
                           VerticalAlignment="Bottom"
                           AutomationProperties.Name="Dock"

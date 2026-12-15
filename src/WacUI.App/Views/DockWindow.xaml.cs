@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -8,72 +9,98 @@ using System.Windows.Media.Animation;
 using Microsoft.Extensions.Logging;
 using WacUI.Controls;
 using WacUI.Core.Dock;
+using WacUI.Core.Settings;
 using WacUI.Interop;
+using WacUI.Services;
 using WacUI.ViewModels;
 
 namespace WacUI.Views;
 
 /// <summary>
-/// The Dock: a transparent, non-activating, topmost window along the bottom of the primary
-/// monitor. Only the shelf strip is reserved as an AppBar; the window is taller so magnified
-/// icons and labels can overflow above it. Transparent pixels let clicks through.
+/// The Dock: a transparent, non-activating, topmost window centred at the bottom of the primary
+/// monitor, just wide enough for the fully magnified row (a small layered window renders much
+/// faster). In overlap mode (default) it slides away when a window overlaps it and comes back
+/// while the pointer touches the bottom edge; otherwise its strip is reserved as an AppBar.
+/// Transparent pixels let clicks through.
 /// </summary>
-public partial class DockWindow : Window
+public partial class DockWindow : Window, IAutoHideSurface
 {
     private const string PinDragFormat = "WacUI.DockPin";
 
     // Layout, in DIP.
     private const double BottomMargin = 6;
     private const double ShelfPadding = 6;
-    private const double LabelSpace = 44;
+    private const double LabelSpace = 40;
+    private const double SideMargin = 16;
     private const double ReservedGap = 4;
     private const double DragThreshold = 6;
 
+    /// <summary>Height of the bottom-edge strip that brings the hidden Dock back, in physical pixels.</summary>
+    private const int RevealEdgePixels = 2;
+
     private const int WM_ACTIVATE = 0x0006;
+    private const int WM_SETTINGCHANGE = 0x001A;
     private const int WM_WINDOWPOSCHANGED = 0x0047;
     private const int WM_DISPLAYCHANGE = 0x007E;
     private const int WM_DPICHANGED = 0x02E0;
+    private const nint SPI_SETWORKAREA = 0x002F;
 
-    private static readonly Duration MagnifyDuration = new(TimeSpan.FromMilliseconds(160));
+    private static readonly Duration MagnifyDuration = new(TimeSpan.FromMilliseconds(140));
 
     private readonly DockViewModel _vm;
+    private readonly DockSettings _settings;
+    private readonly OverlapWatcher _overlap;
     private readonly ILogger<DockWindow> _logger;
     private nint _hwnd;
     private AppBar? _appBar;
+    private AutoHideController? _autoHide;
     private DockItemsPanel? _panel;
     private bool _dockPending;
     private bool _hiddenForFullScreen;
-    private PixelRect _lastRect;
+    private int _itemCount = -1;
+
+    // Placement, in physical pixels.
+    private PixelRect _monitor;
+    private PixelRect _shown;
+    private PixelRect _shelf;
+    private double _scale = 1;
 
     // Mouse / drag state.
     private DockItemViewModel? _pressed;
     private Point _pressPoint;
     private DockAppItemViewModel? _dragged;
+    private bool _draggedWasPinned;
     private bool _dragCancelled;
     private bool _droppedInside;
-    private bool _dragOutside;
+    private bool _menuOpen;
 
-    public DockWindow(DockViewModel vm, ILogger<DockWindow> logger)
+    public DockWindow(DockViewModel vm, AppSettings settings, OverlapWatcher overlap, ILogger<DockWindow> logger)
     {
         InitializeComponent();
         _vm = vm;
+        _settings = settings.Dock;
+        _overlap = overlap;
         _logger = logger;
         DataContext = vm;
 
         ApplyLayout();
         SourceInitialized += OnSourceInitialized;
         Closed += OnClosed;
+        MouseLeave += (_, _) => _autoHide?.Evaluate();
 
         ItemsHost.PreviewMouseLeftButtonDown += OnItemMouseDown;
         ItemsHost.PreviewMouseMove += OnItemMouseMove;
         ItemsHost.PreviewMouseLeftButtonUp += OnItemMouseUp;
         ItemsHost.PreviewMouseRightButtonUp += OnItemRightClick;
+        ItemsHost.LostMouseCapture += (_, _) => _pressed = null;
         ItemsHost.QueryContinueDrag += OnQueryContinueDrag;
 
         Root.DragEnter += OnDragOver;
         Root.DragOver += OnDragOver;
         Root.DragLeave += OnDragLeave;
         Root.Drop += OnDrop;
+
+        _vm.Items.CollectionChanged += OnItemsChanged;
     }
 
     /// <summary>The items panel, created by the ItemsControl once its template is applied.</summary>
@@ -82,6 +109,8 @@ public partial class DockWindow : Window
     private double WindowHeightDip => BottomMargin + ShelfPadding + _vm.MagnifiedSize + LabelSpace;
 
     private double ReservedDip => BottomMargin + _vm.IconSize + (2 * ShelfPadding) + ReservedGap;
+
+    private int Px(double dip) => (int)Math.Round(dip * _scale);
 
     private void ApplyLayout()
     {
@@ -97,19 +126,39 @@ public partial class DockWindow : Window
         _hwnd = new WindowInteropHelper(this).Handle;
         HwndSource.FromHwnd(_hwnd).AddHook(WndProc);
         ShellWindowStyles.Apply(_hwnd, noActivate: true);
+        _scale = Monitors.GetDpi(_hwnd) / 96.0;
 
+        // In overlap mode the AppBar reserves nothing: it is only registered for the shell's
+        // notifications (full-screen apps, taskbar moves).
         _appBar = new AppBar(_hwnd);
         _appBar.PositionChanged += (_, _) => ScheduleDock("shell position change");
         _appBar.FullScreenChanged += (_, fullScreen) => OnFullScreenChanged(fullScreen);
         _appBar.Register();
-        PlaceWindow();
+        if (_settings.AutoHide)
+        {
+            _autoHide = new AutoHideController("Dock", this, _overlap, _logger);
+        }
 
-        _vm.Start();
-        _logger.LogInformation("Dock ready ({Size} DIP icons, magnification {Magnification})",
-            _vm.IconSize, _vm.Settings.Magnification ? $"to {_vm.MagnifiedSize}" : "off");
+        // Icons close to their drawn size: scaling 256 px sources every magnification frame is costly.
+        var iconPixels = Math.Clamp((int)Math.Ceiling(_vm.MagnifiedSize * _scale / 16) * 16, 32, 256);
+        _vm.Start(iconPixels);
+        PlaceWindow();
+        _autoHide?.Start();
+
+        _logger.LogInformation(
+            "Dock ready ({Size} DIP icons, magnification {Magnification}, {Mode}, {Icons} px icons, render tier {Tier})",
+            _vm.IconSize,
+            _settings.Magnification ? $"to {_vm.MagnifiedSize}" : "off",
+            _settings.AutoHide ? "overlap mode" : "space reserved",
+            iconPixels,
+            RenderCapability.Tier >> 16);
     }
 
     // ----- Placement -----
+
+    private DockGeometry Geometry() =>
+        new(_vm.SlotKinds().Select(icon => icon ? (_vm.IconSize, true) : (DockItemsPanel.DefaultSeparatorWidth, false)).ToArray(),
+            _vm.IconSize, _vm.MagnifiedSize, DockItemsPanel.DefaultSpacing);
 
     private void PlaceWindow()
     {
@@ -119,16 +168,36 @@ public partial class DockWindow : Window
             return;
         }
 
-        var monitor = Monitors.GetPrimaryBounds();
-        var scale = Monitors.GetDpi(_hwnd) / 96.0;
-        var reserved = _appBar.ReserveBottom(monitor, (int)Math.Round(ReservedDip * scale));
-        var height = (int)Math.Round(WindowHeightDip * scale);
-        var rect = new PixelRect(monitor.Left, reserved.Bottom - height, monitor.Right, reserved.Bottom);
-        ShellWindowStyles.PlaceTopmost(_hwnd, rect);
-        if (rect != _lastRect)
+        _monitor = Monitors.GetPrimaryBounds();
+        _scale = Monitors.GetDpi(_hwnd) / 96.0;
+        var geometry = Geometry();
+        var width = Px(geometry.MaxWidth() + (2 * ShelfPadding) + (2 * SideMargin));
+        var height = Px(WindowHeightDip);
+        var bottom = _autoHide is null
+            ? _appBar.ReserveBottom(_monitor, Px(ReservedDip)).Bottom
+            : Monitors.GetPrimaryWorkArea().Bottom;
+
+        var left = _monitor.Left + ((_monitor.Width - width) / 2);
+        var shown = new PixelRect(left, bottom - height, left + width, bottom);
+        var shelfWidth = Px(geometry.RestingWidth + (2 * ShelfPadding));
+        var shelfLeft = _monitor.Left + ((_monitor.Width - shelfWidth) / 2);
+        _shelf = new PixelRect(shelfLeft, bottom - Px(BottomMargin + _vm.IconSize + (2 * ShelfPadding)), shelfLeft + shelfWidth, bottom - Px(BottomMargin));
+
+        var changed = shown != _shown;
+        _shown = shown;
+        if (_autoHide is null)
         {
-            _lastRect = rect;
-            _logger.LogInformation("Dock placed at {Rect}, reserved {Reserved}", rect, reserved);
+            ShellWindowStyles.PlaceTopmost(_hwnd, shown);
+        }
+        else
+        {
+            _autoHide.Reapply();
+            _autoHide.Evaluate();
+        }
+
+        if (changed)
+        {
+            _logger.LogInformation("Dock placed at {Rect}, shelf {Shelf}", shown, _shelf);
         }
     }
 
@@ -144,6 +213,16 @@ public partial class DockWindow : Window
         Dispatcher.BeginInvoke(PlaceWindow, System.Windows.Threading.DispatcherPriority.Background);
     }
 
+    // The window is as wide as the content: resize when items come or go.
+    private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_vm.Items.Count != _itemCount)
+        {
+            _itemCount = _vm.Items.Count;
+            ScheduleDock("items changed");
+        }
+    }
+
     private void OnFullScreenChanged(bool fullScreen)
     {
         if (fullScreen)
@@ -155,6 +234,7 @@ public partial class DockWindow : Window
             }
 
             _hiddenForFullScreen = true;
+            _autoHide?.Suspend(true);
             Hide();
             _logger.LogInformation("Full-screen app detected ({Class}): Dock hidden", cls);
         }
@@ -162,6 +242,7 @@ public partial class DockWindow : Window
         {
             _hiddenForFullScreen = false;
             Show();
+            _autoHide?.Suspend(false);
             ScheduleDock("full-screen app closed");
             _logger.LogInformation("Full-screen app closed: Dock shown");
         }
@@ -181,7 +262,15 @@ public partial class DockWindow : Window
                 _appBar?.NotifyActivated();
                 break;
             case WM_WINDOWPOSCHANGED:
-                _appBar?.NotifyWindowPosChanged();
+                // Only a space-reserving Dock talks position with the shell (not every slide frame).
+                if (_autoHide is null)
+                {
+                    _appBar?.NotifyWindowPosChanged();
+                }
+
+                break;
+            case WM_SETTINGCHANGE when wParam == SPI_SETWORKAREA:
+                ScheduleDock("work area change");
                 break;
             case WM_DISPLAYCHANGE:
                 ScheduleDock("display change");
@@ -196,9 +285,31 @@ public partial class DockWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _autoHide?.Stop();
         _appBar?.Unregister();
         _logger.LogInformation("Dock closed, AppBar space released");
     }
+
+    // ----- Overlap mode (IAutoHideSurface) -----
+
+    /// <summary>The shelf down to the bottom of the window: windows overlapping it hide the Dock.</summary>
+    PixelRect IAutoHideSurface.CoverZone => new(_shelf.Left, _shelf.Top, _shelf.Right, _shown.Bottom);
+
+    /// <summary>The (magnified) icons and everything below them, down to the screen edge.</summary>
+    PixelRect IAutoHideSurface.KeepZone => KeepZone;
+
+    PixelRect IAutoHideSurface.EdgeZone => new(_shown.Left, _monitor.Bottom - RevealEdgePixels, _shown.Right, _monitor.Bottom);
+
+    bool IAutoHideSurface.IsBusy => _dragged is not null || _menuOpen;
+
+    void IAutoHideSurface.ApplyHideProgress(double progress) =>
+        ShellWindowStyles.PlaceTopmost(_hwnd, _shown.Offset(0, (int)Math.Round(progress * (_monitor.Bottom - _shown.Top))));
+
+    private PixelRect KeepZone =>
+        new(_shown.Left, _shelf.Top - Px(_vm.MagnifiedSize - _vm.IconSize + 8), _shown.Right, _monitor.Bottom);
+
+    /// <summary>Dropping a dragged icon outside this area removes it from the Dock.</summary>
+    private PixelRect DragZone => new(_shown.Left, _shown.Top, _shown.Right, _monitor.Bottom);
 
     // ----- Magnification and label -----
 
@@ -259,7 +370,7 @@ public partial class DockWindow : Window
         var topLeft = container.TranslatePoint(new Point(0, 0), Root);
         var x = topLeft.X + (container.ActualWidth / 2) - (Label.ActualWidth / 2);
         LabelOffset.X = Math.Clamp(x, 0, Math.Max(0, Root.ActualWidth - Label.ActualWidth));
-        LabelOffset.Y = Math.Max(0, topLeft.Y - Label.ActualHeight - 8);
+        LabelOffset.Y = Math.Max(0, topLeft.Y - Label.ActualHeight - 6);
     }
 
     private void HideLabel() => Label.Visibility = Visibility.Collapsed;
@@ -270,36 +381,46 @@ public partial class DockWindow : Window
     {
         _pressed = ItemAt(e.OriginalSource as DependencyObject).Item;
         _pressPoint = e.GetPosition(this);
+        if (_pressed is DockAppItemViewModel)
+        {
+            // Keep the moves coming when the pointer leaves the icon (transparent pixels let the
+            // mouse through to the window below): a quick drag would otherwise be missed.
+            Mouse.Capture(ItemsHost, CaptureMode.SubTree);
+        }
     }
 
     private void OnItemMouseMove(object sender, MouseEventArgs e)
     {
-        if (_pressed is DockAppItemViewModel { IsPinned: true } app && e.LeftButton == MouseButtonState.Pressed
+        if (_pressed is DockAppItemViewModel app && e.LeftButton == MouseButtonState.Pressed
             && (e.GetPosition(this) - _pressPoint).Length > DragThreshold)
         {
             _pressed = null;
-            DragPin(app);
+            ItemsHost.ReleaseMouseCapture();
+            DragApp(app);
         }
     }
 
     private void OnItemMouseUp(object sender, MouseButtonEventArgs e)
     {
-        var item = ItemAt(e.OriginalSource as DependencyObject).Item;
-        if (item is not null && ReferenceEquals(item, _pressed))
+        var pressed = _pressed;
+        var item = ItemAt(ItemsHost.InputHitTest(e.GetPosition(ItemsHost)) as DependencyObject).Item;
+        _pressed = null;
+        ItemsHost.ReleaseMouseCapture();
+        if (item is null || !ReferenceEquals(item, pressed))
         {
-            HideLabel();
-            switch (item)
-            {
-                case DockAppItemViewModel app:
-                    _vm.Click(app);
-                    break;
-                case DockTrashItemViewModel:
-                    _vm.OpenTrash();
-                    break;
-            }
+            return;
         }
 
-        _pressed = null;
+        HideLabel();
+        switch (item)
+        {
+            case DockAppItemViewModel app:
+                _vm.Click(app);
+                break;
+            case DockTrashItemViewModel:
+                _vm.OpenTrash();
+                break;
+        }
     }
 
     private void OnItemRightClick(object sender, MouseButtonEventArgs e)
@@ -321,6 +442,12 @@ public partial class DockWindow : Window
         menu.PlacementTarget = container;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
         menu.VerticalOffset = -6;
+        menu.Closed += (_, _) =>
+        {
+            _menuOpen = false;
+            _autoHide?.Evaluate();
+        };
+        _menuOpen = true;
         menu.IsOpen = true;
         e.Handled = true;
     }
@@ -376,18 +503,26 @@ public partial class DockWindow : Window
     // ----- Drag and drop -----
 
     /// <summary>
-    /// Drags a pinned icon: the Dock reorders live; dropping it off the Dock removes it
-    /// (a running app then stays as a running item); Esc puts everything back.
+    /// Drags an app icon, pinned or only running: the Dock reorders live, and dropping it on
+    /// the Dock keeps it there at that place. Dropping a pinned icon away from the Dock removes
+    /// it (a running app then stays as a running item); Esc puts everything back. The outcome
+    /// is decided from where the pointer is at the end, not from enter/leave events.
     /// </summary>
-    private void DragPin(DockAppItemViewModel app)
+    private void DragApp(DockAppItemViewModel app)
     {
         var original = _vm.PinsSnapshot();
         _dragged = app;
+        _draggedWasPinned = app.IsPinned;
         _dragCancelled = false;
         _droppedInside = false;
-        _dragOutside = false;
         HideLabel();
         Magnify(0);
+
+        if (!_draggedWasPinned)
+        {
+            // Provisional pin, saved only if the icon is dropped on the Dock.
+            _vm.Pin(app, _vm.PinCount, save: false);
+        }
 
         // Gaps between icons must count as "on the Dock" while dragging.
         DockArea.Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
@@ -399,22 +534,34 @@ public partial class DockWindow : Window
         {
             DockArea.Background = null;
             _dragged = null;
+            app.IsDraggedOff = false;
             DropMarker.Visibility = Visibility.Collapsed;
         }
 
+        var (x, y) = WindowInfo.GetCursorPosition();
+        var off = !_droppedInside && !DragZone.Contains(x, y);
         if (_dragCancelled)
         {
             _vm.RestorePins(original);
             _logger.LogInformation("Dock drag cancelled");
         }
-        else if (!_droppedInside && _dragOutside)
+        else if (off)
         {
-            _vm.Unpin(app);
+            if (_draggedWasPinned)
+            {
+                _vm.RemoveDraggedPin(app, original);
+            }
+            else
+            {
+                _vm.RestorePins(original);
+            }
         }
         else
         {
             _vm.SavePins();
         }
+
+        _autoHide?.Evaluate();
     }
 
     private void OnQueryContinueDrag(object sender, QueryContinueDragEventArgs e)
@@ -423,12 +570,19 @@ public partial class DockWindow : Window
         {
             _dragCancelled = true;
             e.Action = DragAction.Cancel;
+            return;
+        }
+
+        if (_dragged is { } app)
+        {
+            // Dimmed while dropping it would remove it.
+            var (x, y) = WindowInfo.GetCursorPosition();
+            app.IsDraggedOff = _draggedWasPinned && !DragZone.Contains(x, y);
         }
     }
 
     private void OnDragOver(object sender, DragEventArgs e)
     {
-        _dragOutside = false;
         e.Handled = true;
         e.Effects = DragDropEffects.None;
         DropMarker.Visibility = Visibility.Collapsed;
@@ -467,11 +621,7 @@ public partial class DockWindow : Window
         }
     }
 
-    private void OnDragLeave(object sender, DragEventArgs e)
-    {
-        _dragOutside = true;
-        DropMarker.Visibility = Visibility.Collapsed;
-    }
+    private void OnDragLeave(object sender, DragEventArgs e) => DropMarker.Visibility = Visibility.Collapsed;
 
     private void OnDrop(object sender, DragEventArgs e)
     {

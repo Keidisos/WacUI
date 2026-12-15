@@ -45,7 +45,7 @@ public sealed partial class DockViewModel : ObservableObject
         _names = names;
         _logger = logger;
         Settings = settings.Dock;
-        Settings.IconSize = Math.Clamp(Settings.IconSize, 32, 96);
+        Settings.IconSize = Math.Clamp(Settings.IconSize, 24, 96);
         Settings.MagnifiedSize = Math.Clamp(Settings.MagnifiedSize, Settings.IconSize, 160);
     }
 
@@ -62,8 +62,10 @@ public sealed partial class DockViewModel : ObservableObject
     public IEnumerable<DockAppItemViewModel> Apps => Items.OfType<DockAppItemViewModel>();
 
     /// <summary>Call on the UI thread once the Dock window exists.</summary>
-    public void Start()
+    /// <param name="iconPixels">Icon size to ask the shell for (magnified size at the screen scale).</param>
+    public void Start(int iconPixels)
     {
+        _icons.IconPixels = iconPixels;
         _layout = _store.Load();
         if (!_layout.TaskbarImported)
         {
@@ -139,7 +141,8 @@ public sealed partial class DockViewModel : ObservableObject
         _logger.LogInformation("Close requested for {Name} ({Count} window(s))", item.Name, item.Running?.Windows.Count ?? 0);
     }
 
-    public void Pin(DockAppItemViewModel item, int? index = null)
+    /// <summary>Keeps a running app in the Dock. With <paramref name="save"/> false the pin is provisional (drag in progress).</summary>
+    public void Pin(DockAppItemViewModel item, int? index = null, bool save = true)
     {
         if (item.IsPinned || item.Running is null)
         {
@@ -150,7 +153,7 @@ public sealed partial class DockViewModel : ObservableObject
         var launch = key.AppUserModelId is not null && (key.ExePath is null || key.ExePath.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase))
             ? $@"shell:AppsFolder\{key.AppUserModelId}"
             : key.ExePath ?? $@"shell:AppsFolder\{key.AppUserModelId}";
-        AddPin(new PinnedApp(item.Name, launch, null, key.ExePath, key.AppUserModelId), index);
+        AddPin(new PinnedApp(item.Name, launch, null, key.ExePath, key.AppUserModelId), index, save);
     }
 
     /// <summary>Pins a dropped .exe or .lnk file. Returns false for other files.</summary>
@@ -223,6 +226,18 @@ public sealed partial class DockViewModel : ObservableObject
         _logger.LogInformation("Dock order saved: {Names}", string.Join(", ", _layout.Pinned.Select(p => p.Name)));
     }
 
+    /// <summary>Removes a pin dragged off the Dock, from the order it had before the drag.</summary>
+    public void RemoveDraggedPin(DockAppItemViewModel item, IReadOnlyList<PinnedApp> original)
+    {
+        _layout.Pinned = original.Where(p => item.Pin is null || !p.Key.Matches(item.Pin.Key)).ToList();
+        _store.Save(_layout);
+        _logger.LogInformation("Removed {Name} from the Dock (dragged off)", item.Name);
+        Rebuild();
+    }
+
+    /// <summary>Resting slots of the Dock row (icon or separator), for sizing the window.</summary>
+    public IReadOnlyList<bool> SlotKinds() => Items.Select(i => i is not DockSeparatorViewModel).ToArray();
+
     public void NewWindow(DockAppItemViewModel item) => Launch(item);
 
     public void OpenTrash() => _recycleBin.Open(_launcher);
@@ -233,12 +248,18 @@ public sealed partial class DockViewModel : ObservableObject
 
     // ----- Content -----
 
-    private void AddPin(PinnedApp pin, int? index)
+    private bool IsPinned(PinnedApp pin) => _layout.Pinned.Any(p => ReferenceEquals(p, pin));
+
+    private void AddPin(PinnedApp pin, int? index, bool save = true)
     {
         var at = Math.Clamp(index ?? _layout.Pinned.Count, 0, _layout.Pinned.Count);
         _layout.Pinned.Insert(at, pin);
-        _store.Save(_layout);
-        _logger.LogInformation("Added {Name} to the Dock ({Launch})", pin.Name, pin.LaunchPath);
+        if (save)
+        {
+            _store.Save(_layout);
+            _logger.LogInformation("Added {Name} to the Dock ({Launch})", pin.Name, pin.LaunchPath);
+        }
+
         Rebuild();
     }
 
@@ -251,8 +272,10 @@ public sealed partial class DockViewModel : ObservableObject
         var desired = new List<DockItemViewModel>(merged.Count + 2);
         foreach (var app in merged)
         {
-            // Reuse the view model (and its icon): same pin, or same running app.
-            var vm = existing.FirstOrDefault(e => app.Pin is not null ? ReferenceEquals(e.Pin, app.Pin) : e.Pin is null && e.Key.Matches(app.Key));
+            // Reuse the view model (and its icon): same pin, else the same app whose pin state
+            // just changed (pinned or unpinned while running), so a dragged item stays the same object.
+            var vm = (app.Pin is null ? null : existing.FirstOrDefault(e => ReferenceEquals(e.Pin, app.Pin)))
+                ?? existing.FirstOrDefault(e => (e.Pin is null || !IsPinned(e.Pin)) && e.Key.Matches(app.Key));
             if (vm is null)
             {
                 vm = new DockAppItemViewModel(app);

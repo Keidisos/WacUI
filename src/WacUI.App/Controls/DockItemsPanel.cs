@@ -12,10 +12,13 @@ namespace WacUI.Controls;
 /// </summary>
 public sealed class DockItemsPanel : Panel
 {
+    public const double DefaultSpacing = 4;
+    public const double DefaultSeparatorWidth = 13;
+
     public static readonly DependencyProperty BaseSizeProperty = Register(nameof(BaseSize), 48.0);
     public static readonly DependencyProperty MaxSizeProperty = Register(nameof(MaxSize), 80.0);
-    public static readonly DependencyProperty SpacingProperty = Register(nameof(Spacing), 4.0);
-    public static readonly DependencyProperty SeparatorWidthProperty = Register(nameof(SeparatorWidth), 13.0);
+    public static readonly DependencyProperty SpacingProperty = Register(nameof(Spacing), DefaultSpacing);
+    public static readonly DependencyProperty SeparatorWidthProperty = Register(nameof(SeparatorWidth), DefaultSeparatorWidth);
 
     /// <summary>Pointer X relative to the panel centre, NaN when the pointer is away.</summary>
     public static readonly DependencyProperty PointerXProperty = Register(nameof(PointerX), double.NaN);
@@ -81,41 +84,21 @@ public sealed class DockItemsPanel : Panel
         return n;
     }
 
+    /// <summary>Resting geometry of the current children (separators do not magnify).</summary>
+    public DockGeometry Geometry() =>
+        new(InternalChildren.Cast<UIElement>().Select(c => IsSeparator(c) ? (SeparatorWidth, false) : (BaseSize, true)).ToArray(),
+            BaseSize, MaxSize, Spacing);
+
     protected override Size MeasureOverride(Size availableSize)
     {
-        var n = InternalChildren.Count;
-        _widths = new double[n];
-        _heights = new double[n];
-
-        // Un-magnified slot centres, relative to the panel centre.
-        var baseWidths = new double[n];
-        for (var i = 0; i < n; i++)
+        var geometry = Geometry();
+        _widths = geometry.Sizes(PointerX, Intensity);
+        _heights = new double[_widths.Length];
+        for (var i = 0; i < _widths.Length; i++)
         {
-            baseWidths[i] = IsSeparator(InternalChildren[i]) ? SeparatorWidth : BaseSize;
-        }
-
-        var baseTotal = baseWidths.Sum() + (Spacing * Math.Max(0, n - 1));
-        var maxScale = BaseSize > 0 ? MaxSize / BaseSize : 1;
-        var range = BaseSize * 3;
-        var x = -baseTotal / 2;
-
-        for (var i = 0; i < n; i++)
-        {
-            var center = x + (baseWidths[i] / 2);
-            x += baseWidths[i] + Spacing;
-
-            if (IsSeparator(InternalChildren[i]))
-            {
-                _widths[i] = SeparatorWidth;
-                _heights[i] = BaseSize;
-            }
-            else
-            {
-                var scale = double.IsNaN(PointerX) ? 1 : DockLogic.Magnification(PointerX - center, range, maxScale, Intensity);
-                _widths[i] = _heights[i] = BaseSize * scale;
-            }
-
-            InternalChildren[i].Measure(new Size(_widths[i], _heights[i]));
+            var child = InternalChildren[i];
+            _heights[i] = IsSeparator(child) ? BaseSize : _widths[i];
+            child.Measure(new Size(_widths[i], _heights[i]));
         }
 
         return new Size(TotalWidth(), Math.Max(MaxSize, BaseSize));
