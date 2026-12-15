@@ -5,6 +5,8 @@ public sealed class AppSettings
 {
     public ClockSettings Clock { get; set; } = new();
 
+    public TopBarSettings TopBar { get; set; } = new();
+
     public DockSettings Dock { get; set; } = new();
 }
 
@@ -28,14 +30,30 @@ public sealed class ClockSettings
     public string? CustomFormat { get; set; }
 }
 
+public sealed class TopBarSettings
+{
+    /// <summary>
+    /// Overlap mode: the bar hides when a window overlaps it and comes back while the pointer
+    /// touches the top edge of the screen. When false, its space is reserved (maximised
+    /// windows stop below it).
+    /// </summary>
+    public bool AutoHide { get; set; } = true;
+}
+
 public sealed class DockSettings
 {
-    /// <summary>Icon size at rest, in DIP (32..96).</summary>
-    public int IconSize { get; set; } = 48;
+    /// <summary>Icon size at rest, in DIP (24..96).</summary>
+    public int IconSize { get; set; } = 40;
 
     /// <summary>Grow icons under the pointer.</summary>
     public bool Magnification { get; set; } = true;
 
     /// <summary>Size of the icon under the pointer when magnification is on, in DIP.</summary>
-    public int MagnifiedSize { get; set; } = 80;
+    public int MagnifiedSize { get; set; } = 64;
+
+    /// <summary>
+    /// Overlap mode: the Dock hides when a window overlaps it and comes back while the pointer
+    /// touches the bottom edge of the screen. When false, its space is reserved.
+    /// </summary>
+    public bool AutoHide { get; set; } = true;
 }
