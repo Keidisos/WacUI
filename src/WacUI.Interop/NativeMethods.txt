@@ -119,3 +119,13 @@ FindWindow
 ABM_GETSTATE
 ABM_SETSTATE
 FindWindowEx
+
+// Phase 4: Launchpad (shell:AppsFolder)
+IEnumShellItems
+BHID_EnumItems
+SIGDN
+
+// Phase 4: minimise animation towards the Dock (shell hook)
+RegisterShellHookWindow
+DeregisterShellHookWindow
+VirtualQuery

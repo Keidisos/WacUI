@@ -50,10 +50,12 @@ public partial class DockWindow : Window, IAutoHideSurface
     private readonly DockViewModel _vm;
     private readonly DockSettings _settings;
     private readonly OverlapWatcher _overlap;
+    private readonly LaunchpadWindow _launchpad;
     private readonly ILogger<DockWindow> _logger;
     private nint _hwnd;
     private AppBar? _appBar;
     private AutoHideController? _autoHide;
+    private ShellHook? _shellHook;
     private DockItemsPanel? _panel;
     private bool _dockPending;
     private bool _hiddenForFullScreen;
@@ -74,12 +76,13 @@ public partial class DockWindow : Window, IAutoHideSurface
     private bool _droppedInside;
     private bool _menuOpen;
 
-    public DockWindow(DockViewModel vm, AppSettings settings, OverlapWatcher overlap, ILogger<DockWindow> logger)
+    public DockWindow(DockViewModel vm, AppSettings settings, OverlapWatcher overlap, LaunchpadWindow launchpad, ILogger<DockWindow> logger)
     {
         InitializeComponent();
         _vm = vm;
         _settings = settings.Dock;
         _overlap = overlap;
+        _launchpad = launchpad;
         _logger = logger;
         DataContext = vm;
 
@@ -141,6 +144,13 @@ public partial class DockWindow : Window, IAutoHideSurface
 
         // Icons close to their drawn size: scaling 256 px sources every magnification frame is costly.
         var iconPixels = Math.Clamp((int)Math.Ceiling(_vm.MagnifiedSize * _scale / 16) * 16, 32, 256);
+        if (_settings.MinimizeToDock)
+        {
+            // Experimental (setting Dock.MinimizeToDock): minimise/restore animations towards the Dock icon.
+            _shellHook = new ShellHook(_hwnd);
+            _logger.LogInformation("Minimise animation towards the Dock: shell hook {Result}", _shellHook.Register() ? "registered" : "refused");
+        }
+
         _vm.Start(iconPixels);
         PlaceWindow();
         _autoHide?.Start();
@@ -256,6 +266,12 @@ public partial class DockWindow : Window, IAutoHideSurface
             return 0;
         }
 
+        if (_shellHook?.TryHandle((uint)msg, wParam, lParam, IconRectFor, out var minRect) == true)
+        {
+            handled = true;
+            return minRect;
+        }
+
         if ((uint)msg == TaskbarWindows.TaskbarCreatedMessage)
         {
             // Explorer restarted: the new shell has forgotten our AppBar.
@@ -293,9 +309,33 @@ public partial class DockWindow : Window, IAutoHideSurface
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _shellHook?.Dispose();
         _autoHide?.Stop();
         _appBar?.Unregister();
         _logger.LogInformation("Dock closed, AppBar space released");
+    }
+
+    /// <summary>
+    /// Screen rectangle of the Dock icon of the app owning <paramref name="hwnd"/>, where the Dock
+    /// is when shown (it slides in when a window gets minimised), or null to let Windows decide.
+    /// </summary>
+    private PixelRect? IconRectFor(nint hwnd)
+    {
+        var item = _vm.Apps.FirstOrDefault(a => a.Running?.Windows.Any(w => w.Handle == hwnd) == true);
+        if (item is null || ItemsHost.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement { ActualWidth: > 0 } container)
+        {
+            _logger.LogDebug("Minimise animation: no Dock icon for window 0x{Handle:X}", hwnd);
+            return null;
+        }
+
+        var p = container.TranslatePoint(new Point(0, 0), Root);
+        var rect = new PixelRect(
+            _shown.Left + Px(p.X),
+            _shown.Top + Px(p.Y),
+            _shown.Left + Px(p.X + container.ActualWidth),
+            _shown.Top + Px(p.Y + container.ActualHeight));
+        _logger.LogDebug("Minimise animation for {Name}: towards {Rect}", item.Name, rect);
+        return rect;
     }
 
     // ----- Overlap mode (IAutoHideSurface) -----
@@ -427,6 +467,9 @@ public partial class DockWindow : Window, IAutoHideSurface
                 break;
             case DockTrashItemViewModel:
                 _vm.OpenTrash();
+                break;
+            case DockLaunchpadItemViewModel:
+                _launchpad.Toggle();
                 break;
         }
     }
@@ -620,7 +663,7 @@ public partial class DockWindow : Window, IAutoHideSurface
         if (e.Data.GetDataPresent(PinDragFormat) && _dragged is not null)
         {
             var from = _vm.PinIndex(_dragged);
-            var to = Math.Clamp(slot, 0, _vm.PinCount - 1);
+            var to = Math.Clamp(slot - _vm.FirstPinSlot, 0, _vm.PinCount - 1);
             if (from >= 0 && from != to)
             {
                 _vm.MovePin(from, to);
@@ -642,7 +685,7 @@ public partial class DockWindow : Window, IAutoHideSurface
         else if (files.Any(IsPinnable))
         {
             e.Effects = DragDropEffects.Link;
-            ShowDropMarker(Math.Clamp(slot, 0, _vm.PinCount));
+            ShowDropMarker(Math.Clamp(slot - _vm.FirstPinSlot, 0, _vm.PinCount) + _vm.FirstPinSlot);
         }
     }
 
@@ -669,7 +712,7 @@ public partial class DockWindow : Window, IAutoHideSurface
             return;
         }
 
-        var index = Math.Clamp(Panel.SlotAt(e.GetPosition(Panel).X), 0, _vm.PinCount);
+        var index = Math.Clamp(Panel.SlotAt(e.GetPosition(Panel).X) - _vm.FirstPinSlot, 0, _vm.PinCount);
         foreach (var file in files.Where(IsPinnable))
         {
             if (_vm.PinFile(file, index))

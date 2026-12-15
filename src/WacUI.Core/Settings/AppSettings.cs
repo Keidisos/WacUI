@@ -58,6 +58,12 @@ public sealed class DockSettings
     /// touches the bottom edge of the screen. When false, its space is reserved.
     /// </summary>
     public bool AutoHide { get; set; } = true;
+
+    /// <summary>
+    /// Experimental: Windows animates minimising and restoring windows towards their Dock icon
+    /// (shell hook, HSHELL_GETMINRECT). When false, Windows keeps its own animation.
+    /// </summary>
+    public bool MinimizeToDock { get; set; } = true;
 }
 
 public sealed class TaskbarSettings
