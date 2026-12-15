@@ -16,6 +16,8 @@ public sealed class AppPaths
 
     public string LogsDirectory => Path.Combine(Root, "logs");
 
+    public string SettingsFile => Path.Combine(Root, "settings.json");
+
     /// <summary>Serilog rolling-file pattern; the date is inserted before the extension.</summary>
     public string LogFilePattern => Path.Combine(LogsDirectory, "wacui-.log");
 
