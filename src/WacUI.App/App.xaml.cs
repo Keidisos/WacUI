@@ -10,6 +10,7 @@ using WacUI.Core.Lifetime;
 using WacUI.Hosting;
 using WacUI.Services;
 using WacUI.Themes;
+using WacUI.ViewModels;
 using WacUI.Views;
 
 namespace WacUI;
@@ -60,6 +61,7 @@ public partial class App : Application
         _host.Services.GetRequiredService<ShellBarsManager>().Start();
         _host.Services.GetRequiredService<TaskbarHider>().Start();
         _host.Services.GetRequiredService<NotificationAreaService>().Start();
+        _ = PrepareLaunchpadAsync();
 
         _logger.LogInformation("WacUI started");
 
@@ -73,13 +75,37 @@ public partial class App : Application
                 _host.Services.GetRequiredService<DialogService>().ShowSettings(openSettings.Split('=', 2).ElementAtOrDefault(1));
             }, DispatcherPriority.ApplicationIdle);
         }
-        if (e.Args.Contains("--open-launchpad", StringComparer.OrdinalIgnoreCase))
+        var cycleLaunchpad = e.Args.Contains("--launchpad-cycle", StringComparer.OrdinalIgnoreCase);
+        if (cycleLaunchpad || e.Args.Contains("--open-launchpad", StringComparer.OrdinalIgnoreCase))
         {
-            // Debug: opens the Launchpad at start-up, to check it without clicking the Dock.
-            Dispatcher.BeginInvoke(() =>
+            // Debug: opens the Launchpad at start-up, to check it without clicking the Dock;
+            // --launchpad-cycle closes it 5 s later (memory measures after a use).
+            Dispatcher.BeginInvoke(async () =>
             {
                 var primary = WacUI.Interop.Monitors.GetAll()[0];
-                _host.Services.GetRequiredService<LaunchpadWindow>().Toggle(primary, primary.WorkArea.Bottom - (int)(70 * primary.Dpi / 96));
+                var launchpad = _host.Services.GetRequiredService<LaunchpadWindow>();
+                void Mark(string step) => _logger.LogInformation("Launchpad cycle: {Step}, private {Private} MB", step,
+                    System.Diagnostics.Process.GetCurrentProcess().PrivateMemorySize64 / (1024 * 1024));
+                Mark("before");
+                launchpad.Toggle(primary, primary.WorkArea.Bottom - (int)(70 * primary.Dpi / 96));
+                if (cycleLaunchpad)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(300));
+                    Mark("shown");
+                    await Task.Delay(TimeSpan.FromSeconds(5));
+                    Mark("after the helper");
+                    launchpad.CloseLaunchpad("debug cycle");
+                    await Task.Delay(TimeSpan.FromSeconds(3));
+                    Mark("closed");
+                    var before = GC.GetGCMemoryInfo();
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+                    var after = GC.GetGCMemoryInfo();
+                    _logger.LogInformation("Launchpad cycle: managed heap {Before} KB, {After} KB after GC (committed {Committed} KB)",
+                        before.HeapSizeBytes / 1024, after.HeapSizeBytes / 1024, after.TotalCommittedBytes / 1024);
+                    Mark("after GC");
+                }
             }, DispatcherPriority.ApplicationIdle);
         }
 #endif
@@ -116,6 +142,23 @@ public partial class App : Application
         }
 
         base.OnExit(e);
+    }
+
+    /// <summary>
+    /// Some time after start-up (not to slow it down), lets the helper process prepare the
+    /// Launchpad catalog if needed, so the first opening shows every app and icon at once.
+    /// </summary>
+    private async Task PrepareLaunchpadAsync()
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(15));
+            await _host.Services.GetRequiredService<LaunchpadViewModel>().PrepareAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not prepare the Launchpad catalog");
+        }
     }
 
     private void OnSystemTimeChanged(object? sender, EventArgs e)

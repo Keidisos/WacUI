@@ -151,3 +151,8 @@ RemoveProp
 GetModuleHandle
 COPYDATASTRUCT
 WM_COPYDATA
+
+// Launchpad helper process (no busy cursor while it runs)
+CreateProcess
+CloseHandle
+STARTUPINFOW

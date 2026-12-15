@@ -14,6 +14,7 @@ public sealed class AppPathsTests : IDisposable
         Assert.Equal(Path.Combine(_tempRoot, "WacUI"), paths.Root);
         Assert.Equal(Path.Combine(_tempRoot, "WacUI", "logs"), paths.LogsDirectory);
         Assert.Equal(Path.Combine(_tempRoot, "WacUI", "logs", "wacui-.log"), paths.LogFilePattern);
+        Assert.Equal(Path.Combine(_tempRoot, "WacUI", "cache", "launchpad"), paths.LaunchpadCacheDirectory);
     }
 
     [Fact]
