@@ -77,6 +77,25 @@ public sealed class AppBar : IDisposable
         return new PixelRect(rc.left, rc.top, rc.right, rc.bottom);
     }
 
+    /// <summary>
+    /// Reserves <paramref name="thickness"/> pixels at the bottom of <paramref name="monitor"/>
+    /// (above the taskbar if it is there) and returns that area. The window is not moved:
+    /// the Dock is taller than its reserved strip (magnified icons overflow above it).
+    /// </summary>
+    public PixelRect ReserveBottom(PixelRect monitor, int thickness)
+    {
+        var data = NewData();
+        data.uEdge = PInvoke.ABE_BOTTOM;
+        data.rc = new RECT(monitor.Left, monitor.Bottom - thickness, monitor.Right, monitor.Bottom);
+
+        PInvoke.SHAppBarMessage(PInvoke.ABM_QUERYPOS, ref data);
+        data.rc.top = data.rc.bottom - thickness;
+        PInvoke.SHAppBarMessage(PInvoke.ABM_SETPOS, ref data);
+
+        var rc = data.rc;
+        return new PixelRect(rc.left, rc.top, rc.right, rc.bottom);
+    }
+
     /// <summary>Must be forwarded from WM_ACTIVATE.</summary>
     public void NotifyActivated()
     {

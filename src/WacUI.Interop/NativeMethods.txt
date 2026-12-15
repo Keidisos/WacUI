@@ -59,3 +59,49 @@ OpenProcessToken
 LookupPrivilegeValue
 AdjustTokenPrivileges
 SE_SHUTDOWN_NAME
+
+// Dock: top-level windows
+EnumWindows
+IsWindow
+IsWindowVisible
+IsIconic
+GetAncestor
+GetWindow
+ShowWindow
+PostMessage
+WM_CLOSE
+DwmGetWindowAttribute
+SHGetPropertyStoreForWindow
+IPropertyStore
+PKEY_AppUserModel_ID
+PropVariantToStringAlloc
+PropVariantClear
+CoTaskMemFree
+EVENT_OBJECT_CREATE
+EVENT_OBJECT_DESTROY
+EVENT_OBJECT_SHOW
+EVENT_OBJECT_HIDE
+EVENT_OBJECT_NAMECHANGE
+EVENT_OBJECT_CLOAKED
+EVENT_OBJECT_UNCLOAKED
+
+// Dock: shell items, icons, shortcuts
+SHCreateItemFromParsingName
+IShellItem
+IShellItemImageFactory
+GetObject
+BITMAP
+DeleteObject
+ShellLink
+IShellLinkW
+IPersistFile
+
+// Dock: recycle bin
+SHQueryRecycleBin
+SHEmptyRecycleBin
+
+// Dock: AppBar at the bottom
+ABE_BOTTOM
+
+// Dock: packaged apps
+GetApplicationUserModelId
