@@ -3,8 +3,8 @@
 | Phase | Sujet | État |
 |---|---|---|
 | 0 | Squelette (solution, logs, scripts, CI) | ✅ terminée (PR #1) |
-| 1 | TopBar de base | 🚧 en validation (`feat/phase-1`) |
-| 2 | Indicateurs système | ⏳ |
+| 1 | TopBar de base | ✅ terminée (PR #2) |
+| 2 | Indicateurs système | 🚧 en validation (`feat/phase-2`) |
 | 3 | Dock | ⏳ |
 | 4 | Launchpad et intégration | ⏳ |
 | 5 | Réglages et finitions | ⏳ |
@@ -54,9 +54,18 @@ Branche `feat/phase-N` → commits Conventional Commits → `dotnet build` et `d
 - **Réseau** : `NetworkInformation.NetworkStatusChanged`, Wi-Fi via `Windows.Devices.WiFi` (scan, liste, connexion), Ethernet ; Bluetooth via `Windows.Devices.Radios` ; liens vers `ms-settings:`.
 - **Batterie / alimentation** : `PowerManager` (pourcentage, charge, temps restant), masqué sans batterie ; mode d'alimentation.
 - Option de dev `--fake-providers` : fournisseurs factices (batterie, Wi-Fi) pour contrôler le rendu dans la VM.
-- ⚠ Décisions à prendre avec l'utilisateur au début de la phase :
-  1. *Mode d'alimentation* : le sélecteur Économie / Équilibré / Performances de Windows 11 repose sur `PowerGetEffectiveOverlayScheme` / `PowerSetActiveOverlayScheme` (powrprof.dll), qui ne sont **pas documentées**. Alternatives documentées : les plans d'alimentation (`PowerSetActiveScheme`) ou un simple lien vers les Paramètres.
-  2. *Scan Wi-Fi* : depuis Windows 11 24H2, une application de bureau a besoin de l'autorisation « Localisation » pour lister les réseaux. Repli : afficher l'état seulement et ouvrir `ms-settings:network-wifi`.
+- Décisions prises avec l'utilisateur au début de la phase :
+  1. *Mode d'alimentation* : API **non documentée** `PowerGetEffectiveOverlayScheme` / `PowerSetActiveOverlayScheme` (powrprof.dll), celle du sélecteur des Paramètres. Les changements sont suivis par l'API documentée `PowerRegisterForEffectivePowerModeNotifications`. Si l'API manque, ou si le plan actif n'est pas « Utilisation normale » (Windows ignore alors le mode), le sélecteur est masqué et seul le lien vers les Paramètres reste.
+  2. *Scan Wi-Fi* : l'état et le réseau connecté sont toujours affichés ; l'autorisation « Localisation » n'est demandée qu'à l'ouverture de la liste des réseaux. En cas de refus, le panneau l'explique et propose un lien vers `ms-settings:privacy-location`.
+  3. *Changement de sortie audio* : interface COM **non documentée** `IPolicyConfig` (comme EarTrumpet ou SoundSwitch). En cas d'échec, un message renvoie vers les réglages du son.
+
+**Réalisé**
+- Ordre à droite : réseau, son, batterie, horloge. Un seul panneau ouvert à la fois ; Échap ferme le panneau.
+- **Son** : icône selon le niveau (muet, 0 à 3 ondes), molette sur l'icône = ±2 %, panneau avec bouton muet, curseur de volume, liste des sorties (coche sur la sortie active), lien « Réglages du son… ». Synchronisation dans les deux sens par notifications Core Audio (`IAudioEndpointVolumeCallback`, `IMMNotificationClient`), sans polling.
+- **Réseau** : icône Ethernet, Wi-Fi (4 niveaux sur un éventail estompé) ou hors ligne ; panneau Wi-Fi (interrupteur, liste triée et dédoublonnée, cadenas, saisie du mot de passe en ligne, message « Mot de passe incorrect »), Ethernet (nom et état), Bluetooth (interrupteur), liens vers les Paramètres. Le mot de passe ne passe ni par un binding ni par les logs.
+- **Batterie** : pourcentage et batterie dessinée en XAML (rouge ≤ 20 % sur batterie, verte et éclair en charge), panneau avec état, temps restant, source, mode d'alimentation, lien « Options d'alimentation… ». Masquée sans batterie.
+- `--fake-providers` simule batterie, Wi-Fi (mot de passe des réseaux protégés : `wacui1234`) et Bluetooth ; le son et le mode d'alimentation restent réels.
+- Vérifié dans la VM : volume, muet et synchro inverse (contrôlés avec Core Audio) ; les trois modes d'alimentation appliqués (clé `ActiveOverlayAcPowerScheme`), puis retour à Équilibré ; `IPolicyConfig` accepte un vrai périphérique et refuse proprement un identifiant invalide. La VM n'ayant ni Wi-Fi, ni Bluetooth, ni batterie, ni seconde sortie audio, ces parties réelles restent à tester sur le PC principal.
 
 ## Phase 3 — Dock
 - Applications épinglées : import au premier lancement depuis `User Pinned\TaskBar\*.lnk`, puis persistance dans `%LOCALAPPDATA%\WacUI\dock.json` ; ajout, retrait, réordonnancement par glisser-déposer.

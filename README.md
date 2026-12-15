@@ -2,7 +2,7 @@
 
 A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visually replace the Windows taskbar. WacUI runs on top of Explorer (it never replaces it), needs no administrator rights, and always restores the Windows taskbar when it exits or crashes.
 
-> **Status:** early development, phase 1 (top bar). See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** early development, phase 2 (top bar system indicators). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Planned features
 - **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, Wi-Fi/Ethernet and Bluetooth, sound, battery and power mode, clock with a calendar popup.
@@ -39,6 +39,16 @@ Pass `--dry-run-session` to log the lock / sleep / restart / shut down / sign ou
 ```powershell
 powershell -File tools/run-dev.ps1 -AppArgs '--dry-run-session'
 ```
+
+Pass `--fake-providers` to simulate a battery, Wi-Fi networks and Bluetooth (handy in a VM that has none). Sound and power mode stay real. Secured fake networks accept the password `wacui1234`:
+```powershell
+powershell -File tools/run-dev.ps1 -AppArgs '--fake-providers'
+```
+
+### Undocumented Windows APIs
+Two top-bar features rely on APIs Windows uses internally but does not document. Both are guarded: if a future Windows update breaks them, the feature degrades to a link to the Settings app.
+- Power mode selector: `PowerGetEffectiveOverlayScheme` / `PowerSetActiveOverlayScheme` (powrprof.dll).
+- Default audio output switching: the `IPolicyConfig` COM interface.
 
 ## Settings
 `%LOCALAPPDATA%\WacUI\settings.json` is created on first launch and read at startup (a settings window comes in phase 5):
