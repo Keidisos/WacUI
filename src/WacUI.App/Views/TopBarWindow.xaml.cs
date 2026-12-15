@@ -38,6 +38,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface
     private readonly ThemeService _themeService;
     private readonly TopBarSettings _settings;
     private readonly OverlapWatcher _overlap;
+    private readonly TaskbarHider _taskbar;
     private readonly ILogger<TopBarWindow> _logger;
     private readonly Popup[] _popups;
     private nint _hwnd;
@@ -54,6 +55,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         ThemeService themeService,
         AppSettings settings,
         OverlapWatcher overlap,
+        TaskbarHider taskbar,
         ILogger<TopBarWindow> logger)
     {
         InitializeComponent();
@@ -62,6 +64,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         _themeService = themeService;
         _settings = settings.TopBar;
         _overlap = overlap;
+        _taskbar = taskbar;
         _logger = logger;
         DataContext = viewModel;
 
@@ -219,6 +222,16 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         if (_appBar?.HandleMessage((uint)msg, wParam, lParam) == true)
         {
             handled = true;
+            return 0;
+        }
+
+        if ((uint)msg == TaskbarWindows.TaskbarCreatedMessage)
+        {
+            // Explorer restarted: register with the new shell and hide its new taskbar.
+            _logger.LogInformation("Explorer (re)created the taskbar");
+            _appBar?.Reregister();
+            ScheduleDock("Explorer restarted");
+            _taskbar.OnTaskbarCreated();
             return 0;
         }
 

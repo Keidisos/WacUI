@@ -256,6 +256,14 @@ public partial class DockWindow : Window, IAutoHideSurface
             return 0;
         }
 
+        if ((uint)msg == TaskbarWindows.TaskbarCreatedMessage)
+        {
+            // Explorer restarted: the new shell has forgotten our AppBar.
+            _appBar?.Reregister();
+            ScheduleDock("Explorer restarted");
+            return 0;
+        }
+
         switch (msg)
         {
             case WM_ACTIVATE:

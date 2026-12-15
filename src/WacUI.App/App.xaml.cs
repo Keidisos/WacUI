@@ -8,6 +8,7 @@ using WacUI.Core;
 using WacUI.Core.Clock;
 using WacUI.Core.Lifetime;
 using WacUI.Hosting;
+using WacUI.Services;
 using WacUI.Themes;
 using WacUI.Views;
 
@@ -58,6 +59,7 @@ public partial class App : Application
 
         _host.Services.GetRequiredService<TopBarWindow>().Show();
         _host.Services.GetRequiredService<DockWindow>().Show();
+        _host.Services.GetRequiredService<TaskbarHider>().Start();
 
         _logger.LogInformation("WacUI started");
 

@@ -40,7 +40,11 @@ internal static class AppHost
         services.AddSingleton(paths);
         var dev = DevOptions.Parse(args);
         services.AddSingleton(dev);
-        services.AddSingleton<ITaskbarGuard, NullTaskbarGuard>();
+        // Windows taskbar (phase 4): restored on exit, crash and session end through ITaskbarGuard.
+        services.AddSingleton<ITaskbarControl, TaskbarControl>();
+        services.AddSingleton<ITaskbarStateStore, RegistryTaskbarStateStore>();
+        services.AddSingleton<TaskbarGuard>();
+        services.AddSingleton<ITaskbarGuard>(sp => sp.GetRequiredService<TaskbarGuard>());
         services.AddSingleton(_ => new ShutdownSignal(AppIdentity.ShutdownEventName));
         services.AddSingleton(sp => new SettingsStore(paths.SettingsFile, sp.GetRequiredService<ILogger<SettingsStore>>()));
         services.AddSingleton(sp => sp.GetRequiredService<SettingsStore>().Load());
@@ -85,6 +89,7 @@ internal static class AppHost
             return new WacUI.Interop.WindowEventsHook(trackLayout: settings.TopBar.AutoHide || settings.Dock.AutoHide);
         });
         services.AddSingleton<OverlapWatcher>();
+        services.AddSingleton<TaskbarHider>();
         services.AddSingleton(sp => new DockStore(paths.DockFile, sp.GetRequiredService<ILogger<DockStore>>()));
         services.AddSingleton<RunningAppsService>();
         services.AddSingleton<ShellIconProvider>();

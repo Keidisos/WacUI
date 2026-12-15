@@ -22,6 +22,11 @@ public static class Program
             log.Information("WacUI {Version} starting (PID {Pid}, args: {Args})",
                 AppInfo.Version, Environment.ProcessId, args);
 
+            if (RestoreTaskbarCommand.IsRequested(args))
+            {
+                return RestoreTaskbarCommand.Run(log);
+            }
+
             using var instance = new SingleInstance(AppIdentity.SingleInstanceMutexName);
             if (!instance.IsFirstInstance)
             {

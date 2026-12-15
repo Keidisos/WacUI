@@ -140,6 +140,8 @@ if ($primary -eq [IntPtr]::Zero) {
         Write-Host "Setting taskbar state $current -> $desired"
         [WacUIRestore.Native]::SetState($primary, $desired)
     }
+    # The user's setting is back: forget it, as WacUI does after a normal restore.
+    Remove-ItemProperty -Path 'HKCU:\Software\WacUI' -Name 'TaskbarInitialAutoHide' -ErrorAction SilentlyContinue
 }
 
 # 4. Show every taskbar window --------------------------------------------------
