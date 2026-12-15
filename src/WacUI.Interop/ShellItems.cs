@@ -1,0 +1,218 @@
+using System.Runtime.InteropServices;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.System.Com;
+using Windows.Win32.UI.Shell;
+
+namespace WacUI.Interop;
+
+/// <summary>Premultiplied BGRA pixels (top-down rows), ready for a Pbgra32 bitmap.</summary>
+public sealed record ShellImage(int Width, int Height, byte[] Pixels);
+
+/// <summary>Resolved shortcut (.lnk) contents.</summary>
+public sealed record ShellLinkInfo(string? TargetPath, string? Arguments, string? WorkingDirectory, string? AppUserModelId);
+
+/// <summary>
+/// Shell items: high-resolution icons (IShellItemImageFactory), display names and shortcuts.
+/// Accepts file paths and shell parsing names such as "shell:AppsFolder\{AUMID}" or
+/// "::{645FF040-5081-101B-9F08-00AA002F954E}" (Recycle Bin).
+/// Call from an STA thread: some shell extensions require it.
+/// </summary>
+public static unsafe class ShellItems
+{
+    public const string RecycleBin = "::{645FF040-5081-101B-9F08-00AA002F954E}";
+
+    private const uint SlgpRawPath = 0x4; // SLGP_RAWPATH: keep environment variables, expanded below
+
+    public static ShellImage? TryGetImage(string parsingName, int sizePx)
+    {
+        IShellItemImageFactory? factory = null;
+        HBITMAP bitmap = default;
+        try
+        {
+            factory = CreateItem(parsingName, typeof(IShellItemImageFactory).GUID) as IShellItemImageFactory;
+            if (factory is null)
+            {
+                return null;
+            }
+
+            // Icon only (no document thumbnail), as large as asked: no blurry upscaled 32 px icons.
+            factory.GetImage(new SIZE(sizePx, sizePx), SIIGBF.SIIGBF_BIGGERSIZEOK | SIIGBF.SIIGBF_ICONONLY, &bitmap);
+            return bitmap.IsNull ? null : ReadPixels(bitmap);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or ArgumentException)
+        {
+            return null;
+        }
+        finally
+        {
+            if (!bitmap.IsNull)
+            {
+                PInvoke.DeleteObject(bitmap);
+            }
+
+            if (factory is not null)
+            {
+                Marshal.ReleaseComObject(factory);
+            }
+        }
+    }
+
+    /// <summary>Name shown by Explorer (e.g. a Store app's name for shell:AppsFolder\AUMID).</summary>
+    public static string? TryGetDisplayName(string parsingName)
+    {
+        IShellItem? item = null;
+        try
+        {
+            item = CreateItem(parsingName, typeof(IShellItem).GUID) as IShellItem;
+            if (item is null)
+            {
+                return null;
+            }
+
+            item.GetDisplayName(SIGDN.SIGDN_NORMALDISPLAY, out var name);
+            try
+            {
+                return name.ToString();
+            }
+            finally
+            {
+                PInvoke.CoTaskMemFree(name.Value);
+            }
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or ArgumentException)
+        {
+            return null;
+        }
+        finally
+        {
+            if (item is not null)
+            {
+                Marshal.ReleaseComObject(item);
+            }
+        }
+    }
+
+    /// <summary>Reads a .lnk file (target, arguments, working directory, AppUserModelID).</summary>
+    public static ShellLinkInfo? TryReadLink(string lnkPath)
+    {
+        object? link = null;
+        try
+        {
+            link = new ShellLink();
+            fixed (char* path = lnkPath)
+            {
+                ((IPersistFile)link).Load(new PCWSTR(path), STGM.STGM_READ);
+            }
+
+            var shellLink = (IShellLinkW)link;
+
+            const int Max = 2048;
+            var buffer = stackalloc char[Max];
+
+            string? target = null;
+            try
+            {
+                buffer[0] = '\0';
+                shellLink.GetPath(new PWSTR(buffer), Max, null, SlgpRawPath);
+                target = Environment.ExpandEnvironmentVariables(new string(buffer));
+            }
+            catch (COMException)
+            {
+            }
+
+            buffer[0] = '\0';
+            shellLink.GetArguments(new PWSTR(buffer), Max);
+            var arguments = new string(buffer);
+            buffer[0] = '\0';
+            shellLink.GetWorkingDirectory(new PWSTR(buffer), Max);
+            var workingDirectory = new string(buffer);
+
+            string? aumid = null;
+            if (link is Windows.Win32.UI.Shell.PropertiesSystem.IPropertyStore store)
+            {
+                var key = PInvoke.PKEY_AppUserModel_ID;
+                store.GetValue(&key, out var value);
+                try
+                {
+                    aumid = PropVariants.ToStringOrNull(ref value);
+                }
+                finally
+                {
+                    PInvoke.PropVariantClear(ref value);
+                }
+            }
+
+            return new ShellLinkInfo(
+                NullIfEmpty(target),
+                NullIfEmpty(arguments),
+                NullIfEmpty(Environment.ExpandEnvironmentVariables(workingDirectory)),
+                aumid);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or FileNotFoundException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+        finally
+        {
+            if (link is not null)
+            {
+                Marshal.ReleaseComObject(link);
+            }
+        }
+    }
+
+    private static object? CreateItem(string parsingName, Guid iid)
+    {
+        fixed (char* name = parsingName)
+        {
+            return PInvoke.SHCreateItemFromParsingName(new PCWSTR(name), null, &iid, out var obj).Succeeded ? obj : null;
+        }
+    }
+
+    private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
+
+    private static ShellImage? ReadPixels(HBITMAP hbitmap)
+    {
+        BITMAP bm;
+        if (PInvoke.GetObject(hbitmap, sizeof(BITMAP), &bm) == 0 || bm.bmBits == null || bm.bmBitsPixel != 32)
+        {
+            return null;
+        }
+
+        var width = bm.bmWidth;
+        var height = Math.Abs(bm.bmHeight);
+        var stride = width * 4;
+        var pixels = new byte[stride * height];
+        var src = (byte*)bm.bmBits;
+
+        // DIB sections from the shell are bottom-up: flip while copying.
+        for (var y = 0; y < height; y++)
+        {
+            var srcRow = src + ((long)(height - 1 - y) * bm.bmWidthBytes);
+            Marshal.Copy((nint)srcRow, pixels, y * stride, stride);
+        }
+
+        // Some icons come without alpha (all zero): treat them as opaque.
+        var hasAlpha = false;
+        for (var i = 3; i < pixels.Length; i += 4)
+        {
+            if (pixels[i] != 0)
+            {
+                hasAlpha = true;
+                break;
+            }
+        }
+
+        if (!hasAlpha)
+        {
+            for (var i = 3; i < pixels.Length; i += 4)
+            {
+                pixels[i] = 255;
+            }
+        }
+
+        return new ShellImage(width, height, pixels);
+    }
+}

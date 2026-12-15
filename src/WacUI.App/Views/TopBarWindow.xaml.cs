@@ -4,17 +4,21 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Microsoft.Extensions.Logging;
+using WacUI.Core.Settings;
 using WacUI.Core.Theme;
 using WacUI.Interop;
+using WacUI.Services;
 using WacUI.Themes;
 using WacUI.ViewModels;
 
 namespace WacUI.Views;
 
 /// <summary>
-/// The menu bar: a non-activating, topmost AppBar docked at the top of the primary monitor.
+/// The menu bar: a non-activating, topmost window at the top of the primary monitor. In
+/// overlap mode (default) it slides away when a window overlaps it and comes back while the
+/// pointer touches the top edge; otherwise it is an AppBar that reserves its space.
 /// </summary>
-public partial class TopBarWindow : Window
+public partial class TopBarWindow : Window, IAutoHideSurface
 {
     /// <summary>Bar height in device-independent pixels (scaled with the monitor DPI).</summary>
     public const double BarHeight = 28;
@@ -24,22 +28,40 @@ public partial class TopBarWindow : Window
     private const int WM_WINDOWPOSCHANGED = 0x0047;
     private const int WM_DISPLAYCHANGE = 0x007E;
     private const int WM_DPICHANGED = 0x02E0;
+    private const nint SPI_SETWORKAREA = 0x002F;
+
+    /// <summary>Height of the top-edge strip that brings the hidden bar back, in physical pixels.</summary>
+    private const int RevealEdgePixels = 2;
 
     private readonly TopBarViewModel _viewModel;
     private readonly ThemeManager _theme;
     private readonly ThemeService _themeService;
+    private readonly TopBarSettings _settings;
+    private readonly OverlapWatcher _overlap;
     private readonly ILogger<TopBarWindow> _logger;
+    private readonly Popup[] _popups;
     private nint _hwnd;
     private AppBar? _appBar;
+    private AutoHideController? _autoHide;
     private bool _dockPending;
     private bool _hiddenForFullScreen;
+    private PixelRect _monitor;
+    private int _thickness;
 
-    public TopBarWindow(TopBarViewModel viewModel, ThemeManager theme, ThemeService themeService, ILogger<TopBarWindow> logger)
+    public TopBarWindow(
+        TopBarViewModel viewModel,
+        ThemeManager theme,
+        ThemeService themeService,
+        AppSettings settings,
+        OverlapWatcher overlap,
+        ILogger<TopBarWindow> logger)
     {
         InitializeComponent();
         _viewModel = viewModel;
         _theme = theme;
         _themeService = themeService;
+        _settings = settings.TopBar;
+        _overlap = overlap;
         _logger = logger;
         DataContext = viewModel;
 
@@ -47,13 +69,32 @@ public partial class TopBarWindow : Window
         Closed += OnClosed;
         _theme.Applied += (_, snapshot) => ApplyBackdrop(snapshot);
 
-        PopupKeyboard.Attach(MenuPopup);
-        PopupKeyboard.Attach(CalendarPopup);
-        PopupKeyboard.Attach(BluetoothPopup);
-        PopupKeyboard.Attach(NetworkPopup);
-        PopupKeyboard.Attach(SoundPopup);
-        PopupKeyboard.Attach(BatteryPopup);
+        _popups = [MenuPopup, CalendarPopup, BluetoothPopup, NetworkPopup, SoundPopup, BatteryPopup];
+        foreach (var popup in _popups)
+        {
+            PopupKeyboard.Attach(popup);
+            // An open popup keeps the bar on screen; closing it may let the bar hide.
+            popup.Opened += (_, _) => _autoHide?.Evaluate();
+            popup.Closed += (_, _) => _autoHide?.Evaluate();
+        }
+
+        MouseLeave += (_, _) => _autoHide?.Evaluate();
     }
+
+    // ----- Overlap mode (IAutoHideSurface) -----
+
+    private PixelRect ShownRect => new(_monitor.Left, _monitor.Top, _monitor.Right, _monitor.Top + _thickness);
+
+    PixelRect IAutoHideSurface.CoverZone => ShownRect;
+
+    PixelRect IAutoHideSurface.KeepZone => ShownRect;
+
+    PixelRect IAutoHideSurface.EdgeZone => new(_monitor.Left, _monitor.Top, _monitor.Right, _monitor.Top + RevealEdgePixels);
+
+    bool IAutoHideSurface.IsBusy => _popups.Any(p => p.IsOpen);
+
+    void IAutoHideSurface.ApplyHideProgress(double progress) =>
+        ShellWindowStyles.PlaceTopmost(_hwnd, ShownRect.Offset(0, -(int)Math.Round(progress * _thickness)));
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
@@ -71,11 +112,19 @@ public partial class TopBarWindow : Window
         _appBar = new AppBar(_hwnd);
         _appBar.PositionChanged += (_, _) => ScheduleDock("shell position change");
         _appBar.FullScreenChanged += (_, fullScreen) => OnFullScreenChanged(fullScreen);
+        // In overlap mode the AppBar reserves nothing: it is only registered for the shell's
+        // notifications (full-screen apps, taskbar moves).
         _appBar.Register();
+        if (_settings.AutoHide)
+        {
+            _autoHide = new AutoHideController("Top bar", this, _overlap, _logger);
+        }
+
         Dock();
+        _autoHide?.Start();
 
         _viewModel.Start();
-        _logger.LogInformation("Top bar ready");
+        _logger.LogInformation("Top bar ready ({Mode})", _settings.AutoHide ? "overlap mode, hides under windows" : "space reserved");
     }
 
     private void ApplyBackdrop(ThemeSnapshot theme)
@@ -108,8 +157,23 @@ public partial class TopBarWindow : Window
         var monitor = Monitors.GetPrimaryBounds();
         var dpi = Monitors.GetDpi(_hwnd);
         var thickness = (int)Math.Round(BarHeight * dpi / 96.0);
-        var rect = _appBar.DockTop(monitor, thickness);
-        _logger.LogInformation("Docked at {Rect} (monitor {Monitor}, {Dpi} DPI)", rect, monitor, dpi);
+        var changed = monitor != _monitor || thickness != _thickness;
+        _monitor = monitor;
+        _thickness = thickness;
+
+        if (_autoHide is null)
+        {
+            var rect = _appBar.DockTop(monitor, thickness);
+            _logger.LogInformation("Docked at {Rect} (monitor {Monitor}, {Dpi} DPI)", rect, monitor, dpi);
+            return;
+        }
+
+        _autoHide.Reapply();
+        _autoHide.Evaluate();
+        if (changed)
+        {
+            _logger.LogInformation("Placed at {Rect}, overlap mode (monitor {Monitor}, {Dpi} DPI)", ShownRect, monitor, dpi);
+        }
     }
 
     // Coalesces bursts of shell/display notifications into one re-dock.
@@ -136,6 +200,7 @@ public partial class TopBarWindow : Window
             }
             _hiddenForFullScreen = true;
             _viewModel.CloseAllPopups();
+            _autoHide?.Suspend(true);
             Hide();
             _logger.LogInformation("Full-screen app detected ({Class}): bar hidden", cls);
         }
@@ -143,6 +208,7 @@ public partial class TopBarWindow : Window
         {
             _hiddenForFullScreen = false;
             Show();
+            _autoHide?.Suspend(false);
             ScheduleDock("full-screen app closed");
             _logger.LogInformation("Full-screen app closed: bar shown");
         }
@@ -166,7 +232,12 @@ public partial class TopBarWindow : Window
                 _appBar?.NotifyActivated();
                 break;
             case WM_WINDOWPOSCHANGED:
-                _appBar?.NotifyWindowPosChanged();
+                // Only a space-reserving bar talks position with the shell (not every slide frame).
+                if (_autoHide is null)
+                {
+                    _appBar?.NotifyWindowPosChanged();
+                }
+
                 break;
             case WM_DISPLAYCHANGE:
                 ScheduleDock("display change");
@@ -177,6 +248,11 @@ public partial class TopBarWindow : Window
             case WM_SETTINGCHANGE:
                 // Light/dark switch, transparency toggle...: ThemeService raises Changed if needed.
                 _themeService.Refresh();
+                if (wParam == SPI_SETWORKAREA)
+                {
+                    ScheduleDock("work area change");
+                }
+
                 break;
         }
         return 0;
@@ -191,6 +267,7 @@ public partial class TopBarWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _autoHide?.Stop();
         _appBar?.Unregister();
         _logger.LogInformation("Top bar closed, AppBar space released");
     }

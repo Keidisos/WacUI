@@ -34,6 +34,8 @@ public sealed class SettingsStore(string filePath, ILogger<SettingsStore> logger
             var json = File.ReadAllText(FilePath);
             var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
             settings.Clock ??= new ClockSettings();
+            settings.TopBar ??= new TopBarSettings();
+            settings.Dock ??= new DockSettings();
             logger.LogInformation("Loaded settings from {Path}", FilePath);
             return settings;
         }

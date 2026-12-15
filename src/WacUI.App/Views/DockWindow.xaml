@@ -1,0 +1,170 @@
+<Window x:Class="WacUI.Views.DockWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:controls="clr-namespace:WacUI.Controls"
+        xmlns:conv="clr-namespace:WacUI.Converters"
+        xmlns:vm="clr-namespace:WacUI.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:DockViewModel}"
+        Title="WacUI Dock"
+        Width="400"
+        Height="120"
+        AllowDrop="True"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowActivated="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        UseLayoutRounding="True"
+        WindowStyle="None">
+
+    <Window.Resources>
+        <conv:VisibilityConverter x:Key="Visible" />
+
+        <!-- Icon with its letter placeholder; shared by apps and the Recycle Bin. -->
+        <DataTemplate x:Key="IconContent" DataType="vm:DockItemViewModel">
+            <Grid>
+                <Border Background="{DynamicResource Accent}"
+                        CornerRadius="10"
+                        Visibility="{Binding Icon, Converter={StaticResource Visible}, ConverterParameter=Invert}">
+                    <Viewbox Margin="8">
+                        <TextBlock FontFamily="{StaticResource UiFont}"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Accent.Foreground}"
+                                   Text="{Binding Initial}" />
+                    </Viewbox>
+                </Border>
+                <Image RenderOptions.BitmapScalingMode="HighQuality" Source="{Binding Icon}" Stretch="Uniform" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:DockAppItemViewModel}">
+            <Grid x:Name="Root" AutomationProperties.Name="{Binding Name}" Background="Transparent">
+                <ContentControl x:Name="Icon" Content="{Binding}" ContentTemplate="{StaticResource IconContent}" Focusable="False">
+                    <ContentControl.RenderTransform>
+                        <TranslateTransform x:Name="Bounce" />
+                    </ContentControl.RenderTransform>
+                </ContentControl>
+                <!-- Running indicator, in the shelf padding under the icon. -->
+                <Ellipse Width="4"
+                         Height="4"
+                         Margin="0,0,0,-5"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Bottom"
+                         Fill="{DynamicResource Bar.Foreground}"
+                         Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsLaunching}" Value="True">
+                    <DataTrigger.EnterActions>
+                        <BeginStoryboard x:Name="BounceStoryboard">
+                            <Storyboard RepeatBehavior="Forever">
+                                <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Bounce" Storyboard.TargetProperty="Y">
+                                    <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0" />
+                                    <EasingDoubleKeyFrame KeyTime="0:0:0.3" Value="-16">
+                                        <EasingDoubleKeyFrame.EasingFunction>
+                                            <QuadraticEase EasingMode="EaseOut" />
+                                        </EasingDoubleKeyFrame.EasingFunction>
+                                    </EasingDoubleKeyFrame>
+                                    <EasingDoubleKeyFrame KeyTime="0:0:0.6" Value="0">
+                                        <EasingDoubleKeyFrame.EasingFunction>
+                                            <QuadraticEase EasingMode="EaseIn" />
+                                        </EasingDoubleKeyFrame.EasingFunction>
+                                    </EasingDoubleKeyFrame>
+                                    <EasingDoubleKeyFrame KeyTime="0:0:0.75" Value="0" />
+                                </DoubleAnimationUsingKeyFrames>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.EnterActions>
+                    <DataTrigger.ExitActions>
+                        <StopStoryboard BeginStoryboardName="BounceStoryboard" />
+                    </DataTrigger.ExitActions>
+                </DataTrigger>
+                <Trigger SourceName="Root" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Icon" Property="Opacity" Value="0.92" />
+                </Trigger>
+                <DataTrigger Binding="{Binding IsDraggedOff}" Value="True">
+                    <Setter TargetName="Icon" Property="Opacity" Value="0.35" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:DockTrashItemViewModel}">
+            <Grid AutomationProperties.Name="{Binding Name}" Background="Transparent">
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource IconContent}" Focusable="False" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:DockSeparatorViewModel}">
+            <Border Width="1"
+                    Margin="0,6"
+                    HorizontalAlignment="Center"
+                    Background="{DynamicResource Popup.Separator}" />
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="Root">
+        <!-- Name of the hovered item, above it (macOS-style label). -->
+        <Border x:Name="Label"
+                Padding="10,3"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Background="{DynamicResource Popup.Background}"
+                BorderBrush="{DynamicResource Popup.Border}"
+                BorderThickness="1"
+                CornerRadius="6"
+                IsHitTestVisible="False"
+                Visibility="Collapsed">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="LabelOffset" />
+            </Border.RenderTransform>
+            <TextBlock x:Name="LabelText"
+                       FontFamily="{StaticResource UiFont}"
+                       FontSize="13"
+                       Foreground="{DynamicResource Popup.Foreground}"
+                       TextOptions.TextFormattingMode="Display" />
+        </Border>
+
+        <!-- Drop position marker while dragging files or icons. -->
+        <Border x:Name="DropMarker"
+                Width="3"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Bottom"
+                Background="{DynamicResource Accent}"
+                CornerRadius="1.5"
+                IsHitTestVisible="False"
+                Visibility="Collapsed">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="DropMarkerOffset" />
+            </Border.RenderTransform>
+        </Border>
+
+        <Grid x:Name="DockArea"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Bottom"
+              MouseEnter="OnDockMouseEnter"
+              MouseLeave="OnDockMouseLeave"
+              MouseMove="OnDockMouseMove">
+            <Border x:Name="Shelf"
+                    VerticalAlignment="Bottom"
+                    Background="{DynamicResource Dock.Background}"
+                    BorderBrush="{DynamicResource Popup.Border}"
+                    BorderThickness="1"
+                    CornerRadius="14" />
+            <ItemsControl x:Name="ItemsHost"
+                          VerticalAlignment="Bottom"
+                          AutomationProperties.Name="Dock"
+                          Focusable="False"
+                          ItemsSource="{Binding Items}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <controls:DockItemsPanel BaseSize="{Binding IconSize}" MaxSize="{Binding MagnifiedSize}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </Grid>
+    </Grid>
+</Window>

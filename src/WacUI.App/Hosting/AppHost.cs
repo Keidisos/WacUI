@@ -6,6 +6,7 @@ using WacUI.Core;
 using WacUI.Core.Apps;
 using WacUI.Core.Audio;
 using WacUI.Core.Clock;
+using WacUI.Core.Dock;
 using WacUI.Core.Lifetime;
 using WacUI.Core.Network;
 using WacUI.Core.Power;
@@ -75,6 +76,21 @@ internal static class AppHost
         services.AddSingleton<DialogService>();
         services.AddSingleton<SettingsLauncher>();
 
+        // Dock (phase 3)
+        // One WinEvent hook for the running apps and the auto-hiding bars. Window moves and cursor
+        // moves are only tracked when a bar uses overlap mode.
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<AppSettings>();
+            return new WacUI.Interop.WindowEventsHook(trackLayout: settings.TopBar.AutoHide || settings.Dock.AutoHide);
+        });
+        services.AddSingleton<OverlapWatcher>();
+        services.AddSingleton(sp => new DockStore(paths.DockFile, sp.GetRequiredService<ILogger<DockStore>>()));
+        services.AddSingleton<RunningAppsService>();
+        services.AddSingleton<ShellIconProvider>();
+        services.AddSingleton<AppLauncher>();
+        services.AddSingleton<RecycleBinService>();
+
         // UI
         services.AddSingleton<CalendarViewModel>();
         services.AddSingleton<NetworkViewModel>();
@@ -83,6 +99,8 @@ internal static class AppHost
         services.AddSingleton<BatteryViewModel>();
         services.AddSingleton<TopBarViewModel>();
         services.AddSingleton<TopBarWindow>();
+        services.AddSingleton<DockViewModel>();
+        services.AddSingleton<DockWindow>();
         services.AddTransient<AboutWindow>();
 
         return builder.Build();

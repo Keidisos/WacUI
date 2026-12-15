@@ -57,6 +57,7 @@ public partial class App : Application
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
         _host.Services.GetRequiredService<TopBarWindow>().Show();
+        _host.Services.GetRequiredService<DockWindow>().Show();
 
         _logger.LogInformation("WacUI started");
 

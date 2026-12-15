@@ -1,0 +1,111 @@
+using System.Collections.Concurrent;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.Extensions.Logging;
+using WacUI.Interop;
+
+namespace WacUI.Services;
+
+/// <summary>
+/// High-resolution shell icons and display names, produced on one dedicated STA thread
+/// (some shell extensions require it) and cached in memory as frozen bitmaps.
+/// </summary>
+public sealed class ShellIconProvider : IDisposable
+{
+    /// <summary>
+    /// Pixel size requested from the shell. The Dock sets it to its magnified size at the screen
+    /// scale: a source close to the drawn size keeps per-frame scaling cheap (magnification).
+    /// </summary>
+    public int IconPixels { get; set; } = 256;
+
+    private readonly ILogger<ShellIconProvider> _logger;
+    private readonly BlockingCollection<Action> _queue = new();
+    private readonly ConcurrentDictionary<string, BitmapSource?> _icons = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, string?> _names = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Thread _thread;
+
+    public ShellIconProvider(ILogger<ShellIconProvider> logger)
+    {
+        _logger = logger;
+        _thread = new Thread(Run) { IsBackground = true, Name = "WacUI shell icons" };
+        _thread.SetApartmentState(ApartmentState.STA);
+        _thread.Start();
+    }
+
+    /// <summary>First icon that the shell can produce among <paramref name="candidates"/> (parsing names).</summary>
+    public Task<ImageSource?> GetIconAsync(params string?[] candidates) =>
+        Enqueue<ImageSource?>(() =>
+        {
+            foreach (var candidate in candidates)
+            {
+                if (string.IsNullOrWhiteSpace(candidate))
+                {
+                    continue;
+                }
+
+                var icon = _icons.GetOrAdd(candidate, Load);
+                if (icon is not null)
+                {
+                    return icon;
+                }
+            }
+
+            return null;
+        });
+
+    public Task<string?> GetDisplayNameAsync(string parsingName) =>
+        Enqueue(() => _names.GetOrAdd(parsingName, ShellItems.TryGetDisplayName));
+
+    /// <summary>Forgets a cached icon (e.g. the Recycle Bin switching between empty and full).</summary>
+    public void Invalidate(string parsingName) => _icons.TryRemove(parsingName, out _);
+
+    public void Dispose() => _queue.CompleteAdding();
+
+    private BitmapSource? Load(string parsingName)
+    {
+        var image = ShellItems.TryGetImage(parsingName, IconPixels);
+        if (image is null)
+        {
+            _logger.LogDebug("No icon for {Name}", parsingName);
+            return null;
+        }
+
+        var bitmap = BitmapSource.Create(image.Width, image.Height, 96, 96, PixelFormats.Pbgra32, null, image.Pixels, image.Width * 4);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private Task<T> Enqueue<T>(Func<T> work)
+    {
+        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            _queue.Add(() =>
+            {
+                try
+                {
+                    tcs.SetResult(work());
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Shell icon request failed");
+                    tcs.SetResult(default!);
+                }
+            });
+        }
+        catch (InvalidOperationException)
+        {
+            tcs.SetResult(default!); // shutting down
+        }
+
+        return tcs.Task;
+    }
+
+    private void Run()
+    {
+        foreach (var work in _queue.GetConsumingEnumerable())
+        {
+            work();
+        }
+    }
+}
