@@ -79,6 +79,7 @@ internal static class AppHost
         services.AddSingleton<ISessionActions, SessionActions>();
         services.AddSingleton<DialogService>();
         services.AddSingleton<SettingsLauncher>();
+        services.AddSingleton<NotificationAreaService>();
 
         // Dock (phase 3)
         // One WinEvent hook for the running apps and the auto-hiding bars. Window moves and cursor

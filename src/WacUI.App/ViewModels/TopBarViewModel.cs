@@ -35,6 +35,9 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isCalendarOpen;
 
+    [ObservableProperty]
+    private bool _isTrayOpen;
+
     public TopBarViewModel(
         ClockService clock,
         AppSettings settings,
@@ -46,6 +49,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         NetworkViewModel network,
         SoundViewModel sound,
         BatteryViewModel battery,
+        NotificationAreaService tray,
         ILogger<TopBarViewModel> logger)
     {
         _clock = clock;
@@ -59,6 +63,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         Network = network;
         Sound = sound;
         Battery = battery;
+        Tray = tray;
 
         // One drop-down at a time, as in the macOS menu bar.
         Bluetooth.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(BluetoothViewModel.IsOpen), Bluetooth.IsOpen, Bluetooth);
@@ -68,12 +73,16 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
 
         EventHandler<DateTimeOffset> onTick = (_, now) => OnUiThread(() => UpdateClock(now));
         EventHandler<string> onForeground = (_, name) => ActiveAppName = name;
+        // An icon's app showing its window or menu closes the list, as on the taskbar.
+        EventHandler onActivated = (_, _) => IsTrayOpen = false;
         _clock.Tick += onTick;
         _foreground.Changed += onForeground;
+        _foreground.WindowActivated += onActivated;
         _unsubscribe = () =>
         {
             _clock.Tick -= onTick;
             _foreground.Changed -= onForeground;
+            _foreground.WindowActivated -= onActivated;
         };
     }
 
@@ -87,6 +96,9 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
 
     public BatteryViewModel Battery { get; }
 
+    /// <summary>Notification-area icons (shared by every top bar).</summary>
+    public NotificationAreaService Tray { get; }
+
     /// <summary>Call on the UI thread once the window exists.</summary>
     public void Start()
     {
@@ -96,6 +108,14 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         ActiveAppName = _foreground.CurrentName;
         _ = Network.InitializeAsync();
         _ = Bluetooth.InitializeAsync();
+    }
+
+    partial void OnIsTrayOpenChanged(bool value)
+    {
+        if (value)
+        {
+            CloseAllExcept(Tray);
+        }
     }
 
     partial void OnIsMenuOpenChanged(bool value)
@@ -143,6 +163,11 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         {
             Battery.IsOpen = false;
         }
+
+        if (keep != Tray)
+        {
+            IsTrayOpen = false;
+        }
     }
 
     public void CloseAllPopups()
@@ -153,6 +178,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         Network.IsOpen = false;
         Sound.IsOpen = false;
         Battery.IsOpen = false;
+        IsTrayOpen = false;
     }
 
     partial void OnIsCalendarOpenChanged(bool value)

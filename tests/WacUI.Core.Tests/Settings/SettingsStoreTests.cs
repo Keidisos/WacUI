@@ -90,6 +90,7 @@ public sealed class SettingsStoreTests : IDisposable
 
         Assert.True(loaded.TopBar.AutoHide);
         Assert.True(loaded.TopBar.AllMonitors);
+        Assert.True(loaded.TopBar.NotificationArea);
         Assert.True(loaded.Dock.AllMonitors);
         Assert.True(loaded.Taskbar.HideWindowsTaskbar);
     }

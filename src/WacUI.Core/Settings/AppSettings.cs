@@ -45,6 +45,12 @@ public sealed class TopBarSettings
     /// A menu bar on every monitor (default). When false, only on the primary monitor.
     /// </summary>
     public bool AllMonitors { get; set; } = true;
+
+    /// <summary>
+    /// Shows the icons of the notification area (apps running in the background) behind a
+    /// chevron. WacUI then receives them before Explorer, which still gets them all.
+    /// </summary>
+    public bool NotificationArea { get; set; } = true;
 }
 
 public sealed class DockSettings

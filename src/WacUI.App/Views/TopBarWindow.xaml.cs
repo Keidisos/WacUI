@@ -48,6 +48,8 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
     private PixelRect _monitor;
     private int _thickness;
     private DateTime _readyAt = DateTime.MaxValue;
+    private TrayIconViewModel? _pressedTrayIcon;
+    private bool _pressedTrayDouble;
 
     public TopBarWindow(
         TopBarViewModel viewModel,
@@ -71,7 +73,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
         SourceInitialized += OnSourceInitialized;
         Closed += OnClosed;
 
-        _popups = [MenuPopup, CalendarPopup, BluetoothPopup, NetworkPopup, SoundPopup, BatteryPopup];
+        _popups = [MenuPopup, CalendarPopup, TrayPopup, BluetoothPopup, NetworkPopup, SoundPopup, BatteryPopup];
         foreach (var popup in _popups)
         {
             PopupKeyboard.Attach(popup);
@@ -81,6 +83,8 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
         }
 
         MouseLeave += (_, _) => _autoHide?.Evaluate();
+        // The status items move when their width changes (clock, chevron shown or not).
+        StatusItems.SizeChanged += (_, _) => UpdateTrayAnchor();
     }
 
     /// <summary>
@@ -133,6 +137,19 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
 
         _viewModel.Start();
         _readyAt = DateTime.UtcNow;
+#if DEBUG
+        if (IsPrimaryBar && Environment.GetCommandLineArgs().Contains("--open-tray", StringComparer.OrdinalIgnoreCase))
+        {
+            // Debug: opens the notification area once the apps have sent their icons.
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                _viewModel.IsTrayOpen = true;
+            };
+            timer.Start();
+        }
+#endif
         _logger.LogInformation("{Bar} ready ({Mode})", BarName, _settings.AutoHide ? "overlap mode, hides under windows" : "space reserved");
     }
 
@@ -161,12 +178,14 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
         if (_autoHide is null)
         {
             var rect = _appBar.DockTop(monitor, thickness);
+            UpdateTrayAnchor();
             _logger.LogInformation("{Bar} docked at {Rect} (monitor {Monitor}, {Dpi} DPI)", BarName, rect, monitor, dpi);
             return;
         }
 
         _autoHide.Reapply();
         _autoHide.Evaluate();
+        UpdateTrayAnchor();
         if (changed)
         {
             _logger.LogInformation("{Bar} placed at {Rect}, overlap mode (monitor {Monitor}, {Dpi} DPI)", BarName, ShownRect, monitor, dpi);
@@ -272,6 +291,61 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
         }
         return 0;
     }
+
+    // ----- Notification area -----
+
+    /// <summary>
+    /// Tells apps that ask where their icon is (to place their own pop-up) the chevron's place
+    /// on the primary bar, where the bar shows when not hidden. Screen pixels.
+    /// </summary>
+    private void UpdateTrayAnchor()
+    {
+        if (!IsPrimaryBar || _thickness == 0 || !_viewModel.Tray.IsEnabled)
+        {
+            return;
+        }
+
+        FrameworkElement anchor = TrayButton.IsVisible ? TrayButton : StatusItems;
+        var scale = _thickness / BarHeight;
+        var origin = anchor.TranslatePoint(new Point(0, 0), Root);
+        var left = ShownRect.Left + (int)Math.Round(origin.X * scale);
+        var width = (int)Math.Round((TrayButton.IsVisible ? anchor.ActualWidth : 0) * scale);
+        _viewModel.Tray.SetIconAnchor(new PixelRect(left, ShownRect.Top, left + Math.Max(width, 1), ShownRect.Bottom));
+    }
+
+    private void OnTrayIconMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TrayIconViewModel icon })
+        {
+            _pressedTrayIcon = icon;
+            _pressedTrayDouble = e.ChangedButton == MouseButton.Left && e.ClickCount == 2;
+            e.Handled = true;
+        }
+    }
+
+    // The whole click goes to the app on release: it may take the foreground (and close this
+    // list) as soon as it gets the first message.
+    private void OnTrayIconMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TrayIconViewModel icon } element && icon == _pressedTrayIcon)
+        {
+            _viewModel.Tray.Click(icon, e.ChangedButton, _pressedTrayDouble, IconCenter(element));
+            e.Handled = true;
+        }
+
+        _pressedTrayIcon = null;
+    }
+
+    private void OnTrayIconMouseMove(object sender, MouseEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TrayIconViewModel icon } element)
+        {
+            _viewModel.Tray.Hover(icon, IconCenter(element));
+        }
+    }
+
+    private static Point IconCenter(FrameworkElement element) =>
+        element.PointToScreen(new Point(element.ActualWidth / 2, element.ActualHeight / 2));
 
     // Mouse wheel over the sound icon changes the volume, as with the Windows tray icon.
     private void OnSoundWheel(object sender, MouseWheelEventArgs e)

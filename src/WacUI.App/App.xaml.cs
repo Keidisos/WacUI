@@ -59,6 +59,7 @@ public partial class App : Application
 
         _host.Services.GetRequiredService<ShellBarsManager>().Start();
         _host.Services.GetRequiredService<TaskbarHider>().Start();
+        _host.Services.GetRequiredService<NotificationAreaService>().Start();
 
         _logger.LogInformation("WacUI started");
 
@@ -86,6 +87,8 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _logger.LogInformation("Exiting (code {ExitCode})", e.ApplicationExitCode);
+        // First give the notification area back: the shell calls below then go straight to Explorer.
+        _host.Services.GetRequiredService<NotificationAreaService>().Dispose();
         CrashHandlers.RestoreShell("exit");
 
         SystemEvents.TimeChanged -= OnSystemTimeChanged;
