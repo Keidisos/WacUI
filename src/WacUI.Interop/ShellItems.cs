@@ -163,6 +163,87 @@ public static unsafe class ShellItems
         }
     }
 
+    /// <summary>Parsing-name prefix that launches (and draws) an entry of <see cref="EnumerateApps"/>.</summary>
+    public const string AppsFolderPrefix = @"shell:AppsFolder\";
+
+    /// <summary>
+    /// The applications of shell:AppsFolder, i.e. the Start menu's "All apps": classic apps
+    /// from both Start menu folders and Store/packaged apps. Id is the AppUserModelID or the
+    /// path-like id the shell gives; launch with <see cref="AppsFolderPrefix"/> + Id.
+    /// Call from an STA thread.
+    /// </summary>
+    public static IReadOnlyList<ShellAppEntry> EnumerateApps()
+    {
+        var result = new List<ShellAppEntry>();
+        IShellItem? folder = null;
+        IEnumShellItems? items = null;
+        try
+        {
+            folder = CreateItem("shell:AppsFolder", typeof(IShellItem).GUID) as IShellItem;
+            if (folder is null)
+            {
+                return result;
+            }
+
+            folder.BindToHandler(null!, PInvoke.BHID_EnumItems, out items);
+            var buffer = new IShellItem[1];
+            while (true)
+            {
+                items.Next(buffer, out var fetched);
+                if (fetched == 0 || buffer[0] is not { } item)
+                {
+                    break;
+                }
+
+                try
+                {
+                    var name = GetName(item, SIGDN.SIGDN_NORMALDISPLAY);
+                    var id = GetName(item, SIGDN.SIGDN_PARENTRELATIVEPARSING);
+                    if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(id))
+                    {
+                        result.Add(new ShellAppEntry(name, id));
+                    }
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(item);
+                    buffer[0] = null!;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or ArgumentException)
+        {
+            // Return what was read so far.
+        }
+        finally
+        {
+            if (items is not null)
+            {
+                Marshal.ReleaseComObject(items);
+            }
+
+            if (folder is not null)
+            {
+                Marshal.ReleaseComObject(folder);
+            }
+        }
+
+        return result;
+    }
+
+    private static string? GetName(IShellItem item, SIGDN kind)
+    {
+        item.GetDisplayName(kind, out var name);
+        try
+        {
+            return name.ToString();
+        }
+        finally
+        {
+            PInvoke.CoTaskMemFree(name.Value);
+        }
+    }
+
     private static object? CreateItem(string parsingName, Guid iid)
     {
         fixed (char* name = parsingName)
@@ -216,3 +297,6 @@ public static unsafe class ShellItems
         return new ShellImage(width, height, pixels);
     }
 }
+
+/// <summary>An entry of the Start menu's "All apps" (shell:AppsFolder).</summary>
+public sealed record ShellAppEntry(string Name, string Id);

@@ -98,6 +98,40 @@
             </Grid>
         </DataTemplate>
 
+        <!-- Launchpad: gradient tile with a 3x3 grid of rounded squares, scaled with the icon size. -->
+        <DataTemplate DataType="{x:Type vm:DockLaunchpadItemViewModel}">
+            <Grid AutomationProperties.Name="{Binding Name}" Background="Transparent">
+                <Viewbox>
+                    <Border Width="64" Height="64" CornerRadius="14">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Offset="0" Color="#FF5B5FEF" />
+                                <GradientStop Offset="1" Color="#FFE0457B" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <UniformGrid Margin="13" Columns="3" Rows="3">
+                            <UniformGrid.Resources>
+                                <Style TargetType="Border">
+                                    <Setter Property="Margin" Value="2.5" />
+                                    <Setter Property="CornerRadius" Value="3" />
+                                    <Setter Property="Background" Value="#E6FFFFFF" />
+                                </Style>
+                            </UniformGrid.Resources>
+                            <Border />
+                            <Border />
+                            <Border />
+                            <Border />
+                            <Border />
+                            <Border />
+                            <Border />
+                            <Border />
+                            <Border />
+                        </UniformGrid>
+                    </Border>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type vm:DockSeparatorViewModel}">
             <Border Width="1"
                     Margin="0,6"

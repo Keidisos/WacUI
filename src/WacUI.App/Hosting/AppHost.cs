@@ -106,6 +106,8 @@ internal static class AppHost
         services.AddSingleton<TopBarWindow>();
         services.AddSingleton<DockViewModel>();
         services.AddSingleton<DockWindow>();
+        services.AddSingleton<LaunchpadViewModel>();
+        services.AddSingleton<LaunchpadWindow>();
         services.AddTransient<AboutWindow>();
 
         return builder.Build();

@@ -56,6 +56,9 @@ public sealed class ShellIconProvider : IDisposable
     public Task<string?> GetDisplayNameAsync(string parsingName) =>
         Enqueue(() => _names.GetOrAdd(parsingName, ShellItems.TryGetDisplayName));
 
+    /// <summary>Runs shell work (e.g. enumerating the Start menu) on the STA shell thread.</summary>
+    public Task<T> RunAsync<T>(Func<T> work) => Enqueue(work);
+
     /// <summary>Forgets a cached icon (e.g. the Recycle Bin switching between empty and full).</summary>
     public void Invalidate(string parsingName) => _icons.TryRemove(parsingName, out _);
 

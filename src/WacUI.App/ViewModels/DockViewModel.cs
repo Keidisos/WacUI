@@ -59,6 +59,11 @@ public sealed partial class DockViewModel : ObservableObject
 
     public DockTrashItemViewModel Trash { get; } = new();
 
+    public DockLaunchpadItemViewModel Launchpad { get; } = new();
+
+    /// <summary>Index in <see cref="Items"/> of the first pin (after the Launchpad button).</summary>
+    public int FirstPinSlot => 1;
+
     public IEnumerable<DockAppItemViewModel> Apps => Items.OfType<DockAppItemViewModel>();
 
     /// <summary>Call on the UI thread once the Dock window exists.</summary>
@@ -269,7 +274,8 @@ public sealed partial class DockViewModel : ObservableObject
         _unpinnedOrder = merged.Where(a => !a.IsPinned).Select(a => a.Key).ToArray();
 
         var existing = Apps.ToList();
-        var desired = new List<DockItemViewModel>(merged.Count + 2);
+        var desired = new List<DockItemViewModel>(merged.Count + 3);
+        desired.Add(Launchpad);
         foreach (var app in merged)
         {
             // Reuse the view model (and its icon): same pin, else the same app whose pin state

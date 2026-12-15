@@ -65,6 +65,11 @@ public partial class App : Application
 
 #if DEBUG
         DevDiagnostics.Apply(e.Args, Dispatcher);
+        if (e.Args.Contains("--open-launchpad", StringComparer.OrdinalIgnoreCase))
+        {
+            // Debug: opens the Launchpad at start-up, to check it without clicking the Dock.
+            Dispatcher.BeginInvoke(() => _host.Services.GetRequiredService<LaunchpadWindow>().Open(), DispatcherPriority.ApplicationIdle);
+        }
 #endif
     }
 
