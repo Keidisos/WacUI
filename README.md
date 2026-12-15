@@ -2,12 +2,13 @@
 
 A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visually replace the Windows taskbar. WacUI runs on top of Explorer (it never replaces it), needs no administrator rights, and always restores the Windows taskbar when it exits or crashes.
 
-> **Status:** early development, phases 0 to 4 and the notification area done, phase 5 (settings window, polish) in progress. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** early development, phases 0 to 5 done (settings, performance, animations), glass look in progress. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Planned features
 - **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, icons of the apps running in the background (notification area), Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup.
 - **Dock**: pinned apps (imported from the taskbar), running apps with indicators, Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
-- Translucent bars, light/dark theme and accent colour, per-monitor DPI, a menu bar and a Dock on every monitor.
+- Glass look: the Windows 11 Acrylic material blurs what is behind the top bar, its menus, the Dock and the Launchpad, with a light rim. It follows the light/dark theme and the "Transparency effects" setting, and falls back to near-opaque surfaces when that setting is off.
+- Light/dark theme and accent colour, per-monitor DPI, a menu bar and a Dock on every monitor.
 
 ## Requirements
 - Windows 11 (22H2 or later)
