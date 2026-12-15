@@ -119,7 +119,8 @@
     </Window.Resources>
 
     <!-- Margin: room for the shadow of the layered window. -->
-    <Border Margin="14"
+    <Border x:Name="Card"
+            Margin="14"
             Background="{DynamicResource Window.Background}"
             BorderBrush="{DynamicResource Popup.Border}"
             BorderThickness="1"

@@ -77,6 +77,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
         foreach (var popup in _popups)
         {
             PopupKeyboard.Attach(popup);
+            Motion.Attach(popup);
             // An open popup keeps the bar on screen; closing it may let the bar hide.
             popup.Opened += (_, _) => _autoHide?.Evaluate();
             popup.Closed += (_, _) => _autoHide?.Evaluate();

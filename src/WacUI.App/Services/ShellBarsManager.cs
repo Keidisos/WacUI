@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using WacUI.Core.Settings;
 using WacUI.Interop;
+using WacUI.Themes;
 using WacUI.Views;
 
 namespace WacUI.Services;
@@ -173,6 +174,7 @@ public sealed class ShellBarsManager : IDisposable
             : scope.ServiceProvider.GetRequiredService<DockWindow>();
         ((IShellBar)window).RecreateRequested += (_, _) => ScheduleRecreate(kind, device, window);
         _bars[(kind, device)] = (scope, window);
+        Motion.FadeIn(window);
         window.Show();
     }
 

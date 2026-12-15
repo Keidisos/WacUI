@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
+using WacUI.Themes;
 using WacUI.ViewModels;
 
 namespace WacUI.Views;
@@ -19,6 +20,7 @@ public partial class SettingsWindow : Window
         _viewModel = viewModel;
         DataContext = viewModel;
         PreviewKeyDown += OnPreviewKeyDown;
+        Loaded += (_, _) => Motion.Grow(Card);
     }
 
     /// <summary>Selects a page by its key (general, menubar, clock, dock, about).</summary>
