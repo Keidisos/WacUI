@@ -15,6 +15,10 @@ public static unsafe class WindowInfo
     /// </summary>
     public static bool TryActivate(nint hwnd) => PInvoke.SetForegroundWindow(new HWND(hwnd));
 
+    /// <summary>Mouse cursor position on the virtual screen, in physical pixels.</summary>
+    public static (int X, int Y) GetCursorPosition() =>
+        PInvoke.GetCursorPos(out var p) ? (p.X, p.Y) : (int.MinValue, int.MinValue);
+
     public static uint GetProcessId(nint hwnd)
     {
         uint pid;

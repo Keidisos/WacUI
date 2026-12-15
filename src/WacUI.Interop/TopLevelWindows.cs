@@ -78,6 +78,54 @@ public static unsafe class TopLevelWindows
         return result;
     }
 
+    /// <summary>
+    /// Screen bounds (physical pixels, visible frame without the invisible resize borders) of
+    /// the application windows that are on screen: the ones <see cref="Enumerate"/> lists,
+    /// minus minimised ones. WacUI's own windows are excluded.
+    /// </summary>
+    public static IReadOnlyList<PixelRect> GetVisibleAppWindowBounds()
+    {
+        var handles = new List<HWND>();
+        var gc = GCHandle.Alloc(handles);
+        try
+        {
+            PInvoke.EnumWindows(s_collect, (nint)gc);
+        }
+        finally
+        {
+            gc.Free();
+        }
+
+        var ownPid = (uint)Environment.ProcessId;
+        var result = new List<PixelRect>();
+        foreach (var hwnd in handles)
+        {
+            if (PInvoke.IsIconic(hwnd) || !IsAppWindow(hwnd) || WindowInfo.GetProcessId(hwnd) == ownPid)
+            {
+                continue;
+            }
+
+            if (GetFrameBounds(hwnd) is { IsEmpty: false } bounds)
+            {
+                result.Add(bounds);
+            }
+        }
+
+        return result;
+    }
+
+    private static PixelRect? GetFrameBounds(HWND hwnd)
+    {
+        RECT rc;
+        if (PInvoke.DwmGetWindowAttribute(hwnd, DWMWINDOWATTRIBUTE.DWMWA_EXTENDED_FRAME_BOUNDS, &rc, (uint)sizeof(RECT)).Failed
+            && !PInvoke.GetWindowRect(hwnd, out rc))
+        {
+            return null;
+        }
+
+        return new PixelRect(rc.left, rc.top, rc.right, rc.bottom);
+    }
+
     /// <summary>True if <paramref name="hwnd"/> is a top-level window (not a child control).</summary>
     public static bool IsTopLevel(nint hwnd) =>
         PInvoke.GetAncestor(new HWND(hwnd), GET_ANCESTOR_FLAGS.GA_ROOT) == new HWND(hwnd);

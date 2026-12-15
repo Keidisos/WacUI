@@ -105,3 +105,11 @@ ABE_BOTTOM
 
 // Dock: packaged apps
 GetApplicationUserModelId
+
+// Auto-hide: window layout and cursor
+EVENT_OBJECT_LOCATIONCHANGE
+EVENT_SYSTEM_MOVESIZEEND
+EVENT_SYSTEM_MINIMIZESTART
+EVENT_SYSTEM_MINIMIZEEND
+GetCursorPos
+GetWindowRect
