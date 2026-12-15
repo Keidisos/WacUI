@@ -2,8 +2,8 @@
 
 | Phase | Sujet | État |
 |---|---|---|
-| 0 | Squelette (solution, logs, scripts, CI) | 🚧 en cours (`feat/phase-0`) |
-| 1 | TopBar de base | ⏳ |
+| 0 | Squelette (solution, logs, scripts, CI) | ✅ terminée (PR #1) |
+| 1 | TopBar de base | 🚧 en validation (`feat/phase-1`) |
 | 2 | Indicateurs système | ⏳ |
 | 3 | Dock | ⏳ |
 | 4 | Launchpad et intégration | ⏳ |
@@ -11,9 +11,10 @@
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
-- .NET SDK 8.0.428, GitHub CLI connecté (scopes `repo`, `workflow`), dépôt privé `Keidisos/WacUI`.
+- .NET SDK 8.0.428, GitHub CLI connecté (scopes `repo`, `workflow`).
 - Inno Setup 6.7.3 installé **en portée utilisateur** : `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe`.
 - Dépôt rendu **public** pour pouvoir protéger `main` : PR obligatoire et check CI « Build & test » requis sur une branche à jour, force-push interdit. Les commits utilisent l'adresse GitHub noreply (`git config user.email` local au dépôt).
+- VirtualBox, adaptateur graphique « VirtualBox Graphics Adapter (WDDM) » : DWM n'y rend ni la transparence Acrylic ni les coins arrondis (la barre des tâches Windows y est elle-même opaque). Les effets translucides se vérifient sur le PC principal.
 - Un seul écran 1920×1080 à 96 DPI, pas de batterie. Batterie, Wi-Fi, multi-écrans et DPI élevé ne sont testables qu'en partie dans la VM (fournisseurs factices, réglage de mise à l'échelle, puis tests sur le PC principal).
 
 ## Processus pour chaque phase
@@ -37,6 +38,16 @@ Branche `feat/phase-N` → commits Conventional Commits → `dotnet build` et `d
 - À gauche : menu WacUI (À propos, Réglages (désactivé jusqu'à la Phase 5), Verrouiller, Veille, Redémarrer, Éteindre, Se déconnecter, Quitter WacUI), avec confirmation pour Redémarrer, Éteindre et Se déconnecter ; nom de l'application au premier plan via `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)`, piloté par événements.
 - À droite : horloge (format configurable, minuteur aligné sur la minute) → popup calendrier (navigation entre les mois, jour courant mis en évidence).
 - Tests : format de l'horloge, génération de la grille du calendrier.
+
+**Réalisé**
+- AppBar en haut de l'écran principal (28 px × DPI), ré-ancrage sur `ABN_POSCHANGED`, `WM_DISPLAYCHANGE` et `WM_DPICHANGED`, masquage pendant les applications plein écran (le bureau, signalé à tort comme plein écran, est ignoré). Explorer libère l'espace réservé immédiatement, même si WacUI est tué.
+- Acrylic via l'API documentée `DWMWA_SYSTEMBACKDROP_TYPE` ; la barre reçoit `WM_NCACTIVATE(TRUE)` pour garder l'apparence active. Repli opaque si « Effets de transparence » est désactivé. ⚠ À vérifier sur le PC principal : si la barre reste opaque (fenêtre jamais active), il faudra choisir entre garder ce rendu et utiliser `SetWindowCompositionAttribute`, une API **non documentée**.
+- Thème clair/sombre et accent suivis en direct (`UISettings.ColorValuesChanged` + `WM_SETTINGCHANGE`).
+- Menu WacUI (À propos, Réglages désactivé, Suspendre l'activité, Redémarrer…, Éteindre…, Verrouiller l'écran, Se déconnecter…, Quitter WacUI) ; confirmation pour Redémarrer/Éteindre/Se déconnecter. Actions via `LockWorkStation`, `SetSuspendState`, `ExitWindowsEx` (privilège `SeShutdownPrivilege` du compte standard, sans droits admin). `--dry-run-session` les journalise sans les exécuter.
+- Nom de l'application au premier plan : description du fichier (`FileVersionInfo`), titre de la fenêtre pour les applications Store.
+- Horloge configurable dans `%LOCALAPPDATA%\WacUI\settings.json` (`Use24Hour`, `ShowSeconds`, `ShowWeekday`, `ShowDate`, `CustomFormat`), relue au démarrage ; recalée après un changement d'heure ou une sortie de veille.
+- Popup calendrier (date du jour, navigation, retour au mois courant), Échap ferme les popups (à valider à la main).
+- Mesures : 0 % CPU au repos, ~107 Mo de working set en Debug.
 
 ## Phase 2 — Indicateurs système (un popup chacun)
 - **Son** (NAudio CoreAudio) : volume, muet, choix de la sortie ; notifications de changement, sans polling.
