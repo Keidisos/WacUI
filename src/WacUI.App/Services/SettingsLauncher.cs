@@ -1,0 +1,29 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
+
+namespace WacUI.Services;
+
+/// <summary>Opens pages of the Windows Settings app (ms-settings: URIs).</summary>
+public sealed class SettingsLauncher(ILogger<SettingsLauncher> logger)
+{
+    public const string Sound = "ms-settings:sound";
+    public const string Network = "ms-settings:network";
+    public const string Wifi = "ms-settings:network-wifi";
+    public const string Bluetooth = "ms-settings:bluetooth";
+    public const string LocationPrivacy = "ms-settings:privacy-location";
+    public const string Power = "ms-settings:powersleep";
+
+    public void Open(string uri)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true })?.Dispose();
+            logger.LogInformation("Opened {Uri}", uri);
+        }
+        catch (Win32Exception ex)
+        {
+            logger.LogWarning(ex, "Could not open {Uri}", uri);
+        }
+    }
+}

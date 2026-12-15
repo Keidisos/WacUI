@@ -31,6 +31,7 @@
 
     <Window.Resources>
         <conv:InverseBooleanConverter x:Key="Not" />
+        <conv:VisibilityConverter x:Key="Visible" />
     </Window.Resources>
 
     <Grid x:Name="Root" Background="{DynamicResource Bar.Background}">
@@ -68,9 +69,96 @@
                        MaxWidth="420" />
         </StackPanel>
 
-        <!-- Right: status items (phase 2) + clock -->
+        <!-- Right: network, sound, battery, clock -->
         <StackPanel Grid.Column="2" Margin="0,0,8,0" Orientation="Horizontal">
+            <ToggleButton x:Name="NetworkButton"
+                          Padding="8,0"
+                          AutomationProperties.Name="Réseau"
+                          IsChecked="{Binding Network.IsOpen, Mode=TwoWay}"
+                          IsHitTestVisible="{Binding IsOpen, ElementName=NetworkPopup, Converter={StaticResource Not}}"
+                          Style="{StaticResource BarToggle}"
+                          ToolTip="{Binding Network.Tooltip}">
+                <Grid>
+                    <TextBlock Opacity="0.3"
+                               Style="{StaticResource BarGlyph}"
+                               Text="&#xE701;"
+                               Visibility="{Binding Network.ShowSignalBackdrop, Converter={StaticResource Visible}}" />
+                    <TextBlock AutomationProperties.AutomationId="NetworkGlyph"
+                               Style="{StaticResource BarGlyph}"
+                               Text="{Binding Network.IconGlyph}" />
+                </Grid>
+            </ToggleButton>
+
+            <ToggleButton x:Name="SoundButton"
+                          Padding="8,0"
+                          AutomationProperties.Name="Son"
+                          IsChecked="{Binding Sound.IsOpen, Mode=TwoWay}"
+                          IsHitTestVisible="{Binding IsOpen, ElementName=SoundPopup, Converter={StaticResource Not}}"
+                          MouseWheel="OnSoundWheel"
+                          Style="{StaticResource BarToggle}"
+                          ToolTip="{Binding Sound.Tooltip}">
+                <TextBlock AutomationProperties.AutomationId="SoundGlyph"
+                           Style="{StaticResource BarGlyph}"
+                           Text="{Binding Sound.IconGlyph}" />
+            </ToggleButton>
+
+            <ToggleButton x:Name="BatteryButton"
+                          Padding="8,0"
+                          AutomationProperties.Name="Batterie"
+                          IsChecked="{Binding Battery.IsOpen, Mode=TwoWay}"
+                          IsHitTestVisible="{Binding IsOpen, ElementName=BatteryPopup, Converter={StaticResource Not}}"
+                          Style="{StaticResource BarToggle}"
+                          ToolTip="{Binding Battery.Tooltip}"
+                          Visibility="{Binding Battery.Battery.HasBattery, Converter={StaticResource Visible}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Margin="0,0,6,0"
+                               FontSize="12"
+                               Style="{StaticResource BarText}"
+                               Text="{Binding Battery.Battery.PercentText}" />
+                    <!-- Battery drawn in XAML: body, level fill, terminal, bolt when charging. -->
+                    <Grid Width="25" Height="12" VerticalAlignment="Center">
+                        <Border Width="23"
+                                HorizontalAlignment="Left"
+                                BorderBrush="{DynamicResource Bar.Foreground}"
+                                BorderThickness="1"
+                                CornerRadius="3.5"
+                                Opacity="0.45" />
+                        <Border Width="{Binding Battery.FillWidth}"
+                                Height="8"
+                                Margin="2,0,0,0"
+                                HorizontalAlignment="Left"
+                                CornerRadius="1.5">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource Bar.Foreground}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Battery.Battery.IsLow}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource Battery.Low}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Battery.Battery.IsCharging}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource Battery.Charging}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
+                        <Border Width="2"
+                                Height="4"
+                                HorizontalAlignment="Right"
+                                Background="{DynamicResource Bar.Foreground}"
+                                CornerRadius="0,1,1,0"
+                                Opacity="0.45" />
+                        <TextBlock Margin="0,0,2,0"
+                                   FontSize="10"
+                                   Style="{StaticResource BarGlyph}"
+                                   Text="&#xE945;"
+                                   Visibility="{Binding Battery.Battery.IsCharging, Converter={StaticResource Visible}}" />
+                    </Grid>
+                </StackPanel>
+            </ToggleButton>
+
             <ToggleButton x:Name="ClockButton"
+
                           AutomationProperties.Name="Horloge"
                           IsChecked="{Binding IsCalendarOpen, Mode=TwoWay}"
                           IsHitTestVisible="{Binding IsOpen, ElementName=CalendarPopup, Converter={StaticResource Not}}"
@@ -137,7 +225,51 @@
             </Border>
         </Popup>
 
+        <!-- Status panels -->
+        <Popup x:Name="NetworkPopup"
+               AllowsTransparency="True"
+               HorizontalOffset="-12"
+               IsOpen="{Binding Network.IsOpen, Mode=TwoWay}"
+               Placement="Bottom"
+               PlacementTarget="{Binding ElementName=NetworkButton}"
+               PopupAnimation="Fade"
+               StaysOpen="False"
+               VerticalOffset="6">
+            <Border Style="{StaticResource PopupCard}">
+                <views:NetworkPanel DataContext="{Binding Network}" />
+            </Border>
+        </Popup>
+
+        <Popup x:Name="SoundPopup"
+               AllowsTransparency="True"
+               HorizontalOffset="-12"
+               IsOpen="{Binding Sound.IsOpen, Mode=TwoWay}"
+               Placement="Bottom"
+               PlacementTarget="{Binding ElementName=SoundButton}"
+               PopupAnimation="Fade"
+               StaysOpen="False"
+               VerticalOffset="6">
+            <Border Style="{StaticResource PopupCard}">
+                <views:SoundPanel DataContext="{Binding Sound}" />
+            </Border>
+        </Popup>
+
+        <Popup x:Name="BatteryPopup"
+               AllowsTransparency="True"
+               HorizontalOffset="-12"
+               IsOpen="{Binding Battery.IsOpen, Mode=TwoWay}"
+               Placement="Bottom"
+               PlacementTarget="{Binding ElementName=BatteryButton}"
+               PopupAnimation="Fade"
+               StaysOpen="False"
+               VerticalOffset="6">
+            <Border Style="{StaticResource PopupCard}">
+                <views:BatteryPanel DataContext="{Binding Battery}" />
+            </Border>
+        </Popup>
+
         <!-- Calendar -->
+
         <Popup x:Name="CalendarPopup"
                AllowsTransparency="True"
                HorizontalOffset="-12"

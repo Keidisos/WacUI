@@ -1,0 +1,87 @@
+<UserControl x:Class="WacUI.Views.SoundPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:conv="clr-namespace:WacUI.Converters"
+             xmlns:vm="clr-namespace:WacUI.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:SoundViewModel}"
+             Width="280">
+    <UserControl.Resources>
+        <conv:VisibilityConverter x:Key="Visible" />
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Margin="10,6,10,8" Style="{StaticResource PanelTitle}" Text="Son" />
+
+        <!-- Mute toggle + volume -->
+        <Grid Margin="4,0,10,4" IsEnabled="{Binding HasDevice}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="42" />
+            </Grid.ColumnDefinitions>
+            <Button AutomationProperties.Name="Couper le son"
+                    Command="{Binding ToggleMuteCommand}"
+                    Style="{StaticResource IconButton}"
+                    ToolTip="Couper ou rétablir le son">
+                <TextBlock Style="{StaticResource PanelGlyph}" Text="{Binding IconGlyph}" />
+            </Button>
+            <Slider Grid.Column="1"
+                    Margin="6,0,0,0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Volume"
+                    Style="{StaticResource VolumeSlider}"
+                    Value="{Binding Volume, Mode=TwoWay}" />
+            <TextBlock Grid.Column="2"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="VolumeText"
+                       Style="{StaticResource SecondaryText}"
+                       Text="{Binding VolumeText}" />
+        </Grid>
+
+        <Border Style="{StaticResource MenuSeparator}" />
+
+        <!-- Output devices -->
+        <TextBlock Style="{StaticResource SectionLabel}" Text="Sortie" />
+        <TextBlock Margin="10,0,10,4"
+                   Style="{StaticResource SecondaryText}"
+                   Text="Aucun périphérique de sortie actif."
+                   Visibility="{Binding HasDevice, Converter={StaticResource Visible}, ConverterParameter=Invert}" />
+        <ItemsControl ItemsSource="{Binding Devices}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:AudioDeviceItem">
+                    <Button AutomationProperties.Name="{Binding Name}"
+                            Command="{Binding DataContext.SelectDeviceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource PanelRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="22" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock FontSize="12"
+                                       Style="{StaticResource PanelGlyph}"
+                                       Text="&#xE8FB;"
+                                       Visibility="{Binding IsDefault, Converter={StaticResource Visible}}" />
+                            <TextBlock Grid.Column="1"
+                                       VerticalAlignment="Center"
+                                       Text="{Binding Name}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Margin="10,2,10,4"
+                   Foreground="{DynamicResource Battery.Low}"
+                   Style="{StaticResource SecondaryText}"
+                   Text="{Binding SwitchError}"
+                   Visibility="{Binding SwitchError, Converter={StaticResource Visible}}" />
+
+        <Border Style="{StaticResource MenuSeparator}" />
+        <Button Command="{Binding OpenSettingsCommand}" Content="Réglages du son…" Style="{StaticResource MenuEntry}" />
+    </StackPanel>
+</UserControl>

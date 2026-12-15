@@ -49,6 +49,9 @@ public partial class TopBarWindow : Window
 
         PopupKeyboard.Attach(MenuPopup);
         PopupKeyboard.Attach(CalendarPopup);
+        PopupKeyboard.Attach(NetworkPopup);
+        PopupKeyboard.Attach(SoundPopup);
+        PopupKeyboard.Attach(BatteryPopup);
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -131,8 +134,7 @@ public partial class TopBarWindow : Window
                 return;
             }
             _hiddenForFullScreen = true;
-            _viewModel.IsMenuOpen = false;
-            _viewModel.IsCalendarOpen = false;
+            _viewModel.CloseAllPopups();
             Hide();
             _logger.LogInformation("Full-screen app detected ({Class}): bar hidden", cls);
         }
@@ -177,6 +179,13 @@ public partial class TopBarWindow : Window
                 break;
         }
         return 0;
+    }
+
+    // Mouse wheel over the sound icon changes the volume, as with the Windows tray icon.
+    private void OnSoundWheel(object sender, MouseWheelEventArgs e)
+    {
+        _viewModel.Sound.OnWheel(e.Delta);
+        e.Handled = true;
     }
 
     private void OnClosed(object? sender, EventArgs e)
