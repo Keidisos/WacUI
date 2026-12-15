@@ -73,7 +73,7 @@ $y = [WacUIShot.Dpi]::GetSystemMetrics(77)
 $w = [WacUIShot.Dpi]::GetSystemMetrics(78)
 $h = [WacUIShot.Dpi]::GetSystemMetrics(79)
 
-$fullPath = [System.IO.Path]::GetFullPath((Join-Path (Get-Location) $Path))
+$fullPath = if ([System.IO.Path]::IsPathRooted($Path)) { $Path } else { [System.IO.Path]::GetFullPath((Join-Path (Get-Location) $Path)) }
 $dir = Split-Path -Parent $fullPath
 if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
 
