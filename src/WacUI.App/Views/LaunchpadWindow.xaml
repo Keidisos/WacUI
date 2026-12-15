@@ -8,8 +8,9 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:LaunchpadViewModel}"
         Title="WacUI Launchpad"
-        Width="1280"
-        Height="720"
+        Width="696"
+        Height="620"
+        AllowsTransparency="True"
         Background="Transparent"
         ResizeMode="NoResize"
         ShowActivated="True"
@@ -21,19 +22,18 @@
     <Window.Resources>
         <conv:VisibilityConverter x:Key="Visible" />
 
-        <!-- App tile: icon and name, white on the dark backdrop like macOS. -->
+        <!-- App tile: icon and name, highlighted under the pointer like the Start menu. -->
         <Style x:Key="Tile" TargetType="Button">
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Back"
-                                Width="128"
-                                Height="124"
+                                Width="100"
+                                Height="96"
                                 Margin="4"
                                 Background="Transparent"
-                                CornerRadius="12">
+                                CornerRadius="8">
                             <ContentPresenter x:Name="Content" RenderTransformOrigin="0.5,0.5">
                                 <ContentPresenter.RenderTransform>
                                     <ScaleTransform />
@@ -42,7 +42,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Back" Property="Background" Value="#1FFFFFFF" />
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource Popup.Hover}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Content" Property="RenderTransform">
@@ -62,26 +62,26 @@
                     Click="OnTileClick"
                     Style="{StaticResource Tile}"
                     ToolTip="{Binding Name}">
-                <StackPanel Margin="0,10,0,0" HorizontalAlignment="Center">
-                    <Grid Width="64" Height="64">
+                <StackPanel Margin="0,12,0,0" HorizontalAlignment="Center">
+                    <Grid Width="44" Height="44">
                         <Border Background="{DynamicResource Accent}"
-                                CornerRadius="14"
+                                CornerRadius="10"
                                 Visibility="{Binding Icon, Converter={StaticResource Visible}, ConverterParameter=Invert}">
                             <TextBlock HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
                                        FontFamily="{StaticResource UiFont}"
-                                       FontSize="28"
+                                       FontSize="20"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource Accent.Foreground}"
                                        Text="{Binding Initial}" />
                         </Border>
                         <Image RenderOptions.BitmapScalingMode="HighQuality" Source="{Binding Icon}" Stretch="Uniform" />
                     </Grid>
-                    <TextBlock Width="116"
+                    <TextBlock Width="90"
                                Margin="0,8,0,0"
                                FontFamily="{StaticResource UiFont}"
-                               FontSize="12.5"
-                               Foreground="White"
+                               FontSize="12"
+                               Foreground="{DynamicResource Popup.Foreground}"
                                Text="{Binding Name}"
                                TextAlignment="Center"
                                TextOptions.TextFormattingMode="Display"
@@ -92,30 +92,30 @@
         </DataTemplate>
     </Window.Resources>
 
-    <!-- Nearly transparent background: clicks on empty space reach the window (and close it). -->
-    <Grid x:Name="Root" Background="#01000000">
-        <Border x:Name="Tint" Background="#73000000" />
+    <!-- Translucent panel, the same material as the Dock shelf. -->
+    <Border x:Name="Panel"
+            Background="{DynamicResource Launchpad.Background}"
+            BorderBrush="{DynamicResource Popup.Border}"
+            BorderThickness="1"
+            CornerRadius="12">
+        <Border.RenderTransform>
+            <TranslateTransform x:Name="PanelOffset" />
+        </Border.RenderTransform>
 
-        <Grid x:Name="Body" RenderTransformOrigin="0.5,0.45">
-            <Grid.RenderTransform>
-                <ScaleTransform x:Name="BodyScale" />
-            </Grid.RenderTransform>
+        <Grid Margin="20,20,20,12">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Search, macOS style: small rounded field centred at the top. -->
             <Border x:Name="SearchField"
-                    Width="280"
-                    Height="32"
-                    Margin="0,64,0,36"
-                    HorizontalAlignment="Center"
-                    Background="#33FFFFFF"
-                    BorderBrush="#40FFFFFF"
+                    Height="34"
+                    Background="{DynamicResource Popup.Control}"
+                    BorderBrush="{DynamicResource Popup.Border}"
                     BorderThickness="1"
-                    CornerRadius="8">
-                <Grid Margin="10,0">
+                    CornerRadius="17">
+                <Grid Margin="14,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -123,60 +123,67 @@
                     <TextBlock VerticalAlignment="Center"
                                FontFamily="{StaticResource IconFont}"
                                FontSize="13"
-                               Foreground="#D0FFFFFF"
+                               Foreground="{DynamicResource Popup.Secondary}"
                                Text="&#xE721;" />
                     <TextBlock x:Name="Placeholder"
                                Grid.Column="1"
-                               Margin="8,0,0,0"
+                               Margin="10,0,0,0"
                                VerticalAlignment="Center"
                                FontFamily="{StaticResource UiFont}"
                                FontSize="14"
-                               Foreground="#A0FFFFFF"
+                               Foreground="{DynamicResource Popup.Secondary}"
                                IsHitTestVisible="False"
-                               Text="Rechercher" />
+                               Text="Rechercher une application" />
                     <TextBox x:Name="SearchBox"
                              Grid.Column="1"
-                             Margin="4,0,0,0"
+                             Margin="6,0,0,0"
                              VerticalAlignment="Center"
                              AutomationProperties.Name="Rechercher une application"
                              Background="Transparent"
                              BorderThickness="0"
-                             CaretBrush="White"
+                             CaretBrush="{DynamicResource Popup.Foreground}"
                              FontFamily="{StaticResource UiFont}"
                              FontSize="14"
-                             Foreground="White"
+                             Foreground="{DynamicResource Popup.Foreground}"
                              Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" />
                 </Grid>
             </Border>
 
+            <TextBlock Grid.Row="1"
+                       Margin="8,18,0,6"
+                       FontFamily="{StaticResource UiFont}"
+                       FontSize="14"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource Popup.Foreground}"
+                       Text="Toutes les applications" />
+
             <ScrollViewer x:Name="Scroller"
-                          Grid.Row="1"
+                          Grid.Row="2"
                           Focusable="False"
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Hidden">
                 <ItemsControl x:Name="AppGrid"
-                              Margin="0,0,0,48"
                               HorizontalAlignment="Center"
                               AutomationProperties.Name="Applications"
                               Focusable="False"
                               ItemsSource="{Binding Items}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <WrapPanel x:Name="Tiles" />
+                            <WrapPanel />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
             </ScrollViewer>
 
-            <TextBlock Grid.Row="1"
-                       Margin="0,48,0,0"
+            <TextBlock Grid.Row="2"
+                       Margin="0,40,0,0"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Top"
                        FontFamily="{StaticResource UiFont}"
-                       FontSize="16"
-                       Foreground="#C0FFFFFF"
+                       FontSize="14"
+                       Foreground="{DynamicResource Popup.Secondary}"
                        Text="Aucun résultat"
                        Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
         </Grid>
-    </Grid>
+    </Border>
 </Window>

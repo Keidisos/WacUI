@@ -23,7 +23,7 @@ namespace WacUI.Views;
 /// while the pointer touches the bottom edge; otherwise its strip is reserved as an AppBar.
 /// Transparent pixels let clicks through.
 /// </summary>
-public partial class DockWindow : Window, IAutoHideSurface
+public partial class DockWindow : Window, IAutoHideSurface, IShellBar
 {
     private const string PinDragFormat = "WacUI.DockPin";
 
@@ -55,7 +55,6 @@ public partial class DockWindow : Window, IAutoHideSurface
     private nint _hwnd;
     private AppBar? _appBar;
     private AutoHideController? _autoHide;
-    private ShellHook? _shellHook;
     private DockItemsPanel? _panel;
     private bool _dockPending;
     private bool _hiddenForFullScreen;
@@ -66,6 +65,8 @@ public partial class DockWindow : Window, IAutoHideSurface
     private PixelRect _shown;
     private PixelRect _shelf;
     private double _scale = 1;
+    private MonitorDescription? _target;
+    private DateTime _readyAt = DateTime.MaxValue;
 
     // Mouse / drag state.
     private DockItemViewModel? _pressed;
@@ -76,13 +77,14 @@ public partial class DockWindow : Window, IAutoHideSurface
     private bool _droppedInside;
     private bool _menuOpen;
 
-    public DockWindow(DockViewModel vm, AppSettings settings, OverlapWatcher overlap, LaunchpadWindow launchpad, ILogger<DockWindow> logger)
+    public DockWindow(DockViewModel vm, AppSettings settings, OverlapWatcher overlap, LaunchpadWindow launchpad, BarTarget target, ILogger<DockWindow> logger)
     {
         InitializeComponent();
         _vm = vm;
         _settings = settings.Dock;
         _overlap = overlap;
         _launchpad = launchpad;
+        MonitorDevice = target.MonitorDevice;
         _logger = logger;
         DataContext = vm;
 
@@ -105,6 +107,13 @@ public partial class DockWindow : Window, IAutoHideSurface
 
         _vm.Items.CollectionChanged += OnItemsChanged;
     }
+
+    /// <inheritdoc />
+    public string? MonitorDevice { get; }
+
+    public event EventHandler? RecreateRequested;
+
+    private string BarName => MonitorDevice is null ? "Dock" : $"Dock {MonitorDevice}";
 
     /// <summary>The items panel, created by the ItemsControl once its template is applied.</summary>
     private DockItemsPanel? Panel => _panel ??= FindChild<DockItemsPanel>(ItemsHost);
@@ -129,7 +138,8 @@ public partial class DockWindow : Window, IAutoHideSurface
         _hwnd = new WindowInteropHelper(this).Handle;
         HwndSource.FromHwnd(_hwnd).AddHook(WndProc);
         ShellWindowStyles.Apply(_hwnd, noActivate: true);
-        _scale = Monitors.GetDpi(_hwnd) / 96.0;
+        _target = FindTarget();
+        _scale = (_target?.Dpi ?? Monitors.GetDpi(_hwnd)) / 96.0;
 
         // In overlap mode the AppBar reserves nothing: it is only registered for the shell's
         // notifications (full-screen apps, taskbar moves).
@@ -139,23 +149,23 @@ public partial class DockWindow : Window, IAutoHideSurface
         _appBar.Register();
         if (_settings.AutoHide)
         {
-            _autoHide = new AutoHideController("Dock", this, _overlap, _logger);
+            _autoHide = new AutoHideController(BarName, this, _overlap, _logger);
         }
 
         var iconPixels = IconPixels();
-        if (_settings.MinimizeToDock)
+        if (!_vm.IsStarted)
         {
-            // Experimental (setting Dock.MinimizeToDock): minimise/restore animations towards the Dock icon.
-            _shellHook = new ShellHook(_hwnd);
-            _logger.LogInformation("Minimise animation towards the Dock: shell hook {Result}", _shellHook.Register() ? "registered" : "refused");
+            _vm.Start(iconPixels);
         }
 
-        _vm.Start(iconPixels);
+        _vm.RequestIconPixels(this, iconPixels);
         PlaceWindow();
         _autoHide?.Start();
+        _readyAt = DateTime.UtcNow;
 
         _logger.LogInformation(
-            "Dock ready ({Size} DIP icons, magnification {Magnification}, {Mode}, {Icons} px icons, render tier {Tier})",
+            "{Bar} ready ({Size} DIP icons, magnification {Magnification}, {Mode}, {Icons} px icons, render tier {Tier})",
+            BarName,
             _vm.IconSize,
             _settings.Magnification ? $"to {_vm.MagnifiedSize}" : "off",
             _settings.AutoHide ? "overlap mode" : "space reserved",
@@ -172,6 +182,9 @@ public partial class DockWindow : Window, IAutoHideSurface
         new(_vm.SlotKinds().Select(icon => icon ? (_vm.IconSize, true) : (DockItemsPanel.DefaultSeparatorWidth, false)).ToArray(),
             _vm.IconSize, _vm.MagnifiedSize, DockItemsPanel.DefaultSpacing);
 
+    private MonitorDescription? FindTarget() =>
+        Monitors.GetAll().FirstOrDefault(m => MonitorDevice is null ? m.IsPrimary : string.Equals(m.DeviceName, MonitorDevice, StringComparison.OrdinalIgnoreCase));
+
     private void PlaceWindow()
     {
         _dockPending = false;
@@ -180,18 +193,24 @@ public partial class DockWindow : Window, IAutoHideSurface
             return;
         }
 
-        _monitor = Monitors.GetPrimaryBounds();
-        _scale = Monitors.GetDpi(_hwnd) / 96.0;
-        if (_vm.IsStarted)
+        if (FindTarget() is not { } target)
         {
-            _vm.SetIconPixels(IconPixels());
+            // Monitor unplugged: ShellBarsManager closes this Dock on the display change.
+            _logger.LogInformation("{Bar}: monitor gone, not placed", BarName);
+            return;
         }
+
+        _target = target;
+        _monitor = target.Bounds;
+        // The target monitor's DPI, not the window's: a new Dock starts on the primary monitor.
+        _scale = target.Dpi / 96.0;
+        _vm.RequestIconPixels(this, IconPixels());
         var geometry = Geometry();
         var width = Px(geometry.MaxWidth() + (2 * ShelfPadding) + (2 * SideMargin));
         var height = Px(WindowHeightDip);
         var bottom = _autoHide is null
             ? _appBar.ReserveBottom(_monitor, Px(ReservedDip)).Bottom
-            : Monitors.GetPrimaryWorkArea().Bottom;
+            : target.WorkArea.Bottom;
 
         var left = _monitor.Left + ((_monitor.Width - width) / 2);
         var shown = new PixelRect(left, bottom - height, left + width, bottom);
@@ -213,7 +232,7 @@ public partial class DockWindow : Window, IAutoHideSurface
 
         if (changed)
         {
-            _logger.LogInformation("Dock placed at {Rect}, shelf {Shelf}", shown, _shelf);
+            _logger.LogInformation("{Bar} placed at {Rect}, shelf {Shelf} ({Dpi} DPI)", BarName, shown, _shelf, _target.Dpi);
         }
     }
 
@@ -272,12 +291,6 @@ public partial class DockWindow : Window, IAutoHideSurface
             return 0;
         }
 
-        if (_shellHook?.TryHandle((uint)msg, wParam, lParam, IconRectFor, out var minRect) == true)
-        {
-            handled = true;
-            return minRect;
-        }
-
         if ((uint)msg == TaskbarWindows.TaskbarCreatedMessage)
         {
             // Explorer restarted: the new shell has forgotten our AppBar.
@@ -306,7 +319,16 @@ public partial class DockWindow : Window, IAutoHideSurface
                 ScheduleDock("display change");
                 break;
             case WM_DPICHANGED:
-                ScheduleDock("DPI change");
+                if (ShellBarDpi.IsLiveScaleChange(_readyAt))
+                {
+                    _logger.LogInformation("{Bar}: DPI changed to {Dpi}", BarName, (int)(wParam & 0xFFFF));
+                    RecreateRequested?.Invoke(this, EventArgs.Empty);
+                }
+                else
+                {
+                    ScheduleDock("DPI change");
+                }
+
                 break;
         }
 
@@ -315,33 +337,11 @@ public partial class DockWindow : Window, IAutoHideSurface
 
     private void OnClosed(object? sender, EventArgs e)
     {
-        _shellHook?.Dispose();
+        _vm.Items.CollectionChanged -= OnItemsChanged;
+        _vm.ReleaseIconPixels(this);
         _autoHide?.Stop();
         _appBar?.Unregister();
-        _logger.LogInformation("Dock closed, AppBar space released");
-    }
-
-    /// <summary>
-    /// Screen rectangle of the Dock icon of the app owning <paramref name="hwnd"/>, where the Dock
-    /// is when shown (it slides in when a window gets minimised), or null to let Windows decide.
-    /// </summary>
-    private PixelRect? IconRectFor(nint hwnd)
-    {
-        var item = _vm.Apps.FirstOrDefault(a => a.Running?.Windows.Any(w => w.Handle == hwnd) == true);
-        if (item is null || ItemsHost.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement { ActualWidth: > 0 } container)
-        {
-            _logger.LogDebug("Minimise animation: no Dock icon for window 0x{Handle:X}", hwnd);
-            return null;
-        }
-
-        var p = container.TranslatePoint(new Point(0, 0), Root);
-        var rect = new PixelRect(
-            _shown.Left + Px(p.X),
-            _shown.Top + Px(p.Y),
-            _shown.Left + Px(p.X + container.ActualWidth),
-            _shown.Top + Px(p.Y + container.ActualHeight));
-        _logger.LogDebug("Minimise animation for {Name}: towards {Rect}", item.Name, rect);
-        return rect;
+        _logger.LogInformation("{Bar} closed, AppBar space released", BarName);
     }
 
     // ----- Overlap mode (IAutoHideSurface) -----
@@ -475,7 +475,10 @@ public partial class DockWindow : Window, IAutoHideSurface
                 _vm.OpenTrash();
                 break;
             case DockLaunchpadItemViewModel:
-                _launchpad.Toggle();
+                if (_target is not null)
+                {
+                    _launchpad.Toggle(_target, _shelf.Top);
+                }
                 break;
         }
     }

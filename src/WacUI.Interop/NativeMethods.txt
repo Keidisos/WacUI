@@ -128,7 +128,3 @@ IEnumShellItems
 BHID_EnumItems
 SIGDN
 
-// Phase 4: minimise animation towards the Dock (shell hook)
-RegisterShellHookWindow
-DeregisterShellHookWindow
-VirtualQuery

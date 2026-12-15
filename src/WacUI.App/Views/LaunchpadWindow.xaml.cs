@@ -1,65 +1,56 @@
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Microsoft.Extensions.Logging;
 using WacUI.Interop;
-using WacUI.Themes;
 using WacUI.ViewModels;
 
 namespace WacUI.Views;
 
 /// <summary>
-/// Full-screen grid of every Start menu app with search (macOS Launchpad). Opened from the
-/// Dock; closes on Esc, a click on empty space, launching an app or switching away.
+/// Panel with every Start menu app and a search field, opened from the Dock and anchored just
+/// above it, like the Windows 11 Start menu. Closes on Esc, launching an app or switching away
+/// (a click anywhere outside).
 /// </summary>
 public partial class LaunchpadWindow : Window
 {
-    private const double TileWidth = 136;
-    private const int MaxColumns = 7;
+    // Layout, in DIP.
+    private const double TileWidth = 108;
+    private const int Columns = 6;
+    private const double ChromeWidth = 20 + 20 + 2; // margins and border (the scroll bar is hidden: wheel scrolling)
+    private const double PanelHeight = 620;
+    private const double GapAboveAnchor = 10;
+    private const double ScreenMargin = 12;
+    private const double SlideDistance = 16;
 
-    private static readonly Duration OpenDuration = new(TimeSpan.FromMilliseconds(200));
-    private static readonly Duration CloseDuration = new(TimeSpan.FromMilliseconds(140));
+    private static readonly Duration OpenDuration = new(TimeSpan.FromMilliseconds(180));
+    private static readonly Duration CloseDuration = new(TimeSpan.FromMilliseconds(120));
 
     private readonly LaunchpadViewModel _vm;
-    private readonly ThemeManager _theme;
     private readonly ILogger<LaunchpadWindow> _logger;
     private nint _hwnd;
     private bool _closing;
-    private bool _backgroundPressed;
 
-    public LaunchpadWindow(LaunchpadViewModel vm, ThemeManager theme, ILogger<LaunchpadWindow> logger)
+    public LaunchpadWindow(LaunchpadViewModel vm, ILogger<LaunchpadWindow> logger)
     {
         InitializeComponent();
         _vm = vm;
-        _theme = theme;
         _logger = logger;
         DataContext = vm;
+        AppGrid.Width = Columns * TileWidth;
 
         SourceInitialized += OnSourceInitialized;
         Deactivated += (_, _) => CloseLaunchpad("switched away");
         PreviewKeyDown += OnKeyDown;
-        PreviewMouseWheel += OnWheel;
-        Root.PreviewMouseLeftButtonDown += (_, e) => _backgroundPressed = IsBackground(e.OriginalSource);
-        Root.MouseLeftButtonUp += (_, e) =>
-        {
-            if (_backgroundPressed && IsBackground(e.OriginalSource))
-            {
-                CloseLaunchpad("click outside the apps");
-            }
-
-            _backgroundPressed = false;
-        };
         SearchBox.TextChanged += (_, _) =>
             Placeholder.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        _theme.Applied += (_, _) => ApplyBackdrop();
     }
 
     public bool IsOpen => IsVisible && !_closing;
 
-    public void Toggle()
+    /// <summary>Opens the panel on <paramref name="monitor"/>, its bottom edge just above <paramref name="anchorTop"/> (physical pixels).</summary>
+    public void Toggle(MonitorDescription monitor, int anchorTop)
     {
         if (IsOpen)
         {
@@ -67,40 +58,34 @@ public partial class LaunchpadWindow : Window
         }
         else
         {
-            Open();
+            Open(monitor, anchorTop);
         }
     }
 
-    public void Open()
+    private void Open(MonitorDescription monitor, int anchorTop)
     {
         _closing = false;
-        Body.BeginAnimation(OpacityProperty, null);
-        Tint.BeginAnimation(OpacityProperty, null);
-
-        var monitor = Monitors.GetPrimaryBounds();
+        Panel.BeginAnimation(OpacityProperty, null);
         if (_hwnd == 0)
         {
             // Creates the window (SourceInitialized) without showing it, so it can be placed first.
             new WindowInteropHelper(this).EnsureHandle();
         }
 
-        ShellWindowStyles.PlaceTopmost(_hwnd, monitor);
-        var scale = Monitors.GetDpi(_hwnd) / 96.0;
-        var columns = Math.Clamp((int)((monitor.Width / scale) - 160) / (int)TileWidth, 3, MaxColumns);
-        AppGrid.Width = columns * TileWidth;
-
+        var rect = Placement(monitor, anchorTop);
+        ShellWindowStyles.PlaceTopmost(_hwnd, rect);
         Show();
-        ShellWindowStyles.PlaceTopmost(_hwnd, monitor);
+        // Placed again once shown: moving to a monitor with another scale resizes the window.
+        ShellWindowStyles.PlaceTopmost(_hwnd, rect);
         Activate();
         SearchBox.Focus();
         Scroller.ScrollToTop();
-        Animate(Body, 0, 1, OpenDuration);
-        Animate(Tint, 0, 1, OpenDuration);
-        var grow = new DoubleAnimation(1.06, 1, OpenDuration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-        BodyScale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
-        BodyScale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
 
-        _logger.LogDebug("Launchpad opened ({Columns} columns)", columns);
+        Animate(OpacityProperty, Panel, 0, 1, OpenDuration);
+        PanelOffset.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+            new DoubleAnimation(SlideDistance, 0, OpenDuration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+
+        _logger.LogDebug("Launchpad opened at {Rect} on {Monitor}", rect, monitor.DeviceName);
         _ = _vm.OpenAsync();
     }
 
@@ -113,7 +98,7 @@ public partial class LaunchpadWindow : Window
 
         _closing = true;
         _logger.LogDebug("Launchpad closed ({Reason})", reason);
-        Animate(Body, Body.Opacity, 0, CloseDuration, () =>
+        Animate(OpacityProperty, Panel, Panel.Opacity, 0, CloseDuration, () =>
         {
             if (_closing)
             {
@@ -121,57 +106,29 @@ public partial class LaunchpadWindow : Window
                 _closing = false;
             }
         });
-        Animate(Tint, Tint.Opacity, 0, CloseDuration);
-        var shrink = new DoubleAnimation(1, 1.04, CloseDuration);
-        BodyScale.BeginAnimation(ScaleTransform.ScaleXProperty, shrink);
-        BodyScale.BeginAnimation(ScaleTransform.ScaleYProperty, shrink);
+        PanelOffset.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+            new DoubleAnimation(0, SlideDistance / 2, CloseDuration));
+    }
+
+    /// <summary>Centred on the monitor, above the anchor (the Dock), never off screen.</summary>
+    private static PixelRect Placement(MonitorDescription monitor, int anchorTop)
+    {
+        var scale = monitor.Dpi / 96.0;
+        int Px(double dip) => (int)Math.Round(dip * scale);
+
+        var bounds = monitor.Bounds;
+        var width = Px((Columns * TileWidth) + ChromeWidth);
+        var bottom = Math.Clamp(anchorTop - Px(GapAboveAnchor), bounds.Top + Px(200), bounds.Bottom - Px(ScreenMargin));
+        var top = Math.Max(bounds.Top + Px(40), bottom - Px(PanelHeight));
+        var left = bounds.Left + ((bounds.Width - width) / 2);
+        return new PixelRect(left, top, left + width, bottom);
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
         _hwnd = new WindowInteropHelper(this).Handle;
-        var source = HwndSource.FromHwnd(_hwnd);
-        source.CompositionTarget.BackgroundColor = Colors.Transparent;
-        source.AddHook(WndProc);
+        // Activatable (keyboard for the search) but no Alt+Tab entry.
         ShellWindowStyles.Apply(_hwnd, noActivate: false);
-        Dwm.SetCorners(_hwnd, WindowCorners.Square);
-        Dwm.HideBorder(_hwnd);
-        ApplyBackdrop();
-    }
-
-    // Blurred desktop behind the grid when transparency effects are on; a dark veil otherwise.
-    private void ApplyBackdrop()
-    {
-        if (_hwnd == 0)
-        {
-            return;
-        }
-
-        Dwm.SetDarkMode(_hwnd, true);
-        var acrylic = _theme.Current.TransparencyEnabled && Dwm.TryEnableAcrylic(_hwnd);
-        if (!acrylic)
-        {
-            Dwm.DisableBackdrop(_hwnd);
-        }
-
-        if (acrylic)
-        {
-            ShellWindowStyles.DrawAsActive(_hwnd);
-        }
-
-        Tint.Background = new SolidColorBrush(acrylic ? Color.FromArgb(0x73, 0, 0, 0) : Color.FromArgb(0xEE, 0x1C, 0x1C, 0x1E));
-    }
-
-    // Keep the Acrylic backdrop in its active (blurred) state: inactive, DWM draws a flat colour.
-    private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
-    {
-        if (msg == ShellWindowStyles.WM_NCACTIVATE)
-        {
-            handled = true;
-            return ShellWindowStyles.HandleNcActivate(hwnd, lParam);
-        }
-
-        return 0;
     }
 
     private void OnKeyDown(object sender, KeyEventArgs e)
@@ -201,13 +158,6 @@ public partial class LaunchpadWindow : Window
         }
     }
 
-    // Wheel anywhere scrolls the grid (empty space between tiles is not part of the scroller).
-    private void OnWheel(object sender, MouseWheelEventArgs e)
-    {
-        Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset - e.Delta);
-        e.Handled = true;
-    }
-
     private void OnTileClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: LaunchpadItemViewModel item } && _vm.Launch(item))
@@ -216,25 +166,7 @@ public partial class LaunchpadWindow : Window
         }
     }
 
-    private bool IsBackground(object source)
-    {
-        for (var element = source as DependencyObject; element is not null; element = VisualTreeHelper.GetParent(element))
-        {
-            if (element is Button || ReferenceEquals(element, SearchField))
-            {
-                return false;
-            }
-
-            if (element is not Visual)
-            {
-                break;
-            }
-        }
-
-        return true;
-    }
-
-    private static void Animate(UIElement element, double from, double to, Duration duration, Action? completed = null)
+    private static void Animate(DependencyProperty property, UIElement element, double from, double to, Duration duration, Action? completed = null)
     {
         var animation = new DoubleAnimation(from, to, duration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
         if (completed is not null)
@@ -243,6 +175,6 @@ public partial class LaunchpadWindow : Window
             animation.Completed += (_, _) => completed();
         }
 
-        element.BeginAnimation(OpacityProperty, animation);
+        element.BeginAnimation(property, animation);
     }
 }

@@ -89,20 +89,21 @@ public sealed class SettingsStoreTests : IDisposable
         var loaded = CreateStore().Load();
 
         Assert.True(loaded.TopBar.AutoHide);
-        Assert.False(loaded.TopBar.AllMonitors);
-        Assert.True(loaded.Dock.MinimizeToDock);
+        Assert.True(loaded.TopBar.AllMonitors);
+        Assert.True(loaded.Dock.AllMonitors);
         Assert.True(loaded.Taskbar.HideWindowsTaskbar);
     }
 
     [Fact]
-    public void Load_ReadsTopBarOnAllMonitors()
+    public void Load_CanKeepTheBarsOnThePrimaryMonitor()
     {
         Directory.CreateDirectory(_dir);
-        File.WriteAllText(FilePath, """{ "topBar": { "allMonitors": true } }""");
+        File.WriteAllText(FilePath, """{ "topBar": { "allMonitors": false }, "dock": { "allMonitors": false } }""");
 
         var loaded = CreateStore().Load();
 
-        Assert.True(loaded.TopBar.AllMonitors);
+        Assert.False(loaded.TopBar.AllMonitors);
+        Assert.False(loaded.Dock.AllMonitors);
         Assert.True(loaded.TopBar.AutoHide);
     }
 

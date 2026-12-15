@@ -42,10 +42,9 @@ public sealed class TopBarSettings
     public bool AutoHide { get; set; } = true;
 
     /// <summary>
-    /// One bar on every monitor (the Dock stays on the primary one). Off by default: the bar is
-    /// only on the primary monitor.
+    /// A menu bar on every monitor (default). When false, only on the primary monitor.
     /// </summary>
-    public bool AllMonitors { get; set; }
+    public bool AllMonitors { get; set; } = true;
 }
 
 public sealed class DockSettings
@@ -65,11 +64,8 @@ public sealed class DockSettings
     /// </summary>
     public bool AutoHide { get; set; } = true;
 
-    /// <summary>
-    /// Experimental: Windows animates minimising and restoring windows towards their Dock icon
-    /// (shell hook, HSHELL_GETMINRECT). When false, Windows keeps its own animation.
-    /// </summary>
-    public bool MinimizeToDock { get; set; } = true;
+    /// <summary>A Dock on every monitor (default). When false, only on the primary monitor.</summary>
+    public bool AllMonitors { get; set; } = true;
 }
 
 public sealed class TaskbarSettings

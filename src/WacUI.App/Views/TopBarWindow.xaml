@@ -14,20 +14,12 @@
         Width="1280"
         WindowStyle="None"
         ResizeMode="NoResize"
-        AllowsTransparency="False"
+        AllowsTransparency="True"
         Background="Transparent"
         ShowInTaskbar="False"
         ShowActivated="False"
         Topmost="True"
         UseLayoutRounding="True">
-
-    <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="0"
-                      CornerRadius="0"
-                      GlassFrameThickness="-1"
-                      ResizeBorderThickness="0"
-                      UseAeroCaptionButtons="False" />
-    </WindowChrome.WindowChrome>
 
     <Window.Resources>
         <conv:InverseBooleanConverter x:Key="Not" />

@@ -66,6 +66,8 @@ public sealed partial class DockViewModel : ObservableObject
 
     public IEnumerable<DockAppItemViewModel> Apps => Items.OfType<DockAppItemViewModel>();
 
+    private readonly Dictionary<object, int> _iconPixelRequests = [];
+
     public bool IsStarted { get; private set; }
 
     /// <summary>Call on the UI thread once the Dock window exists.</summary>
@@ -95,10 +97,25 @@ public sealed partial class DockViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The screen scale changed (DPI change, Dock on another monitor): reloads the icons at the
-    /// new pixel size so they stay sharp.
+    /// Icon size one Dock window needs (its magnified size at its monitor's scale). The icons are
+    /// shared by every Dock: they are loaded at the largest size asked for, and reloaded when it
+    /// changes (scale change, monitor plugged in) so they stay sharp.
     /// </summary>
-    public async void SetIconPixels(int iconPixels)
+    public void RequestIconPixels(object dock, int iconPixels)
+    {
+        _iconPixelRequests[dock] = iconPixels;
+        SetIconPixels(_iconPixelRequests.Values.Max());
+    }
+
+    public void ReleaseIconPixels(object dock)
+    {
+        if (_iconPixelRequests.Remove(dock) && _iconPixelRequests.Count > 0)
+        {
+            SetIconPixels(_iconPixelRequests.Values.Max());
+        }
+    }
+
+    private async void SetIconPixels(int iconPixels)
     {
         if (!await _icons.SetIconPixelsAsync(iconPixels))
         {

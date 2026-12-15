@@ -18,7 +18,7 @@ namespace WacUI.Views;
 /// overlap mode (default) it slides away when a window overlaps it and comes back while the
 /// pointer touches the top edge; otherwise it is an AppBar that reserves its space.
 /// </summary>
-public partial class TopBarWindow : Window, IAutoHideSurface
+public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
 {
     /// <summary>Bar height in device-independent pixels (scaled with the monitor DPI).</summary>
     public const double BarHeight = 28;
@@ -34,7 +34,6 @@ public partial class TopBarWindow : Window, IAutoHideSurface
     private const int RevealEdgePixels = 2;
 
     private readonly TopBarViewModel _viewModel;
-    private readonly ThemeManager _theme;
     private readonly ThemeService _themeService;
     private readonly TopBarSettings _settings;
     private readonly OverlapWatcher _overlap;
@@ -48,20 +47,19 @@ public partial class TopBarWindow : Window, IAutoHideSurface
     private bool _hiddenForFullScreen;
     private PixelRect _monitor;
     private int _thickness;
+    private DateTime _readyAt = DateTime.MaxValue;
 
     public TopBarWindow(
         TopBarViewModel viewModel,
-        ThemeManager theme,
         ThemeService themeService,
         AppSettings settings,
         OverlapWatcher overlap,
         TaskbarHider taskbar,
-        TopBarTarget target,
+        BarTarget target,
         ILogger<TopBarWindow> logger)
     {
         InitializeComponent();
         _viewModel = viewModel;
-        _theme = theme;
         _themeService = themeService;
         _settings = settings.TopBar;
         _overlap = overlap;
@@ -72,7 +70,6 @@ public partial class TopBarWindow : Window, IAutoHideSurface
 
         SourceInitialized += OnSourceInitialized;
         Closed += OnClosed;
-        _theme.Applied += OnThemeApplied;
 
         _popups = [MenuPopup, CalendarPopup, BluetoothPopup, NetworkPopup, SoundPopup, BatteryPopup];
         foreach (var popup in _popups)
@@ -91,6 +88,8 @@ public partial class TopBarWindow : Window, IAutoHideSurface
     /// monitor, the bar that also follows the taskbar.
     /// </summary>
     public string? MonitorDevice { get; }
+
+    public event EventHandler? RecreateRequested;
 
     private bool IsPrimaryBar => MonitorDevice is null;
 
@@ -116,13 +115,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         _hwnd = new WindowInteropHelper(this).Handle;
         var source = HwndSource.FromHwnd(_hwnd);
         source.AddHook(WndProc);
-        // Let DWM paint the backdrop behind the (transparent) WPF content.
-        source.CompositionTarget.BackgroundColor = Colors.Transparent;
-
         ShellWindowStyles.Apply(_hwnd, noActivate: true);
-        Dwm.SetCorners(_hwnd, WindowCorners.Square);
-        Dwm.HideBorder(_hwnd);
-        ApplyBackdrop(_theme.Current);
 
         _appBar = new AppBar(_hwnd);
         _appBar.PositionChanged += (_, _) => ScheduleDock("shell position change");
@@ -139,29 +132,8 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         _autoHide?.Start();
 
         _viewModel.Start();
+        _readyAt = DateTime.UtcNow;
         _logger.LogInformation("{Bar} ready ({Mode})", BarName, _settings.AutoHide ? "overlap mode, hides under windows" : "space reserved");
-    }
-
-    private void OnThemeApplied(object? sender, ThemeSnapshot snapshot) => ApplyBackdrop(snapshot);
-
-    private void ApplyBackdrop(ThemeSnapshot theme)
-    {
-        if (_hwnd == 0)
-        {
-            return;
-        }
-        Dwm.SetDarkMode(_hwnd, theme.Theme == AppTheme.Dark);
-        if (theme.TransparencyEnabled)
-        {
-            var ok = Dwm.TryEnableAcrylic(_hwnd);
-            ShellWindowStyles.DrawAsActive(_hwnd);
-            _logger.LogInformation("Acrylic backdrop {Result}", ok ? "enabled" : "unavailable");
-        }
-        else
-        {
-            Dwm.DisableBackdrop(_hwnd);
-            _logger.LogInformation("Transparency effects are off: opaque bar");
-        }
     }
 
     private void Dock()
@@ -174,7 +146,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         var target = Monitors.GetAll().FirstOrDefault(m => IsPrimaryBar ? m.IsPrimary : m.DeviceName == MonitorDevice);
         if (target is null)
         {
-            // Monitor unplugged: TopBarManager closes this bar on the display change.
+            // Monitor unplugged: ShellBarsManager closes this bar on the display change.
             _logger.LogInformation("{Bar}: monitor gone, not placed", BarName);
             return;
         }
@@ -262,10 +234,6 @@ public partial class TopBarWindow : Window, IAutoHideSurface
 
         switch (msg)
         {
-            case ShellWindowStyles.WM_NCACTIVATE:
-                // Keep the Acrylic backdrop in its active (translucent) state.
-                handled = true;
-                return ShellWindowStyles.HandleNcActivate(hwnd, lParam);
             case WM_ACTIVATE:
                 _appBar?.NotifyActivated();
                 break;
@@ -281,7 +249,16 @@ public partial class TopBarWindow : Window, IAutoHideSurface
                 ScheduleDock("display change");
                 break;
             case WM_DPICHANGED:
-                ScheduleDock("DPI change");
+                if (ShellBarDpi.IsLiveScaleChange(_readyAt))
+                {
+                    _logger.LogInformation("{Bar}: DPI changed to {Dpi}", BarName, (int)(wParam & 0xFFFF));
+                    RecreateRequested?.Invoke(this, EventArgs.Empty);
+                }
+                else
+                {
+                    ScheduleDock("DPI change");
+                }
+
                 break;
             case WM_SETTINGCHANGE:
                 // Light/dark switch, transparency toggle...: ThemeService raises Changed if needed.
@@ -305,7 +282,6 @@ public partial class TopBarWindow : Window, IAutoHideSurface
 
     private void OnClosed(object? sender, EventArgs e)
     {
-        _theme.Applied -= OnThemeApplied;
         _autoHide?.Stop();
         _appBar?.Unregister();
         _logger.LogInformation("{Bar} closed, AppBar space released", BarName);

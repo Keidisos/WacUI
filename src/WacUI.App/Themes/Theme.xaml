@@ -19,6 +19,7 @@
     <SolidColorBrush x:Key="Popup.Hover" Color="#14000000" />
     <SolidColorBrush x:Key="Popup.Control" Color="#24000000" />
     <SolidColorBrush x:Key="Dock.Background" Color="#B3F6F6F6" />
+    <SolidColorBrush x:Key="Launchpad.Background" Color="#E0F4F4F4" />
     <SolidColorBrush x:Key="Accent" Color="#FF0078D4" />
     <SolidColorBrush x:Key="Accent.Foreground" Color="#FFFFFFFF" />
     <SolidColorBrush x:Key="Battery.Low" Color="#FFE5484D" />

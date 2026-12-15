@@ -57,8 +57,7 @@ public partial class App : Application
         SystemEvents.TimeChanged += OnSystemTimeChanged;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
-        _host.Services.GetRequiredService<TopBarManager>().Start();
-        _host.Services.GetRequiredService<DockWindow>().Show();
+        _host.Services.GetRequiredService<ShellBarsManager>().Start();
         _host.Services.GetRequiredService<TaskbarHider>().Start();
 
         _logger.LogInformation("WacUI started");
@@ -68,7 +67,11 @@ public partial class App : Application
         if (e.Args.Contains("--open-launchpad", StringComparer.OrdinalIgnoreCase))
         {
             // Debug: opens the Launchpad at start-up, to check it without clicking the Dock.
-            Dispatcher.BeginInvoke(() => _host.Services.GetRequiredService<LaunchpadWindow>().Open(), DispatcherPriority.ApplicationIdle);
+            Dispatcher.BeginInvoke(() =>
+            {
+                var primary = WacUI.Interop.Monitors.GetAll()[0];
+                _host.Services.GetRequiredService<LaunchpadWindow>().Toggle(primary, primary.WorkArea.Bottom - (int)(70 * primary.Dpi / 96));
+            }, DispatcherPriority.ApplicationIdle);
         }
 #endif
     }
