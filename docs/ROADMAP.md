@@ -25,7 +25,7 @@ Branche `feat/phase-N` → commits Conventional Commits → `dotnet build` et `d
 - Solution `WacUI.sln` : `src/WacUI.App` (WPF, exécutable `WacUI.exe`), `src/WacUI.Core`, `src/WacUI.Interop` (CsWin32), `tests/WacUI.Core.Tests` (xUnit). TFM `net8.0-windows10.0.22621.0`.
 - `Directory.Build.props` (Nullable, warnings traités comme des erreurs en CI) et `Directory.Packages.props` (versions NuGet centralisées).
 - Generic Host + DI, CommunityToolkit.Mvvm, Serilog → `%LOCALAPPDATA%\WacUI\logs\wacui-AAAAMMJJ.log` (rotation quotidienne, 7 jours).
-- Fondations de sécurité : instance unique (mutex), handlers `Dispatcher`/`AppDomain`/`TaskScheduler`/`SessionEnding` qui appellent `ITaskbarGuard.Restore()` (sans effet jusqu'à la Phase 4), arrêt propre via l'événement nommé `Local\WacUI.Shutdown`.
+- Fondations de sécurité : instance unique (mutex), handlers `Dispatcher`/`AppDomain`/`SessionEnding` qui appellent `ITaskbarGuard.Restore()` (sans effet jusqu'à la Phase 4), arrêt propre via l'événement nommé `Local\WacUI.Shutdown`. Les exceptions de tâches non observées sont seulement journalisées (elles ne sont pas fatales en .NET). En Debug, `--simulate-crash=ui|thread` permet de vérifier ce filet de sécurité.
 - `app.manifest` : DPI Per-Monitor V2.
 - Fenêtre témoin : pastille « WacUI · Phase 0 » en haut au centre (`WS_EX_TOOLWINDOW`, toujours au premier plan, clic droit → Quitter).
 - Scripts : `tools/run-dev.ps1 [-Stop]`, `tools/restore-taskbar.ps1 [-RestartExplorer]`, `tools/screenshot.ps1 [chemin]`.
