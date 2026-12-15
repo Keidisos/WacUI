@@ -13,7 +13,7 @@
 ## Environnement de la VM (constaté au démarrage)
 - .NET SDK 8.0.428, GitHub CLI connecté (scopes `repo`, `workflow`), dépôt privé `Keidisos/WacUI`.
 - Inno Setup 6.7.3 installé **en portée utilisateur** : `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe`.
-- `main` n'a pas de protection de branche (indisponible sur un dépôt privé avec un compte gratuit).
+- Dépôt rendu **public** pour pouvoir protéger `main` : PR obligatoire et check CI « Build & test » requis sur une branche à jour, force-push interdit. Les commits utilisent l'adresse GitHub noreply (`git config user.email` local au dépôt).
 - Un seul écran 1920×1080 à 96 DPI, pas de batterie. Batterie, Wi-Fi, multi-écrans et DPI élevé ne sont testables qu'en partie dans la VM (fournisseurs factices, réglage de mise à l'échelle, puis tests sur le PC principal).
 
 ## Processus pour chaque phase
