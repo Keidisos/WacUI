@@ -41,12 +41,13 @@ public enum WifiListState
 }
 
 /// <summary>Network item: connection icon in the bar; Wi-Fi and Ethernet in its panel.</summary>
-public sealed partial class NetworkViewModel : ObservableObject
+public sealed partial class NetworkViewModel : ObservableObject, IDisposable
 {
     private readonly INetworkService _network;
     private readonly IWifiService _wifi;
     private readonly SettingsLauncher _settings;
     private readonly ILogger<NetworkViewModel> _logger;
+    private readonly Action _unsubscribe;
     private bool _applying;
     private int _scanGeneration;
 
@@ -77,9 +78,18 @@ public sealed partial class NetworkViewModel : ObservableObject
         _logger = logger;
 
         State = network.Current;
-        network.Changed += (_, state) => OnUi(() => State = state);
-        wifi.Changed += (_, _) => OnUi(ApplyRadios);
+        EventHandler<NetworkState> onNetwork = (_, state) => OnUi(() => State = state);
+        EventHandler onWifi = (_, _) => OnUi(ApplyRadios);
+        network.Changed += onNetwork;
+        wifi.Changed += onWifi;
+        _unsubscribe = () =>
+        {
+            network.Changed -= onNetwork;
+            wifi.Changed -= onWifi;
+        };
     }
+
+    public void Dispose() => _unsubscribe();
 
     public ObservableCollection<WifiNetworkItem> Networks { get; } = [];
 

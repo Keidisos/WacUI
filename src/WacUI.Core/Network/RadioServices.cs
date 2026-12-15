@@ -11,6 +11,7 @@ namespace WacUI.Core.Network;
 public abstract class RadioServiceBase(ILogger logger, RadioKind kind)
 {
     private Radio? _radio;
+    private Task? _initialization;
 
     public bool HasAdapter => _radio is not null;
 
@@ -20,7 +21,10 @@ public abstract class RadioServiceBase(ILogger logger, RadioKind kind)
 
     protected ILogger Logger { get; } = logger;
 
-    public virtual async Task InitializeAsync()
+    /// <summary>Reads the radio once; later calls (one per top bar) share the first run.</summary>
+    public Task InitializeAsync() => _initialization ??= InitializeCoreAsync();
+
+    private async Task InitializeCoreAsync()
     {
         try
         {

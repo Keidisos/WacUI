@@ -40,7 +40,11 @@ internal static class AppHost
         services.AddSingleton(paths);
         var dev = DevOptions.Parse(args);
         services.AddSingleton(dev);
-        services.AddSingleton<ITaskbarGuard, NullTaskbarGuard>();
+        // Windows taskbar (phase 4): restored on exit, crash and session end through ITaskbarGuard.
+        services.AddSingleton<ITaskbarControl, TaskbarControl>();
+        services.AddSingleton<ITaskbarStateStore, RegistryTaskbarStateStore>();
+        services.AddSingleton<TaskbarGuard>();
+        services.AddSingleton<ITaskbarGuard>(sp => sp.GetRequiredService<TaskbarGuard>());
         services.AddSingleton(_ => new ShutdownSignal(AppIdentity.ShutdownEventName));
         services.AddSingleton(sp => new SettingsStore(paths.SettingsFile, sp.GetRequiredService<ILogger<SettingsStore>>()));
         services.AddSingleton(sp => sp.GetRequiredService<SettingsStore>().Load());
@@ -85,6 +89,7 @@ internal static class AppHost
             return new WacUI.Interop.WindowEventsHook(trackLayout: settings.TopBar.AutoHide || settings.Dock.AutoHide);
         });
         services.AddSingleton<OverlapWatcher>();
+        services.AddSingleton<TaskbarHider>();
         services.AddSingleton(sp => new DockStore(paths.DockFile, sp.GetRequiredService<ILogger<DockStore>>()));
         services.AddSingleton<RunningAppsService>();
         services.AddSingleton<ShellIconProvider>();
@@ -92,15 +97,20 @@ internal static class AppHost
         services.AddSingleton<RecycleBinService>();
 
         // UI
-        services.AddSingleton<CalendarViewModel>();
-        services.AddSingleton<NetworkViewModel>();
-        services.AddSingleton<BluetoothViewModel>();
-        services.AddSingleton<SoundViewModel>();
-        services.AddSingleton<BatteryViewModel>();
-        services.AddSingleton<TopBarViewModel>();
-        services.AddSingleton<TopBarWindow>();
+        // One DI scope per bar and monitor (top bar or Dock), see ShellBarsManager.
+        services.AddSingleton<ShellBarsManager>();
+        services.AddScoped<BarTarget>();
+        services.AddScoped<CalendarViewModel>();
+        services.AddScoped<NetworkViewModel>();
+        services.AddScoped<BluetoothViewModel>();
+        services.AddScoped<SoundViewModel>();
+        services.AddScoped<BatteryViewModel>();
+        services.AddScoped<TopBarViewModel>();
+        services.AddScoped<TopBarWindow>();
         services.AddSingleton<DockViewModel>();
-        services.AddSingleton<DockWindow>();
+        services.AddScoped<DockWindow>();
+        services.AddSingleton<LaunchpadViewModel>();
+        services.AddSingleton<LaunchpadWindow>();
         services.AddTransient<AboutWindow>();
 
         return builder.Build();

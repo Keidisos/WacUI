@@ -32,20 +32,21 @@ public sealed class ThemeManager
     private void Apply(ThemeSnapshot theme)
     {
         var dark = theme.Theme == AppTheme.Dark;
-        var acrylic = theme.TransparencyEnabled;
+        // No DWM backdrop: the bars are layered windows with a translucent fill (the Dock look),
+        // near-opaque when the user turned transparency effects off.
+        var translucent = theme.TransparencyEnabled;
         var resources = Application.Current.Resources;
 
-        // Over Acrylic the bar only needs a light tint; without it, a near-opaque fill.
         Set(resources, "Bar.Background", dark
-            ? (acrylic ? 0x401C1C1Cu : 0xF2252525u)
-            : (acrylic ? 0x59FFFFFFu : 0xF2F3F3F3u));
+            ? (translucent ? 0xB8262626u : 0xF2262626u)
+            : (translucent ? 0xB8F4F4F4u : 0xF2F4F4F4u));
         Set(resources, "Bar.Foreground", dark ? 0xFFFFFFFFu : 0xE6000000u);
         Set(resources, "Bar.Hover", dark ? 0x26FFFFFFu : 0x1A000000u);
         Set(resources, "Bar.Pressed", dark ? 0x3DFFFFFFu : 0x2E000000u);
 
         Set(resources, "Dialog.Background", dark
-            ? (acrylic ? 0x8C202020u : 0xFF2B2B2Bu)
-            : (acrylic ? 0xA6F3F3F3u : 0xFFF6F6F6u));
+            ? (translucent ? 0x8C202020u : 0xFF2B2B2Bu)
+            : (translucent ? 0xA6F3F3F3u : 0xFFF6F6F6u));
         Set(resources, "Popup.Background", dark ? 0xFA2B2B2Bu : 0xFAF6F6F6u);
         Set(resources, "Popup.Border", dark ? 0x33FFFFFFu : 0x26000000u);
         Set(resources, "Popup.Foreground", dark ? 0xFFFFFFFFu : 0xE6000000u);
@@ -55,10 +56,12 @@ public sealed class ThemeManager
         Set(resources, "Popup.Hover", dark ? 0x1FFFFFFFu : 0x14000000u);
         Set(resources, "Popup.Control", dark ? 0x33FFFFFFu : 0x24000000u);
 
-        // The Dock is a layered window (no DWM backdrop): a translucent fill instead.
         Set(resources, "Dock.Background", dark
-            ? (acrylic ? 0xB8262626u : 0xF2262626u)
-            : (acrylic ? 0xB8F4F4F4u : 0xF2F4F4F4u));
+            ? (translucent ? 0xB8262626u : 0xF2262626u)
+            : (translucent ? 0xB8F4F4F4u : 0xF2F4F4F4u));
+        Set(resources, "Launchpad.Background", dark
+            ? (translucent ? 0xF0262626u : 0xFA262626u)
+            : (translucent ? 0xF0F4F4F4u : 0xFAF4F4F4u));
 
         var accent = theme.AccentArgb | 0xFF000000u;
         Set(resources, "Accent", accent);

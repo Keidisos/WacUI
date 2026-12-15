@@ -1,0 +1,200 @@
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media.Animation;
+using Microsoft.Extensions.Logging;
+using WacUI.Interop;
+using WacUI.ViewModels;
+
+namespace WacUI.Views;
+
+/// <summary>
+/// Panel with every Start menu app and a search field, opened from the Dock and anchored just
+/// above it, like the Windows 11 Start menu. Closes on Esc, launching an app or switching away
+/// (a click anywhere outside).
+/// </summary>
+public partial class LaunchpadWindow : Window
+{
+    // Layout, in DIP.
+    private const double TileWidth = 108;
+    private const int Columns = 6;
+    private const double ChromeWidth = 20 + 20 + 2; // margins and border (the scroll bar is hidden: wheel scrolling)
+    private const double PanelHeight = 620;
+    private const double GapAboveAnchor = 10;
+    private const double ScreenMargin = 12;
+    private const double SlideDistance = 16;
+
+    private static readonly Duration OpenDuration = new(TimeSpan.FromMilliseconds(180));
+    private static readonly Duration CloseDuration = new(TimeSpan.FromMilliseconds(120));
+
+    /// <summary>
+    /// Clicking the Dock button while the panel is open first deactivates the panel (it closes),
+    /// then delivers the click: a toggle this soon after that closing must not reopen it.
+    /// </summary>
+    private static readonly TimeSpan ReopenGuard = TimeSpan.FromMilliseconds(400);
+
+    private readonly LaunchpadViewModel _vm;
+    private readonly ILogger<LaunchpadWindow> _logger;
+    private nint _hwnd;
+    private bool _closing;
+    private DateTime _deactivatedAtUtc = DateTime.MinValue;
+
+    public LaunchpadWindow(LaunchpadViewModel vm, ILogger<LaunchpadWindow> logger)
+    {
+        InitializeComponent();
+        _vm = vm;
+        _logger = logger;
+        DataContext = vm;
+        AppGrid.Width = Columns * TileWidth;
+
+        SourceInitialized += OnSourceInitialized;
+        Deactivated += (_, _) =>
+        {
+            if (IsOpen)
+            {
+                _deactivatedAtUtc = DateTime.UtcNow;
+            }
+
+            CloseLaunchpad("switched away");
+        };
+        PreviewKeyDown += OnKeyDown;
+        SearchBox.TextChanged += (_, _) =>
+            Placeholder.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public bool IsOpen => IsVisible && !_closing;
+
+    /// <summary>Opens the panel on <paramref name="monitor"/>, its bottom edge just above <paramref name="anchorTop"/> (physical pixels).</summary>
+    public void Toggle(MonitorDescription monitor, int anchorTop)
+    {
+        if (IsOpen)
+        {
+            CloseLaunchpad("toggled");
+        }
+        else if (DateTime.UtcNow - _deactivatedAtUtc < ReopenGuard)
+        {
+            // The click on the Dock button already closed it (deactivation).
+            _logger.LogDebug("Launchpad toggle ignored: just closed by the same click");
+        }
+        else
+        {
+            Open(monitor, anchorTop);
+        }
+    }
+
+    private void Open(MonitorDescription monitor, int anchorTop)
+    {
+        _closing = false;
+        Panel.BeginAnimation(OpacityProperty, null);
+        if (_hwnd == 0)
+        {
+            // Creates the window (SourceInitialized) without showing it, so it can be placed first.
+            new WindowInteropHelper(this).EnsureHandle();
+        }
+
+        var rect = Placement(monitor, anchorTop);
+        ShellWindowStyles.PlaceTopmost(_hwnd, rect);
+        Show();
+        // Placed again once shown: moving to a monitor with another scale resizes the window.
+        ShellWindowStyles.PlaceTopmost(_hwnd, rect);
+        Activate();
+        SearchBox.Focus();
+        Scroller.ScrollToTop();
+
+        Animate(OpacityProperty, Panel, 0, 1, OpenDuration);
+        PanelOffset.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+            new DoubleAnimation(SlideDistance, 0, OpenDuration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+
+        _logger.LogDebug("Launchpad opened at {Rect} on {Monitor}", rect, monitor.DeviceName);
+        _ = _vm.OpenAsync();
+    }
+
+    public void CloseLaunchpad(string reason)
+    {
+        if (!IsVisible || _closing)
+        {
+            return;
+        }
+
+        _closing = true;
+        _logger.LogDebug("Launchpad closed ({Reason})", reason);
+        Animate(OpacityProperty, Panel, Panel.Opacity, 0, CloseDuration, () =>
+        {
+            if (_closing)
+            {
+                Hide();
+                _closing = false;
+            }
+        });
+        PanelOffset.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
+            new DoubleAnimation(0, SlideDistance / 2, CloseDuration));
+    }
+
+    /// <summary>Centred on the monitor, above the anchor (the Dock), never off screen.</summary>
+    private static PixelRect Placement(MonitorDescription monitor, int anchorTop)
+    {
+        var scale = monitor.Dpi / 96.0;
+        int Px(double dip) => (int)Math.Round(dip * scale);
+
+        var bounds = monitor.Bounds;
+        var width = Px((Columns * TileWidth) + ChromeWidth);
+        var bottom = Math.Clamp(anchorTop - Px(GapAboveAnchor), bounds.Top + Px(200), bounds.Bottom - Px(ScreenMargin));
+        var top = Math.Max(bounds.Top + Px(40), bottom - Px(PanelHeight));
+        var left = bounds.Left + ((bounds.Width - width) / 2);
+        return new PixelRect(left, top, left + width, bottom);
+    }
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        _hwnd = new WindowInteropHelper(this).Handle;
+        // Activatable (keyboard for the search) but no Alt+Tab entry.
+        ShellWindowStyles.Apply(_hwnd, noActivate: false);
+    }
+
+    private void OnKeyDown(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Escape:
+                if (_vm.Query.Length > 0)
+                {
+                    _vm.Query = string.Empty;
+                }
+                else
+                {
+                    CloseLaunchpad("Esc");
+                }
+
+                e.Handled = true;
+                break;
+            case Key.Enter:
+                if (_vm.LaunchFirst())
+                {
+                    CloseLaunchpad("launched the best match");
+                }
+
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void OnTileClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: LaunchpadItemViewModel item } && _vm.Launch(item))
+        {
+            CloseLaunchpad("launched an app");
+        }
+    }
+
+    private static void Animate(DependencyProperty property, UIElement element, double from, double to, Duration duration, Action? completed = null)
+    {
+        var animation = new DoubleAnimation(from, to, duration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+        if (completed is not null)
+        {
+            // Subscribe before starting: the clock copies the handlers when the animation begins.
+            animation.Completed += (_, _) => completed();
+        }
+
+        element.BeginAnimation(property, animation);
+    }
+}

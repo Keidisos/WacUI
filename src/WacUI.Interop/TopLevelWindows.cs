@@ -132,6 +132,8 @@ public static unsafe class TopLevelWindows
 
     public static bool Exists(nint hwnd) => PInvoke.IsWindow(new HWND(hwnd));
 
+    public static bool IsVisible(nint hwnd) => PInvoke.IsWindowVisible(new HWND(hwnd));
+
     public static bool IsMinimized(nint hwnd) => PInvoke.IsIconic(new HWND(hwnd));
 
     /// <summary>Restores the window if minimised and brings it to the foreground.</summary>

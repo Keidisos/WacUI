@@ -18,7 +18,7 @@ namespace WacUI.Views;
 /// overlap mode (default) it slides away when a window overlaps it and comes back while the
 /// pointer touches the top edge; otherwise it is an AppBar that reserves its space.
 /// </summary>
-public partial class TopBarWindow : Window, IAutoHideSurface
+public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
 {
     /// <summary>Bar height in device-independent pixels (scaled with the monitor DPI).</summary>
     public const double BarHeight = 28;
@@ -34,10 +34,10 @@ public partial class TopBarWindow : Window, IAutoHideSurface
     private const int RevealEdgePixels = 2;
 
     private readonly TopBarViewModel _viewModel;
-    private readonly ThemeManager _theme;
     private readonly ThemeService _themeService;
     private readonly TopBarSettings _settings;
     private readonly OverlapWatcher _overlap;
+    private readonly TaskbarHider _taskbar;
     private readonly ILogger<TopBarWindow> _logger;
     private readonly Popup[] _popups;
     private nint _hwnd;
@@ -47,27 +47,29 @@ public partial class TopBarWindow : Window, IAutoHideSurface
     private bool _hiddenForFullScreen;
     private PixelRect _monitor;
     private int _thickness;
+    private DateTime _readyAt = DateTime.MaxValue;
 
     public TopBarWindow(
         TopBarViewModel viewModel,
-        ThemeManager theme,
         ThemeService themeService,
         AppSettings settings,
         OverlapWatcher overlap,
+        TaskbarHider taskbar,
+        BarTarget target,
         ILogger<TopBarWindow> logger)
     {
         InitializeComponent();
         _viewModel = viewModel;
-        _theme = theme;
         _themeService = themeService;
         _settings = settings.TopBar;
         _overlap = overlap;
+        _taskbar = taskbar;
+        MonitorDevice = target.MonitorDevice;
         _logger = logger;
         DataContext = viewModel;
 
         SourceInitialized += OnSourceInitialized;
         Closed += OnClosed;
-        _theme.Applied += (_, snapshot) => ApplyBackdrop(snapshot);
 
         _popups = [MenuPopup, CalendarPopup, BluetoothPopup, NetworkPopup, SoundPopup, BatteryPopup];
         foreach (var popup in _popups)
@@ -80,6 +82,18 @@ public partial class TopBarWindow : Window, IAutoHideSurface
 
         MouseLeave += (_, _) => _autoHide?.Evaluate();
     }
+
+    /// <summary>
+    /// GDI name of the monitor this bar sits on (e.g. \\.\DISPLAY2); null for the primary
+    /// monitor, the bar that also follows the taskbar.
+    /// </summary>
+    public string? MonitorDevice { get; }
+
+    public event EventHandler? RecreateRequested;
+
+    private bool IsPrimaryBar => MonitorDevice is null;
+
+    private string BarName => IsPrimaryBar ? "Top bar" : $"Top bar {MonitorDevice}";
 
     // ----- Overlap mode (IAutoHideSurface) -----
 
@@ -101,13 +115,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         _hwnd = new WindowInteropHelper(this).Handle;
         var source = HwndSource.FromHwnd(_hwnd);
         source.AddHook(WndProc);
-        // Let DWM paint the backdrop behind the (transparent) WPF content.
-        source.CompositionTarget.BackgroundColor = Colors.Transparent;
-
         ShellWindowStyles.Apply(_hwnd, noActivate: true);
-        Dwm.SetCorners(_hwnd, WindowCorners.Square);
-        Dwm.HideBorder(_hwnd);
-        ApplyBackdrop(_theme.Current);
 
         _appBar = new AppBar(_hwnd);
         _appBar.PositionChanged += (_, _) => ScheduleDock("shell position change");
@@ -117,34 +125,15 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         _appBar.Register();
         if (_settings.AutoHide)
         {
-            _autoHide = new AutoHideController("Top bar", this, _overlap, _logger);
+            _autoHide = new AutoHideController(BarName, this, _overlap, _logger);
         }
 
         Dock();
         _autoHide?.Start();
 
         _viewModel.Start();
-        _logger.LogInformation("Top bar ready ({Mode})", _settings.AutoHide ? "overlap mode, hides under windows" : "space reserved");
-    }
-
-    private void ApplyBackdrop(ThemeSnapshot theme)
-    {
-        if (_hwnd == 0)
-        {
-            return;
-        }
-        Dwm.SetDarkMode(_hwnd, theme.Theme == AppTheme.Dark);
-        if (theme.TransparencyEnabled)
-        {
-            var ok = Dwm.TryEnableAcrylic(_hwnd);
-            ShellWindowStyles.DrawAsActive(_hwnd);
-            _logger.LogInformation("Acrylic backdrop {Result}", ok ? "enabled" : "unavailable");
-        }
-        else
-        {
-            Dwm.DisableBackdrop(_hwnd);
-            _logger.LogInformation("Transparency effects are off: opaque bar");
-        }
+        _readyAt = DateTime.UtcNow;
+        _logger.LogInformation("{Bar} ready ({Mode})", BarName, _settings.AutoHide ? "overlap mode, hides under windows" : "space reserved");
     }
 
     private void Dock()
@@ -154,8 +143,16 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         {
             return;
         }
-        var monitor = Monitors.GetPrimaryBounds();
-        var dpi = Monitors.GetDpi(_hwnd);
+        var target = Monitors.GetAll().FirstOrDefault(m => IsPrimaryBar ? m.IsPrimary : m.DeviceName == MonitorDevice);
+        if (target is null)
+        {
+            // Monitor unplugged: ShellBarsManager closes this bar on the display change.
+            _logger.LogInformation("{Bar}: monitor gone, not placed", BarName);
+            return;
+        }
+        var monitor = target.Bounds;
+        // The target monitor's DPI, not the window's: a new bar starts on the primary monitor.
+        var dpi = target.Dpi;
         var thickness = (int)Math.Round(BarHeight * dpi / 96.0);
         var changed = monitor != _monitor || thickness != _thickness;
         _monitor = monitor;
@@ -164,7 +161,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         if (_autoHide is null)
         {
             var rect = _appBar.DockTop(monitor, thickness);
-            _logger.LogInformation("Docked at {Rect} (monitor {Monitor}, {Dpi} DPI)", rect, monitor, dpi);
+            _logger.LogInformation("{Bar} docked at {Rect} (monitor {Monitor}, {Dpi} DPI)", BarName, rect, monitor, dpi);
             return;
         }
 
@@ -172,7 +169,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         _autoHide.Evaluate();
         if (changed)
         {
-            _logger.LogInformation("Placed at {Rect}, overlap mode (monitor {Monitor}, {Dpi} DPI)", ShownRect, monitor, dpi);
+            _logger.LogInformation("{Bar} placed at {Rect}, overlap mode (monitor {Monitor}, {Dpi} DPI)", BarName, ShownRect, monitor, dpi);
         }
     }
 
@@ -222,12 +219,21 @@ public partial class TopBarWindow : Window, IAutoHideSurface
             return 0;
         }
 
+        if ((uint)msg == TaskbarWindows.TaskbarCreatedMessage)
+        {
+            // Explorer restarted: register with the new shell and hide its new taskbar.
+            _logger.LogInformation("Explorer (re)created the taskbar");
+            _appBar?.Reregister();
+            ScheduleDock("Explorer restarted");
+            if (IsPrimaryBar)
+            {
+                _taskbar.OnTaskbarCreated();
+            }
+            return 0;
+        }
+
         switch (msg)
         {
-            case ShellWindowStyles.WM_NCACTIVATE:
-                // Keep the Acrylic backdrop in its active (translucent) state.
-                handled = true;
-                return ShellWindowStyles.HandleNcActivate(hwnd, lParam);
             case WM_ACTIVATE:
                 _appBar?.NotifyActivated();
                 break;
@@ -243,7 +249,16 @@ public partial class TopBarWindow : Window, IAutoHideSurface
                 ScheduleDock("display change");
                 break;
             case WM_DPICHANGED:
-                ScheduleDock("DPI change");
+                if (ShellBarDpi.IsLiveScaleChange(_readyAt))
+                {
+                    _logger.LogInformation("{Bar}: DPI changed to {Dpi}", BarName, (int)(wParam & 0xFFFF));
+                    RecreateRequested?.Invoke(this, EventArgs.Empty);
+                }
+                else
+                {
+                    ScheduleDock("DPI change");
+                }
+
                 break;
             case WM_SETTINGCHANGE:
                 // Light/dark switch, transparency toggle...: ThemeService raises Changed if needed.
@@ -269,7 +284,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface
     {
         _autoHide?.Stop();
         _appBar?.Unregister();
-        _logger.LogInformation("Top bar closed, AppBar space released");
+        _logger.LogInformation("{Bar} closed, AppBar space released", BarName);
     }
 }
 

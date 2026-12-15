@@ -7,10 +7,11 @@ using WacUI.Services;
 namespace WacUI.ViewModels;
 
 /// <summary>Bluetooth item (hidden without an adapter): on/off switch and Settings link.</summary>
-public sealed partial class BluetoothViewModel : ObservableObject
+public sealed partial class BluetoothViewModel : ObservableObject, IDisposable
 {
     private readonly IBluetoothService _bluetooth;
     private readonly SettingsLauncher _settings;
+    private readonly Action _unsubscribe;
     private bool _applying;
 
     [ObservableProperty]
@@ -26,8 +27,12 @@ public sealed partial class BluetoothViewModel : ObservableObject
     {
         _bluetooth = bluetooth;
         _settings = settings;
-        bluetooth.Changed += (_, _) => Application.Current?.Dispatcher.BeginInvoke(Apply);
+        EventHandler onChanged = (_, _) => Application.Current?.Dispatcher.BeginInvoke(Apply);
+        bluetooth.Changed += onChanged;
+        _unsubscribe = () => bluetooth.Changed -= onChanged;
     }
+
+    public void Dispose() => _unsubscribe();
 
     public string StatusText => IsEnabled ? "Activé" : "Désactivé";
 

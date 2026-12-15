@@ -16,7 +16,7 @@ public sealed class ShellIconProvider : IDisposable
     /// Pixel size requested from the shell. The Dock sets it to its magnified size at the screen
     /// scale: a source close to the drawn size keeps per-frame scaling cheap (magnification).
     /// </summary>
-    public int IconPixels { get; set; } = 256;
+    public int IconPixels { get; private set; } = 256;
 
     private readonly ILogger<ShellIconProvider> _logger;
     private readonly BlockingCollection<Action> _queue = new();
@@ -56,6 +56,25 @@ public sealed class ShellIconProvider : IDisposable
     public Task<string?> GetDisplayNameAsync(string parsingName) =>
         Enqueue(() => _names.GetOrAdd(parsingName, ShellItems.TryGetDisplayName));
 
+    /// <summary>Runs shell work (e.g. enumerating the Start menu) on the STA shell thread.</summary>
+    public Task<T> RunAsync<T>(Func<T> work) => Enqueue(work);
+
+    /// <summary>
+    /// Changes the requested size (the Dock moved to a screen with another scale) and drops the
+    /// cached icons. Queued on the shell thread, so requests made after this call get the new size.
+    /// </summary>
+    public Task<bool> SetIconPixelsAsync(int pixels) =>
+        Enqueue(() =>
+        {
+            if (pixels == IconPixels)
+            {
+                return false;
+            }
+            IconPixels = pixels;
+            _icons.Clear();
+            return true;
+        });
+
     /// <summary>Forgets a cached icon (e.g. the Recycle Bin switching between empty and full).</summary>
     public void Invalidate(string parsingName) => _icons.TryRemove(parsingName, out _);
 
@@ -70,7 +89,7 @@ public sealed class ShellIconProvider : IDisposable
             return null;
         }
 
-        var bitmap = BitmapSource.Create(image.Width, image.Height, 96, 96, PixelFormats.Pbgra32, null, image.Pixels, image.Width * 4);
+        var bitmap = BitmapSource.Create(image.Width, image.Height, 96, 96, PixelFormats.Bgra32, null, image.Pixels, image.Width * 4);
         bitmap.Freeze();
         return bitmap;
     }

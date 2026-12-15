@@ -2,12 +2,12 @@
 
 A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visually replace the Windows taskbar. WacUI runs on top of Explorer (it never replaces it), needs no administrator rights, and always restores the Windows taskbar when it exits or crashes.
 
-> **Status:** early development, phase 3 (Dock) done, phase 4 (Launchpad, taskbar hiding) next. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** early development, phase 4 (Launchpad, taskbar hiding, multiple monitors) in review, phase 5 (settings window, polish) next. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Planned features
 - **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup.
 - **Dock**: pinned apps (imported from the taskbar), running apps with indicators, Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
-- Acrylic translucency, light/dark theme and accent colour, per-monitor DPI, multiple monitors.
+- Translucent bars, light/dark theme and accent colour, per-monitor DPI, a menu bar and a Dock on every monitor.
 
 ## Requirements
 - Windows 11 (22H2 or later)
@@ -62,16 +62,25 @@ Two top-bar features rely on APIs Windows uses internally but does not document.
     "CustomFormat": null     // .NET format string overriding the options above, e.g. "dddd d MMMM HH:mm"
   },
   "TopBar": {
-    "AutoHide": true         // overlap mode (see below); false reserves the bar's space
+    "AutoHide": true,        // overlap mode (see below); false reserves the bar's space
+    "AllMonitors": true      // a menu bar on every monitor; false: primary monitor only
   },
   "Dock": {
     "IconSize": 40,          // DIP, 24 to 96
     "Magnification": true,   // grow icons under the pointer
     "MagnifiedSize": 64,     // DIP, size of the icon under the pointer
-    "AutoHide": true         // overlap mode (see below); false reserves the Dock's space
+    "AutoHide": true,        // overlap mode (see below); false reserves the Dock's space
+    "AllMonitors": true      // a Dock on every monitor; false: primary monitor only
+  },
+  "Taskbar": {
+    "HideWindowsTaskbar": true  // hide the Windows taskbar while WacUI runs
   }
 }
 ```
+
+While WacUI runs, the Windows taskbar is hidden: its "automatically hide" setting is turned on (your original setting is saved first in `HKCU\Software\WacUI`) and its windows are hidden on every monitor. Everything is put back when WacUI exits, crashes or the session ends, and the taskbar is hidden again if Explorer restarts. `WacUI.exe --restore-taskbar` stops WacUI and restores the taskbar (the installer uses it).
+
+The **Launchpad** button, on the left of the Dock, opens a panel above the Dock, like the Windows 11 Start menu, with every Start menu app, Store apps included. Type to search (accents are ignored), press Enter to open the first result, and press Esc or click anywhere else to close it.
 
 Overlap mode (the default): each bar stays on screen while no window overlaps it, slides away when one does (a maximised window, or one dragged over it), and comes back while the pointer rests on its screen edge: the top edge for the menu bar, the bottom edge under the Dock. The two bars work independently.
 

@@ -59,13 +59,23 @@ public sealed partial class DockViewModel : ObservableObject
 
     public DockTrashItemViewModel Trash { get; } = new();
 
+    public DockLaunchpadItemViewModel Launchpad { get; } = new();
+
+    /// <summary>Index in <see cref="Items"/> of the first pin (after the Launchpad button).</summary>
+    public int FirstPinSlot => 1;
+
     public IEnumerable<DockAppItemViewModel> Apps => Items.OfType<DockAppItemViewModel>();
+
+    private readonly Dictionary<object, int> _iconPixelRequests = [];
+
+    public bool IsStarted { get; private set; }
 
     /// <summary>Call on the UI thread once the Dock window exists.</summary>
     /// <param name="iconPixels">Icon size to ask the shell for (magnified size at the screen scale).</param>
     public void Start(int iconPixels)
     {
-        _icons.IconPixels = iconPixels;
+        IsStarted = true;
+        _ = _icons.SetIconPixelsAsync(iconPixels);
         _layout = _store.Load();
         if (!_layout.TaskbarImported)
         {
@@ -84,6 +94,40 @@ public sealed partial class DockViewModel : ObservableObject
         _recycleBin.Start();
         UpdateTrash(_recycleBin.IsEmpty);
         Rebuild();
+    }
+
+    /// <summary>
+    /// Icon size one Dock window needs (its magnified size at its monitor's scale). The icons are
+    /// shared by every Dock: they are loaded at the largest size asked for, and reloaded when it
+    /// changes (scale change, monitor plugged in) so they stay sharp.
+    /// </summary>
+    public void RequestIconPixels(object dock, int iconPixels)
+    {
+        _iconPixelRequests[dock] = iconPixels;
+        SetIconPixels(_iconPixelRequests.Values.Max());
+    }
+
+    public void ReleaseIconPixels(object dock)
+    {
+        if (_iconPixelRequests.Remove(dock) && _iconPixelRequests.Count > 0)
+        {
+            SetIconPixels(_iconPixelRequests.Values.Max());
+        }
+    }
+
+    private async void SetIconPixels(int iconPixels)
+    {
+        if (!await _icons.SetIconPixelsAsync(iconPixels))
+        {
+            return;
+        }
+
+        _logger.LogInformation("Dock icons reloaded at {Pixels} px", iconPixels);
+        foreach (var vm in Apps.ToList())
+        {
+            vm.Icon = await _icons.GetIconAsync(vm.IconCandidates);
+        }
+        UpdateTrash(Trash.IsEmpty);
     }
 
     // ----- Actions -----
@@ -269,7 +313,8 @@ public sealed partial class DockViewModel : ObservableObject
         _unpinnedOrder = merged.Where(a => !a.IsPinned).Select(a => a.Key).ToArray();
 
         var existing = Apps.ToList();
-        var desired = new List<DockItemViewModel>(merged.Count + 2);
+        var desired = new List<DockItemViewModel>(merged.Count + 3);
+        desired.Add(Launchpad);
         foreach (var app in merged)
         {
             // Reuse the view model (and its icon): same pin, else the same app whose pin state

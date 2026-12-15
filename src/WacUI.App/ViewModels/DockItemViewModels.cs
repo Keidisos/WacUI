@@ -81,3 +81,12 @@ public sealed partial class DockTrashItemViewModel : DockItemViewModel
         Name = "Corbeille";
     }
 }
+
+/// <summary>Opens the Launchpad (first Dock item, before the pins).</summary>
+public sealed class DockLaunchpadItemViewModel : DockItemViewModel
+{
+    public DockLaunchpadItemViewModel()
+    {
+        Name = "Launchpad";
+    }
+}

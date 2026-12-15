@@ -17,13 +17,14 @@ public sealed partial class AudioDeviceItem(string id, string name, bool isDefau
 }
 
 /// <summary>Sound item: icon in the bar, volume slider, mute and output choice in its panel.</summary>
-public sealed partial class SoundViewModel : ObservableObject
+public sealed partial class SoundViewModel : ObservableObject, IDisposable
 {
     /// <summary>Volume change for one mouse-wheel notch on the icon (Windows uses 2 %).</summary>
     private const double WheelStep = 2;
 
     private readonly IAudioService _audio;
     private readonly SettingsLauncher _settings;
+    private readonly Action _unsubscribe;
     private bool _applying;
 
     [ObservableProperty]
@@ -52,8 +53,13 @@ public sealed partial class SoundViewModel : ObservableObject
         _audio = audio;
         _settings = settings;
         Apply(audio.Current);
-        audio.Changed += (_, state) => Application.Current?.Dispatcher.BeginInvoke(() => Apply(state));
+        EventHandler<AudioState> onChanged = (_, state) => Application.Current?.Dispatcher.BeginInvoke(() => Apply(state));
+        audio.Changed += onChanged;
+        _unsubscribe = () => audio.Changed -= onChanged;
     }
+
+    /// <summary>Stops following the audio service (the bar of a removed monitor).</summary>
+    public void Dispose() => _unsubscribe();
 
     public ObservableCollection<AudioDeviceItem> Devices { get; } = [];
 
