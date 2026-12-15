@@ -128,3 +128,26 @@ IEnumShellItems
 BHID_EnumItems
 SIGDN
 
+
+// Notification area host (tray icons in the top bar)
+RegisterClassEx
+UnregisterClass
+CreateWindowEx
+DestroyWindow
+GetMessage
+TranslateMessage
+DispatchMessage
+PostQuitMessage
+SendMessageTimeout
+SetTimer
+KillTimer
+CopyIcon
+DestroyIcon
+AllowSetForegroundWindow
+ChangeWindowMessageFilterEx
+SetProp
+GetProp
+RemoveProp
+GetModuleHandle
+COPYDATASTRUCT
+WM_COPYDATA

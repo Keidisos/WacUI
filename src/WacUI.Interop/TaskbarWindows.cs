@@ -8,7 +8,8 @@ namespace WacUI.Interop;
 
 /// <summary>
 /// The Windows taskbar windows (Shell_TrayWnd on the primary monitor, Shell_SecondaryTrayWnd
-/// on the others) and their auto-hide state. Every method is safe to call from any thread.
+/// on the others) and their auto-hide state. WacUI's own Shell_TrayWnd
+/// (<see cref="NotifyAreaHost"/>) is never taken for Explorer's. Every method is safe to call from any thread.
 /// </summary>
 public static class TaskbarWindows
 {
@@ -27,7 +28,7 @@ public static class TaskbarWindows
     public static IReadOnlyList<nint> FindAll()
     {
         var result = new List<nint>();
-        var primary = PInvoke.FindWindow(PrimaryClass, null);
+        var primary = new HWND(NotifyAreaHost.FindExplorerTray());
         if (!primary.IsNull)
         {
             result.Add(primary);
@@ -51,7 +52,7 @@ public static class TaskbarWindows
     /// <summary>Auto-hide setting of the taskbar, or null if Explorer's taskbar is not there.</summary>
     public static bool? GetAutoHide()
     {
-        var primary = PInvoke.FindWindow(PrimaryClass, null);
+        var primary = new HWND(NotifyAreaHost.FindExplorerTray());
         if (primary.IsNull)
         {
             return null;
@@ -64,7 +65,7 @@ public static class TaskbarWindows
     /// <summary>Sets the taskbar auto-hide setting (the same one as in the taskbar settings). Returns false without a taskbar.</summary>
     public static bool SetAutoHide(bool autoHide)
     {
-        var primary = PInvoke.FindWindow(PrimaryClass, null);
+        var primary = new HWND(NotifyAreaHost.FindExplorerTray());
         if (primary.IsNull)
         {
             return false;
