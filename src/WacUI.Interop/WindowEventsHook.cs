@@ -36,6 +36,9 @@ public sealed class WindowEventsHook : IDisposable
     private readonly WINEVENTPROC _callback; // kept alive while the hooks exist
     private readonly List<HWINEVENTHOOK> _hooks = [];
 
+    // The hooks that depend on layout tracking (replaced when it is turned on or off).
+    private readonly List<HWINEVENTHOOK> _layoutHooks = [];
+
     /// <param name="trackLayout">
     /// Also report window moves/resizes and cursor moves (EVENT_OBJECT_LOCATIONCHANGE). That
     /// event fires on every mouse move: only ask for it when something needs it (auto-hide).
@@ -47,19 +50,43 @@ public sealed class WindowEventsHook : IDisposable
         Add(PInvoke.EVENT_OBJECT_CREATE, PInvoke.EVENT_OBJECT_HIDE);
         Add(PInvoke.EVENT_OBJECT_CLOAKED, PInvoke.EVENT_OBJECT_UNCLOAKED);
         Add(PInvoke.EVENT_SYSTEM_MINIMIZESTART, PInvoke.EVENT_SYSTEM_MINIMIZEEND);
-        if (trackLayout)
+        AddLayoutHooks();
+    }
+
+    public bool TracksLayout { get; private set; }
+
+    /// <summary>Turns layout tracking on or off (a bar switched to or from overlap mode). UI thread.</summary>
+    public void SetTrackLayout(bool trackLayout)
+    {
+        if (trackLayout == TracksLayout)
+        {
+            return;
+        }
+
+        foreach (var hook in _layoutHooks)
+        {
+            PInvoke.UnhookWinEvent(hook);
+            _hooks.Remove(hook);
+        }
+
+        _layoutHooks.Clear();
+        TracksLayout = trackLayout;
+        AddLayoutHooks();
+    }
+
+    private void AddLayoutHooks()
+    {
+        if (TracksLayout)
         {
             // LOCATIONCHANGE (0x800B) and NAMECHANGE (0x800C) are adjacent: one hook.
-            Add(PInvoke.EVENT_OBJECT_LOCATIONCHANGE, PInvoke.EVENT_OBJECT_NAMECHANGE);
-            Add(PInvoke.EVENT_SYSTEM_MOVESIZEEND, PInvoke.EVENT_SYSTEM_MOVESIZEEND);
+            _layoutHooks.Add(Add(PInvoke.EVENT_OBJECT_LOCATIONCHANGE, PInvoke.EVENT_OBJECT_NAMECHANGE));
+            _layoutHooks.Add(Add(PInvoke.EVENT_SYSTEM_MOVESIZEEND, PInvoke.EVENT_SYSTEM_MOVESIZEEND));
         }
         else
         {
-            Add(PInvoke.EVENT_OBJECT_NAMECHANGE, PInvoke.EVENT_OBJECT_NAMECHANGE);
+            _layoutHooks.Add(Add(PInvoke.EVENT_OBJECT_NAMECHANGE, PInvoke.EVENT_OBJECT_NAMECHANGE));
         }
     }
-
-    public bool TracksLayout { get; }
 
     /// <summary>A top-level window may have changed (handle given; it may already be destroyed).</summary>
     public event Action<nint, WindowEventKind>? WindowChanged;
@@ -67,7 +94,7 @@ public sealed class WindowEventsHook : IDisposable
     /// <summary>The mouse cursor moved (only with layout tracking). Read its position with <see cref="WindowInfo.GetCursorPosition"/>.</summary>
     public event Action? CursorMoved;
 
-    private void Add(uint min, uint max)
+    private HWINEVENTHOOK Add(uint min, uint max)
     {
         var hook = PInvoke.SetWinEventHook(min, max, HMODULE.Null, _callback, 0, 0,
             PInvoke.WINEVENT_OUTOFCONTEXT | PInvoke.WINEVENT_SKIPOWNPROCESS);
@@ -77,6 +104,7 @@ public sealed class WindowEventsHook : IDisposable
         }
 
         _hooks.Add(hook);
+        return hook;
     }
 
     private void OnWinEvent(HWINEVENTHOOK hook, uint @event, HWND hwnd, int idObject, int idChild, uint thread, uint time)
@@ -119,5 +147,6 @@ public sealed class WindowEventsHook : IDisposable
         }
 
         _hooks.Clear();
+        _layoutHooks.Clear();
     }
 }

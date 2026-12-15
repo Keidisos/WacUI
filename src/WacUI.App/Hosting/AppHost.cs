@@ -80,6 +80,9 @@ internal static class AppHost
         services.AddSingleton<DialogService>();
         services.AddSingleton<SettingsLauncher>();
         services.AddSingleton<NotificationAreaService>();
+        services.AddSingleton<AppLifetime>();
+        services.AddSingleton<AutoStartService>();
+        services.AddSingleton<SettingsService>();
 
         // Dock (phase 3)
         // One WinEvent hook for the running apps and the auto-hiding bars. Window moves and cursor
@@ -113,6 +116,8 @@ internal static class AppHost
         services.AddSingleton<LaunchpadViewModel>();
         services.AddSingleton<LaunchpadWindow>();
         services.AddTransient<AboutWindow>();
+        services.AddTransient<SettingsViewModel>();
+        services.AddTransient<SettingsWindow>();
 
         return builder.Build();
     }

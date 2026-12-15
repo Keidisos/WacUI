@@ -65,6 +65,14 @@ public partial class App : Application
 
 #if DEBUG
         DevDiagnostics.Apply(e.Args, Dispatcher);
+        if (e.Args.FirstOrDefault(a => a.StartsWith("--open-settings", StringComparison.OrdinalIgnoreCase)) is { } openSettings)
+        {
+            // Debug: opens the settings window at start-up, on a page (--open-settings=dock).
+            Dispatcher.BeginInvoke(() =>
+            {
+                _host.Services.GetRequiredService<DialogService>().ShowSettings(openSettings.Split('=', 2).ElementAtOrDefault(1));
+            }, DispatcherPriority.ApplicationIdle);
+        }
         if (e.Args.Contains("--open-launchpad", StringComparer.OrdinalIgnoreCase))
         {
             // Debug: opens the Launchpad at start-up, to check it without clicking the Dock.

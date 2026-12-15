@@ -8,6 +8,26 @@ namespace WacUI.Services;
 public sealed class DialogService(IServiceProvider services, ThemeManager theme)
 {
     private AboutWindow? _about;
+    private SettingsWindow? _settings;
+
+    /// <summary>Opens the settings window, or brings it back to the front.</summary>
+    public void ShowSettings(string? section = null)
+    {
+        if (_settings is { IsLoaded: true })
+        {
+            _settings.Activate();
+            return;
+        }
+        _settings = services.GetRequiredService<SettingsWindow>();
+        if (section is not null)
+        {
+            _settings.ShowSection(section);
+        }
+
+        _settings.Closed += (_, _) => _settings = null;
+        _settings.Show();
+        _settings.Activate();
+    }
 
     public void ShowAbout()
     {

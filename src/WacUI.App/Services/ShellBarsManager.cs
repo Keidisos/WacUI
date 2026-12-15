@@ -82,6 +82,36 @@ public sealed class ShellBarsManager : IDisposable
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
     }
 
+    /// <summary>
+    /// Closes and reopens the top bars and/or the Docks, which then read the settings again
+    /// (overlap mode, monitors, sizes). UI thread.
+    /// </summary>
+    public void Rebuild(bool topBars, bool docks)
+    {
+        if (_stopped || (!topBars && !docks))
+        {
+            return;
+        }
+
+        foreach (var key in _bars.Keys.Where(k => k.Kind == Kind.TopBar ? topBars : docks).ToList())
+        {
+            Close(key);
+        }
+
+        if (topBars)
+        {
+            Open(Kind.TopBar, null);
+        }
+
+        if (docks)
+        {
+            Open(Kind.Dock, null);
+        }
+
+        Sync();
+        _logger.LogInformation("Bars rebuilt after a settings change (top bars: {TopBars}, Docks: {Docks})", topBars, docks);
+    }
+
     private Window? Find(Kind kind, string? device) =>
         _bars.FirstOrDefault(b => b.Key.Kind == kind && string.Equals(b.Key.Device, device, StringComparison.OrdinalIgnoreCase)).Value.Window;
 

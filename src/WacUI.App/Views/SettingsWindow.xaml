@@ -1,0 +1,467 @@
+<Window x:Class="WacUI.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:conv="clr-namespace:WacUI.Converters"
+        xmlns:vm="clr-namespace:WacUI.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
+        Title="Réglages WacUI"
+        Width="784"
+        Height="560"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True">
+
+    <Window.Resources>
+        <conv:InverseBooleanConverter x:Key="Not" />
+        <conv:VisibilityConverter x:Key="Visible" />
+
+        <!-- A group of settings: rounded card, rows separated by thin lines. -->
+        <Style x:Key="Group" TargetType="Border">
+            <Setter Property="Margin" Value="0,0,0,18" />
+            <Setter Property="Padding" Value="14,2" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Background" Value="{DynamicResource Popup.Hover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Popup.Separator}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
+        <Style x:Key="Row" TargetType="Grid">
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+
+        <Style x:Key="RowSeparator" TargetType="Border">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource Popup.Separator}" />
+        </Style>
+
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+
+        <Style x:Key="RowHint" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{DynamicResource Popup.Secondary}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <Style x:Key="GroupTitle" TargetType="TextBlock">
+            <Setter Property="Margin" Value="4,0,0,6" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Popup.Secondary}" />
+        </Style>
+
+        <Style x:Key="Page" TargetType="StackPanel">
+            <Setter Property="Margin" Value="24,4,24,20" />
+        </Style>
+
+        <!-- Sidebar entry: icon and title, accent highlight when selected. -->
+        <Style x:Key="SidebarItem" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource Popup.Foreground}" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd"
+                                Height="30"
+                                Padding="10,0"
+                                Background="Transparent"
+                                CornerRadius="6"
+                                TextElement.Foreground="{TemplateBinding Foreground}">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Popup.Hover}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Accent}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Accent.Foreground}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SettingsTextBox" TargetType="TextBox">
+            <Setter Property="Foreground" Value="{DynamicResource Popup.Foreground}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource Popup.Foreground}" />
+            <Setter Property="Background" Value="{DynamicResource Popup.Hover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Popup.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <!-- Margin: room for the shadow of the layered window. -->
+    <Border Margin="14"
+            Background="{DynamicResource Window.Background}"
+            BorderBrush="{DynamicResource Popup.Border}"
+            BorderThickness="1"
+            CornerRadius="12"
+            TextElement.FontFamily="{StaticResource UiFont}"
+            TextElement.FontSize="13"
+            TextElement.Foreground="{DynamicResource Popup.Foreground}"
+            TextOptions.TextFormattingMode="Display">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="20" Direction="270" Opacity="0.3" ShadowDepth="5" />
+        </Border.Effect>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="210" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Sidebar -->
+            <Border Background="{DynamicResource Popup.Hover}"
+                    BorderBrush="{DynamicResource Popup.Separator}"
+                    BorderThickness="0,0,1,0"
+                    CornerRadius="12,0,0,12"
+                    MouseLeftButtonDown="OnDragArea">
+                <DockPanel Margin="10,14,10,10">
+                    <StackPanel Margin="6,0,0,16" DockPanel.Dock="Top" Orientation="Horizontal">
+                        <Border Width="28" Height="28" Background="{DynamicResource Accent}" CornerRadius="7">
+                            <Path Width="16"
+                                  Height="14"
+                                  Data="{StaticResource LogoGeometry}"
+                                  Stretch="Uniform"
+                                  Stroke="{DynamicResource Accent.Foreground}"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeThickness="2" />
+                        </Border>
+                        <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" Text="Réglages" />
+                    </StackPanel>
+                    <ListBox AutomationProperties.AutomationId="SettingsSections"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ItemContainerStyle="{StaticResource SidebarItem}"
+                             ItemsSource="{Binding Sections}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             SelectedItem="{Binding SelectedSection, Mode=TwoWay}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:SettingsSection}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Width="18"
+                                               VerticalAlignment="Center"
+                                               FontFamily="{StaticResource IconFont}"
+                                               FontSize="14"
+                                               Text="{Binding Glyph}"
+                                               TextAlignment="Center" />
+                                    <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" Text="{Binding Title}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- Content -->
+            <DockPanel Grid.Column="1">
+                <Grid Height="54" Background="Transparent" DockPanel.Dock="Top" MouseLeftButtonDown="OnDragArea">
+                    <TextBlock Margin="24,0,0,0"
+                               VerticalAlignment="Center"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Text="{Binding SelectedSection.Title}" />
+                    <Button Margin="0,0,12,0"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="Fermer"
+                            Click="OnClose"
+                            Style="{StaticResource IconButton}"
+                            ToolTip="Fermer (Échap)">
+                        <TextBlock FontFamily="{StaticResource IconFont}" FontSize="11" Text="&#xE8BB;" />
+                    </Button>
+                </Grid>
+
+                <TextBlock Margin="24,0,24,12"
+                           DockPanel.Dock="Bottom"
+                           Foreground="{DynamicResource Popup.Secondary}"
+                           FontSize="12"
+                           Text="{Binding StatusText}"
+                           TextWrapping="Wrap"
+                           Visibility="{Binding StatusText, Converter={StaticResource Visible}}" />
+
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <Grid>
+                        <!-- General -->
+                        <StackPanel Style="{StaticResource Page}" Visibility="{Binding IsGeneral, Converter={StaticResource Visible}}">
+                            <Border Style="{StaticResource Group}">
+                                <StackPanel>
+                                    <Grid Style="{StaticResource Row}">
+                                        <StackPanel Margin="0,8,60,8" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource RowLabel}" Text="Ouvrir WacUI à l'ouverture de session" />
+                                            <TextBlock Style="{StaticResource RowHint}" Text="Ajoute WacUI aux applications de démarrage de Windows." />
+                                        </StackPanel>
+                                        <ToggleButton HorizontalAlignment="Right"
+                                                      AutomationProperties.Name="Ouvrir WacUI à l'ouverture de session"
+                                                      IsChecked="{Binding StartWithWindows}"
+                                                      Style="{StaticResource Switch}" />
+                                    </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <StackPanel Margin="0,8,60,8" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource RowLabel}" Text="Masquer la barre des tâches Windows" />
+                                            <TextBlock Style="{StaticResource RowHint}" Text="Elle revient toujours quand WacUI se ferme, même en cas de plantage." />
+                                        </StackPanel>
+                                        <ToggleButton HorizontalAlignment="Right"
+                                                      AutomationProperties.Name="Masquer la barre des tâches Windows"
+                                                      IsChecked="{Binding HideWindowsTaskbar}"
+                                                      Style="{StaticResource Switch}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Menu bar -->
+                        <StackPanel Style="{StaticResource Page}" Visibility="{Binding IsMenuBar, Converter={StaticResource Visible}}">
+                            <Border Style="{StaticResource Group}">
+                                <StackPanel>
+                                    <Grid Style="{StaticResource Row}">
+                                        <StackPanel Margin="0,8,60,8" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource RowLabel}" Text="Masquer sous les fenêtres" />
+                                            <TextBlock Style="{StaticResource RowHint}"
+                                                       Text="La barre s'efface quand une fenêtre la recouvre et revient quand le pointeur touche le haut de l'écran. Désactivé : son espace est réservé et les fenêtres agrandies s'arrêtent dessous." />
+                                        </StackPanel>
+                                        <ToggleButton HorizontalAlignment="Right"
+                                                      AutomationProperties.Name="Masquer la barre de menus sous les fenêtres"
+                                                      IsChecked="{Binding TopBarAutoHide}"
+                                                      Style="{StaticResource Switch}" />
+                                    </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Afficher sur tous les écrans" />
+                                        <ToggleButton HorizontalAlignment="Right"
+                                                      AutomationProperties.Name="Barre de menus sur tous les écrans"
+                                                      IsChecked="{Binding TopBarAllMonitors}"
+                                                      Style="{StaticResource Switch}" />
+                                    </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <StackPanel Margin="0,8,60,8" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource RowLabel}" Text="Icônes des applications en arrière-plan" />
+                                            <TextBlock Style="{StaticResource RowHint}" Text="La flèche à droite de la barre, comme dans la barre des tâches." />
+                                        </StackPanel>
+                                        <ToggleButton HorizontalAlignment="Right"
+                                                      AutomationProperties.Name="Icônes des applications en arrière-plan"
+                                                      IsChecked="{Binding NotificationArea}"
+                                                      Style="{StaticResource Switch}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Clock -->
+                        <StackPanel Style="{StaticResource Page}" Visibility="{Binding IsClock, Converter={StaticResource Visible}}">
+                            <Border Margin="0,0,0,18"
+                                    Padding="0,14"
+                                    Background="{DynamicResource Popup.Hover}"
+                                    BorderBrush="{DynamicResource Popup.Separator}"
+                                    BorderThickness="1"
+                                    CornerRadius="10">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock HorizontalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource Popup.Secondary}" Text="Aperçu" />
+                                    <TextBlock Margin="0,4,0,0"
+                                               HorizontalAlignment="Center"
+                                               AutomationProperties.AutomationId="ClockPreview"
+                                               FontSize="16"
+                                               Text="{Binding ClockPreview}" />
+                                </StackPanel>
+                            </Border>
+                            <Border IsEnabled="{Binding HasCustomFormat, Converter={StaticResource Not}}" Style="{StaticResource Group}">
+                                <StackPanel>
+                                    <Grid Style="{StaticResource Row}">
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Format 24 heures" />
+                                        <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Format 24 heures" IsChecked="{Binding Use24Hour}" Style="{StaticResource Switch}" />
+                                    </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Afficher les secondes" />
+                                        <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Afficher les secondes" IsChecked="{Binding ShowSeconds}" Style="{StaticResource Switch}" />
+                                    </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Afficher le jour de la semaine" />
+                                        <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Afficher le jour de la semaine" IsChecked="{Binding ShowWeekday}" Style="{StaticResource Switch}" />
+                                    </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Afficher la date" />
+                                        <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Afficher la date" IsChecked="{Binding ShowDate}" Style="{StaticResource Switch}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource GroupTitle}" Text="Format personnalisé" />
+                            <Border Padding="14,12" Style="{StaticResource Group}">
+                                <StackPanel>
+                                    <TextBox AutomationProperties.Name="Format personnalisé"
+                                             Style="{StaticResource SettingsTextBox}"
+                                             Text="{Binding CustomFormat, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Style="{StaticResource RowHint}"
+                                               Text="Format de date .NET, par exemple « dddd d MMMM HH:mm ». Il remplace les options ci-dessus ; laissez vide pour les utiliser." />
+                                    <TextBlock Margin="0,4,0,0"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource Battery.Low}"
+                                               Text="{Binding CustomFormatError}"
+                                               Visibility="{Binding CustomFormatError, Converter={StaticResource Visible}}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Dock -->
+                        <StackPanel Style="{StaticResource Page}" Visibility="{Binding IsDock, Converter={StaticResource Visible}}">
+                            <Border Style="{StaticResource Group}">
+                                <StackPanel>
+                                    <Grid Style="{StaticResource Row}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="220" />
+                                            <ColumnDefinition Width="56" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Taille des icônes" />
+                                        <Slider Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                AutomationProperties.Name="Taille des icônes du Dock"
+                                                IsSnapToTickEnabled="True"
+                                                Maximum="96"
+                                                Minimum="24"
+                                                Style="{StaticResource VolumeSlider}"
+                                                TickFrequency="2"
+                                                Value="{Binding DockIconSize}" />
+                                        <TextBlock Grid.Column="2"
+                                                   HorizontalAlignment="Right"
+                                                   Style="{StaticResource RowLabel}"
+                                                   Foreground="{DynamicResource Popup.Secondary}"
+                                                   Text="{Binding DockIconSize, StringFormat={}{0} px}" />
+                                    </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Agrandir les icônes au survol" />
+                                        <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Agrandir les icônes au survol" IsChecked="{Binding DockMagnification}" Style="{StaticResource Switch}" />
+                                    </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid IsEnabled="{Binding DockMagnification}" Style="{StaticResource Row}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="220" />
+                                            <ColumnDefinition Width="56" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Taille agrandie" />
+                                        <Slider Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                AutomationProperties.Name="Taille agrandie des icônes du Dock"
+                                                IsSnapToTickEnabled="True"
+                                                Maximum="160"
+                                                Minimum="{Binding DockIconSize}"
+                                                Style="{StaticResource VolumeSlider}"
+                                                TickFrequency="2"
+                                                Value="{Binding DockMagnifiedSize}" />
+                                        <TextBlock Grid.Column="2"
+                                                   HorizontalAlignment="Right"
+                                                   Style="{StaticResource RowLabel}"
+                                                   Foreground="{DynamicResource Popup.Secondary}"
+                                                   Text="{Binding DockMagnifiedSize, StringFormat={}{0} px}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Group}">
+                                <StackPanel>
+                                    <Grid Style="{StaticResource Row}">
+                                        <StackPanel Margin="0,8,60,8" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource RowLabel}" Text="Masquer sous les fenêtres" />
+                                            <TextBlock Style="{StaticResource RowHint}"
+                                                       Text="Le Dock s'efface quand une fenêtre le recouvre et revient quand le pointeur touche le bas de l'écran. Désactivé : son espace est réservé." />
+                                        </StackPanel>
+                                        <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Masquer le Dock sous les fenêtres" IsChecked="{Binding DockAutoHide}" Style="{StaticResource Switch}" />
+                                    </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Afficher sur tous les écrans" />
+                                        <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Dock sur tous les écrans" IsChecked="{Binding DockAllMonitors}" Style="{StaticResource Switch}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- WacUI -->
+                        <StackPanel Style="{StaticResource Page}" Visibility="{Binding IsAbout, Converter={StaticResource Visible}}">
+                            <StackPanel Margin="0,0,0,20" HorizontalAlignment="Center">
+                                <Border Width="56" Height="56" HorizontalAlignment="Center" Background="{DynamicResource Accent}" CornerRadius="14">
+                                    <Path Width="30"
+                                          Height="26"
+                                          Data="{StaticResource LogoGeometry}"
+                                          Stretch="Uniform"
+                                          Stroke="{DynamicResource Accent.Foreground}"
+                                          StrokeEndLineCap="Round"
+                                          StrokeLineJoin="Round"
+                                          StrokeStartLineCap="Round"
+                                          StrokeThickness="2.4" />
+                                </Border>
+                                <TextBlock Margin="0,10,0,0" HorizontalAlignment="Center" FontSize="17" FontWeight="SemiBold" Text="WacUI" />
+                                <TextBlock HorizontalAlignment="Center" FontSize="12" Foreground="{DynamicResource Popup.Secondary}" Text="{Binding Version}" />
+                                <StackPanel Margin="0,14,0,0" HorizontalAlignment="Center" Orientation="Horizontal">
+                                    <Button Command="{Binding RestartWacUICommand}" Content="Redémarrer WacUI" Style="{StaticResource DialogButton}" />
+                                    <Button Margin="10,0,0,0" Command="{Binding QuitWacUICommand}" Content="Quitter WacUI" Style="{StaticResource DialogButton}" />
+                                </StackPanel>
+                            </StackPanel>
+                            <Border Style="{StaticResource Group}">
+                                <StackPanel>
+                                    <Grid Style="{StaticResource Row}">
+                                        <StackPanel Margin="0,8,120,8" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource RowLabel}" Text="Fichier de réglages" />
+                                            <TextBlock Style="{StaticResource RowHint}" Text="{Binding SettingsFile}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        </StackPanel>
+                                        <Button HorizontalAlignment="Right" Command="{Binding OpenSettingsFileCommand}" Content="Afficher" Style="{StaticResource DialogButton}" />
+                                    </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <StackPanel Margin="0,8,120,8" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource RowLabel}" Text="Journaux" />
+                                            <TextBlock Style="{StaticResource RowHint}" Text="{Binding LogsDirectory}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        </StackPanel>
+                                        <Button HorizontalAlignment="Right" Command="{Binding OpenLogsCommand}" Content="Ouvrir" Style="{StaticResource DialogButton}" />
+                                    </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <StackPanel Margin="0,8,120,8" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource RowLabel}" Text="Réglages par défaut" />
+                                            <TextBlock Style="{StaticResource RowHint}" Text="Le contenu du Dock et le démarrage automatique ne changent pas." />
+                                        </StackPanel>
+                                        <Button HorizontalAlignment="Right" Command="{Binding ResetDefaultsCommand}" Content="Rétablir" Style="{StaticResource DialogButton}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+    </Border>
+</Window>
