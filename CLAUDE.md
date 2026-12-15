@@ -71,4 +71,5 @@ docs/
   - Lancer : `powershell -File tools/run-dev.ps1` — arrêter : `powershell -File tools/run-dev.ps1 -Stop`
   - Capture d'écran : `powershell -File tools/screenshot.ps1`
   - Secours : `powershell -File tools/restore-taskbar.ps1`
-  - Installeur : `dotnet publish …` puis `& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\WacUI.iss`
+  - Installeur : `dotnet publish …` puis `& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\WacUI.iss` (installation utilisateur sur la VM ; sinon `C:\Program Files (x86)\Inno Setup 6\ISCC.exe`)
+  - Crash simulé (Debug uniquement) : `powershell -File tools/run-dev.ps1 -AppArgs '--simulate-crash=ui'` (ou `thread`)

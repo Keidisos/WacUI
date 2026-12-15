@@ -1,0 +1,56 @@
+# WacUI
+
+A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visually replace the Windows taskbar. WacUI runs on top of Explorer (it never replaces it), needs no administrator rights, and always restores the Windows taskbar when it exits or crashes.
+
+> **Status:** early development, phase 0 (project skeleton). See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Planned features
+- **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, Wi-Fi/Ethernet and Bluetooth, sound, battery and power mode, clock with a calendar popup.
+- **Dock**: pinned apps (imported from the taskbar), running apps with indicators, Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
+- Acrylic translucency, light/dark theme and accent colour, per-monitor DPI, multiple monitors.
+
+## Requirements
+- Windows 11 (22H2 or later)
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) to build
+- [Inno Setup 6](https://jrsoftware.org/isinfo.php) to build the installer (phase 6)
+
+## Repository layout
+```
+src/WacUI.App/          WPF app (WacUI.exe): windows, views, view models, hosting
+src/WacUI.Core/         services, models and interfaces (no UI)
+src/WacUI.Interop/      Win32 / DWM / AppBar / Shell interop (CsWin32)
+tests/WacUI.Core.Tests/ xUnit tests
+tools/                  dev scripts (run, stop, screenshot, taskbar restore)
+docs/                   roadmap and setup guide
+```
+
+## Development
+```powershell
+dotnet build -c Debug                              # build
+dotnet test                                        # unit tests
+powershell -File tools/run-dev.ps1                 # build, stop the previous instance, start WacUI in the background
+powershell -File tools/run-dev.ps1 -Stop           # stop WacUI (clean exit, taskbar restored)
+powershell -File tools/screenshot.ps1 [path]       # full-screen PNG, default .\artifacts\screen.png
+```
+
+Logs are written to `%LOCALAPPDATA%\WacUI\logs` (one file per day, 7 days kept).
+
+Debug builds accept `--simulate-crash=ui` or `--simulate-crash=thread` to check that the crash handlers log the error and restore the taskbar:
+```powershell
+powershell -File tools/run-dev.ps1 -AppArgs '--simulate-crash=ui'
+```
+
+## Emergency: taskbar missing or WacUI frozen
+1. `Ctrl+Shift+Esc` → Task Manager → **Run new task**
+2. `powershell -ExecutionPolicy Bypass -File C:\dev\WacUI\tools\restore-taskbar.ps1`
+3. Last resort: add `-RestartExplorer` to the command above.
+
+`restore-taskbar.ps1` does not depend on any WacUI code: it kills WacUI, shows the taskbar on every monitor and puts back the auto-hide setting WacUI saved in `HKCU\Software\WacUI` before changing it.
+
+## Safety rules
+- The Windows taskbar is restored on normal exit, on unhandled exceptions (UI and background threads) and when the Windows session ends.
+- WacUI writes to the registry only under `HKCU\Software\WacUI` and, if you enable it, the `Run` key for auto-start.
+- No administrator rights, and `explorer.exe` is never replaced.
+
+## License
+Not decided yet.

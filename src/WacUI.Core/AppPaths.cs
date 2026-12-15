@@ -1,0 +1,27 @@
+namespace WacUI.Core;
+
+/// <summary>Per-user data locations, all under %LOCALAPPDATA%\WacUI.</summary>
+public sealed class AppPaths
+{
+    public AppPaths(string localAppDataRoot)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(localAppDataRoot);
+        Root = Path.Combine(localAppDataRoot, AppIdentity.AppName);
+    }
+
+    public static AppPaths ForCurrentUser() =>
+        new(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+
+    public string Root { get; }
+
+    public string LogsDirectory => Path.Combine(Root, "logs");
+
+    /// <summary>Serilog rolling-file pattern; the date is inserted before the extension.</summary>
+    public string LogFilePattern => Path.Combine(LogsDirectory, "wacui-.log");
+
+    public void EnsureCreated()
+    {
+        Directory.CreateDirectory(Root);
+        Directory.CreateDirectory(LogsDirectory);
+    }
+}
