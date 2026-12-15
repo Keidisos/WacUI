@@ -7,7 +7,10 @@ using Windows.Win32.UI.Shell;
 
 namespace WacUI.Interop;
 
-/// <summary>Premultiplied BGRA pixels (top-down rows), ready for a Pbgra32 bitmap.</summary>
+/// <summary>
+/// BGRA pixels (top-down rows) with straight, not premultiplied, alpha: the shell's DIBs are
+/// not premultiplied, and reading them as Pbgra32 draws a light fringe around every icon.
+/// </summary>
 public sealed record ShellImage(int Width, int Height, byte[] Pixels);
 
 /// <summary>Resolved shortcut (.lnk) contents.</summary>

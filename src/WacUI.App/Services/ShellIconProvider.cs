@@ -89,7 +89,7 @@ public sealed class ShellIconProvider : IDisposable
             return null;
         }
 
-        var bitmap = BitmapSource.Create(image.Width, image.Height, 96, 96, PixelFormats.Pbgra32, null, image.Pixels, image.Width * 4);
+        var bitmap = BitmapSource.Create(image.Width, image.Height, 96, 96, PixelFormats.Bgra32, null, image.Pixels, image.Width * 4);
         bitmap.Freeze();
         return bitmap;
     }
