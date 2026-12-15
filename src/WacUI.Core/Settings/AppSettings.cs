@@ -8,6 +8,8 @@ public sealed class AppSettings
     public TopBarSettings TopBar { get; set; } = new();
 
     public DockSettings Dock { get; set; } = new();
+
+    public TaskbarSettings Taskbar { get; set; } = new();
 }
 
 public sealed class ClockSettings
@@ -56,4 +58,12 @@ public sealed class DockSettings
     /// touches the bottom edge of the screen. When false, its space is reserved.
     /// </summary>
     public bool AutoHide { get; set; } = true;
+}
+
+public sealed class TaskbarSettings
+{
+    /// <summary>
+    /// Hide the Windows taskbar while WacUI runs (it always comes back when WacUI exits).
+    /// </summary>
+    public bool HideWindowsTaskbar { get; set; } = true;
 }

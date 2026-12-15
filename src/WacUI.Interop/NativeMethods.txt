@@ -113,3 +113,9 @@ EVENT_SYSTEM_MINIMIZESTART
 EVENT_SYSTEM_MINIMIZEEND
 GetCursorPos
 GetWindowRect
+
+// Phase 4: Windows taskbar
+FindWindow
+ABM_GETSTATE
+ABM_SETSTATE
+FindWindowEx

@@ -36,6 +36,7 @@ public sealed class SettingsStore(string filePath, ILogger<SettingsStore> logger
             settings.Clock ??= new ClockSettings();
             settings.TopBar ??= new TopBarSettings();
             settings.Dock ??= new DockSettings();
+            settings.Taskbar ??= new TaskbarSettings();
             logger.LogInformation("Loaded settings from {Path}", FilePath);
             return settings;
         }

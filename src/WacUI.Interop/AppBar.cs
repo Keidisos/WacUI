@@ -96,6 +96,21 @@ public sealed class AppBar : IDisposable
         return new PixelRect(rc.left, rc.top, rc.right, rc.bottom);
     }
 
+    /// <summary>
+    /// Registers again after Explorer restarted (TaskbarCreated): the new shell does not know
+    /// the bars registered with the old one. Call the placement method afterwards.
+    /// </summary>
+    public void Reregister()
+    {
+        if (IsRegistered)
+        {
+            Remove(_hwnd);
+            IsRegistered = false;
+        }
+
+        Register();
+    }
+
     /// <summary>Must be forwarded from WM_ACTIVATE.</summary>
     public void NotifyActivated()
     {
