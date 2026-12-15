@@ -17,13 +17,14 @@ public sealed partial class PowerModeItem(PowerMode mode) : ObservableObject
 }
 
 /// <summary>Battery item (hidden without a battery) with the power mode selector in its panel.</summary>
-public sealed partial class BatteryViewModel : ObservableObject
+public sealed partial class BatteryViewModel : ObservableObject, IDisposable
 {
     /// <summary>Inner width of the drawn battery body, in DIP.</summary>
     private const double FillMaxWidth = 18;
 
     private readonly IPowerModeService _powerMode;
     private readonly SettingsLauncher _settings;
+    private readonly Action _unsubscribe;
 
     [ObservableProperty]
     private bool _isOpen;
@@ -39,9 +40,18 @@ public sealed partial class BatteryViewModel : ObservableObject
 
         Battery = battery.Current;
         UpdatePowerMode(powerMode.Current);
-        battery.Changed += (_, state) => Application.Current?.Dispatcher.BeginInvoke(() => Battery = state);
-        powerMode.Changed += (_, mode) => Application.Current?.Dispatcher.BeginInvoke(() => UpdatePowerMode(mode));
+        EventHandler<BatteryState> onBattery = (_, state) => Application.Current?.Dispatcher.BeginInvoke(() => Battery = state);
+        EventHandler<PowerMode?> onPowerMode = (_, mode) => Application.Current?.Dispatcher.BeginInvoke(() => UpdatePowerMode(mode));
+        battery.Changed += onBattery;
+        powerMode.Changed += onPowerMode;
+        _unsubscribe = () =>
+        {
+            battery.Changed -= onBattery;
+            powerMode.Changed -= onPowerMode;
+        };
     }
+
+    public void Dispose() => _unsubscribe();
 
     public IReadOnlyList<PowerModeItem> PowerModes { get; }
 

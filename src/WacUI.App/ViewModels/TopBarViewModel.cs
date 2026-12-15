@@ -18,6 +18,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
     private readonly ISessionActions _sessionActions;
     private readonly DialogService _dialogs;
     private readonly ILogger<TopBarViewModel> _logger;
+    private readonly Action _unsubscribe;
 
     [ObservableProperty]
     private string _activeAppName = string.Empty;
@@ -65,8 +66,15 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         Sound.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(SoundViewModel.IsOpen), Sound.IsOpen, Sound);
         Battery.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(BatteryViewModel.IsOpen), Battery.IsOpen, Battery);
 
-        _clock.Tick += (_, now) => OnUiThread(() => UpdateClock(now));
-        _foreground.Changed += (_, name) => ActiveAppName = name;
+        EventHandler<DateTimeOffset> onTick = (_, now) => OnUiThread(() => UpdateClock(now));
+        EventHandler<string> onForeground = (_, name) => ActiveAppName = name;
+        _clock.Tick += onTick;
+        _foreground.Changed += onForeground;
+        _unsubscribe = () =>
+        {
+            _clock.Tick -= onTick;
+            _foreground.Changed -= onForeground;
+        };
     }
 
     public CalendarViewModel Calendar { get; }
@@ -197,5 +205,9 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
     private static void OnUiThread(Action action) =>
         Application.Current?.Dispatcher.BeginInvoke(action);
 
-    public void Dispose() => _foreground.Dispose();
+    /// <summary>
+    /// Stops following the shared services. The services themselves are singletons, disposed
+    /// with the host; the panels are disposed with the bar's DI scope.
+    /// </summary>
+    public void Dispose() => _unsubscribe();
 }

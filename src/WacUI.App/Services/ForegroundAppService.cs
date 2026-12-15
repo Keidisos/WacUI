@@ -22,10 +22,17 @@ public sealed class ForegroundAppService : IDisposable
     /// <summary>Raised on the UI thread.</summary>
     public event EventHandler<string>? Changed;
 
-    /// <summary>Call on the UI thread (the WinEvent hook needs its message loop).</summary>
+    /// <summary>
+    /// Call on the UI thread (the WinEvent hook needs its message loop). Each top bar calls it;
+    /// only the first call installs the hook.
+    /// </summary>
     public void Start()
     {
-        _hook ??= new ForegroundWindowHook();
+        if (_hook is not null)
+        {
+            return;
+        }
+        _hook = new ForegroundWindowHook();
         _hook.ForegroundChanged += OnForegroundChanged;
 
         var current = WindowInfo.GetForegroundWindow();
