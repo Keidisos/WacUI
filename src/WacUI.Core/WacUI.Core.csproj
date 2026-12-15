@@ -6,6 +6,11 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="NAudio.Wasapi" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WacUI.Interop\WacUI.Interop.csproj" />
   </ItemGroup>
 
   <ItemGroup>

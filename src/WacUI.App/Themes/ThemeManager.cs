@@ -53,6 +53,7 @@ public sealed class ThemeManager
         Set(resources, "Popup.Disabled", dark ? 0x4DFFFFFFu : 0x4D000000u);
         Set(resources, "Popup.Separator", dark ? 0x26FFFFFFu : 0x1F000000u);
         Set(resources, "Popup.Hover", dark ? 0x1FFFFFFFu : 0x14000000u);
+        Set(resources, "Popup.Control", dark ? 0x33FFFFFFu : 0x24000000u);
 
         var accent = theme.AccentArgb | 0xFF000000u;
         Set(resources, "Accent", accent);

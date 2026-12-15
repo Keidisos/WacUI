@@ -41,6 +41,10 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         ISessionActions sessionActions,
         DialogService dialogs,
         CalendarViewModel calendar,
+        BluetoothViewModel bluetooth,
+        NetworkViewModel network,
+        SoundViewModel sound,
+        BatteryViewModel battery,
         ILogger<TopBarViewModel> logger)
     {
         _clock = clock;
@@ -50,12 +54,30 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         _dialogs = dialogs;
         _logger = logger;
         Calendar = calendar;
+        Bluetooth = bluetooth;
+        Network = network;
+        Sound = sound;
+        Battery = battery;
+
+        // One drop-down at a time, as in the macOS menu bar.
+        Bluetooth.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(BluetoothViewModel.IsOpen), Bluetooth.IsOpen, Bluetooth);
+        Network.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(NetworkViewModel.IsOpen), Network.IsOpen, Network);
+        Sound.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(SoundViewModel.IsOpen), Sound.IsOpen, Sound);
+        Battery.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(BatteryViewModel.IsOpen), Battery.IsOpen, Battery);
 
         _clock.Tick += (_, now) => OnUiThread(() => UpdateClock(now));
         _foreground.Changed += (_, name) => ActiveAppName = name;
     }
 
     public CalendarViewModel Calendar { get; }
+
+    public BluetoothViewModel Bluetooth { get; }
+
+    public NetworkViewModel Network { get; }
+
+    public SoundViewModel Sound { get; }
+
+    public BatteryViewModel Battery { get; }
 
     /// <summary>Call on the UI thread once the window exists.</summary>
     public void Start()
@@ -64,12 +86,73 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         _clock.Start(_clockSettings.ShowSeconds);
         _foreground.Start();
         ActiveAppName = _foreground.CurrentName;
+        _ = Network.InitializeAsync();
+        _ = Bluetooth.InitializeAsync();
+    }
+
+    partial void OnIsMenuOpenChanged(bool value)
+    {
+        if (value)
+        {
+            CloseAllExcept(this);
+            IsCalendarOpen = false;
+        }
+    }
+
+    private void OnPanelChanged(System.ComponentModel.PropertyChangedEventArgs e, string property, bool isOpen, object panel)
+    {
+        if (e.PropertyName == property && isOpen)
+        {
+            CloseAllExcept(panel);
+        }
+    }
+
+    /// <summary>Closes the status panels other than <paramref name="keep"/> (and the menu/calendar unless keep is this).</summary>
+    private void CloseAllExcept(object keep)
+    {
+        if (keep != this)
+        {
+            IsMenuOpen = false;
+            IsCalendarOpen = false;
+        }
+
+        if (keep != Bluetooth)
+        {
+            Bluetooth.IsOpen = false;
+        }
+
+        if (keep != Network)
+        {
+            Network.IsOpen = false;
+        }
+
+        if (keep != Sound)
+        {
+            Sound.IsOpen = false;
+        }
+
+        if (keep != Battery)
+        {
+            Battery.IsOpen = false;
+        }
+    }
+
+    public void CloseAllPopups()
+    {
+        IsMenuOpen = false;
+        IsCalendarOpen = false;
+        Bluetooth.IsOpen = false;
+        Network.IsOpen = false;
+        Sound.IsOpen = false;
+        Battery.IsOpen = false;
     }
 
     partial void OnIsCalendarOpenChanged(bool value)
     {
         if (value)
         {
+            CloseAllExcept(this);
+            IsMenuOpen = false;
             Calendar.ShowToday();
         }
     }

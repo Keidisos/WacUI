@@ -4,8 +4,11 @@ using Microsoft.Extensions.Logging;
 using Serilog;
 using WacUI.Core;
 using WacUI.Core.Apps;
+using WacUI.Core.Audio;
 using WacUI.Core.Clock;
 using WacUI.Core.Lifetime;
+using WacUI.Core.Network;
+using WacUI.Core.Power;
 using WacUI.Core.Session;
 using WacUI.Core.Settings;
 using WacUI.Core.Taskbar;
@@ -34,7 +37,8 @@ internal static class AppHost
 
         // Core
         services.AddSingleton(paths);
-        services.AddSingleton(DevOptions.Parse(args));
+        var dev = DevOptions.Parse(args);
+        services.AddSingleton(dev);
         services.AddSingleton<ITaskbarGuard, NullTaskbarGuard>();
         services.AddSingleton(_ => new ShutdownSignal(AppIdentity.ShutdownEventName));
         services.AddSingleton(sp => new SettingsStore(paths.SettingsFile, sp.GetRequiredService<ILogger<SettingsStore>>()));
@@ -45,14 +49,38 @@ internal static class AppHost
         services.AddSingleton<IThemeService>(sp => sp.GetRequiredService<ThemeService>());
         services.AddSingleton<AppNameResolver>();
 
+        // System indicators (phase 2); --fake-providers swaps in simulated battery and radios.
+        services.AddSingleton<IAudioService, AudioService>();
+        services.AddSingleton<IPowerModeService, PowerModeService>();
+        if (dev.FakeProviders)
+        {
+            services.AddSingleton<IBatteryService, FakeBatteryService>();
+            services.AddSingleton<FakeWifiService>();
+            services.AddSingleton<IWifiService>(sp => sp.GetRequiredService<FakeWifiService>());
+            services.AddSingleton<INetworkService, FakeNetworkService>();
+            services.AddSingleton<IBluetoothService, FakeBluetoothService>();
+        }
+        else
+        {
+            services.AddSingleton<IBatteryService, BatteryService>();
+            services.AddSingleton<IWifiService, WifiService>();
+            services.AddSingleton<INetworkService, NetworkService>();
+            services.AddSingleton<IBluetoothService, BluetoothService>();
+        }
+
         // App services
         services.AddSingleton<ThemeManager>();
         services.AddSingleton<ForegroundAppService>();
         services.AddSingleton<ISessionActions, SessionActions>();
         services.AddSingleton<DialogService>();
+        services.AddSingleton<SettingsLauncher>();
 
         // UI
         services.AddSingleton<CalendarViewModel>();
+        services.AddSingleton<NetworkViewModel>();
+        services.AddSingleton<BluetoothViewModel>();
+        services.AddSingleton<SoundViewModel>();
+        services.AddSingleton<BatteryViewModel>();
         services.AddSingleton<TopBarViewModel>();
         services.AddSingleton<TopBarWindow>();
         services.AddTransient<AboutWindow>();
