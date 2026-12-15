@@ -57,6 +57,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     private readonly OverlapWatcher _overlap;
     private readonly LaunchpadWindow _launchpad;
     private readonly ILogger<DockWindow> _logger;
+    private readonly GlassSurface _glass;
     private nint _hwnd;
     private AppBar? _appBar;
     private AutoHideController? _autoHide;
@@ -96,6 +97,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         ApplyLayout();
         SourceInitialized += OnSourceInitialized;
         Closed += OnClosed;
+        _glass = Glass.Attach(Shelf, WindowCorners.Round);
         MouseLeave += (_, _) => _autoHide?.Evaluate();
 
         ItemsHost.PreviewMouseLeftButtonDown += OnItemMouseDown;
@@ -342,6 +344,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _glass.Dispose();
         _vm.Items.CollectionChanged -= OnItemsChanged;
         _vm.ReleaseIconPixels(this);
         _autoHide?.Stop();
@@ -571,6 +574,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     private static ContextMenu NewMenu(string title)
     {
         var menu = new ContextMenu();
+        Glass.Attach(menu);
         menu.Items.Add(new MenuItem { Header = title, IsEnabled = false, FontWeight = FontWeights.SemiBold });
         menu.Items.Add(new Separator());
         return menu;

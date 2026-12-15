@@ -4,6 +4,7 @@ using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using Microsoft.Extensions.Logging;
 using WacUI.Interop;
+using WacUI.Themes;
 using WacUI.ViewModels;
 
 namespace WacUI.Views;
@@ -35,6 +36,7 @@ public partial class LaunchpadWindow : Window
 
     private readonly LaunchpadViewModel _vm;
     private readonly ILogger<LaunchpadWindow> _logger;
+    private readonly GlassSurface _glass;
     private nint _hwnd;
     private bool _closing;
     private DateTime _deactivatedAtUtc = DateTime.MinValue;
@@ -42,6 +44,7 @@ public partial class LaunchpadWindow : Window
     public LaunchpadWindow(LaunchpadViewModel vm, ILogger<LaunchpadWindow> logger)
     {
         InitializeComponent();
+        _glass = Glass.Attach(Panel, WindowCorners.Round);
         _vm = vm;
         _logger = logger;
         DataContext = vm;
@@ -85,6 +88,7 @@ public partial class LaunchpadWindow : Window
     private void Open(MonitorDescription monitor, int anchorTop)
     {
         _closing = false;
+        _glass.IsSuspended = false;
         Panel.BeginAnimation(OpacityProperty, null);
         if (_hwnd == 0)
         {
@@ -102,6 +106,7 @@ public partial class LaunchpadWindow : Window
         Scroller.ScrollToTop();
 
         Animate(OpacityProperty, Panel, 0, 1, OpenDuration);
+        _glass.Follow(OpenDuration.TimeSpan + TimeSpan.FromMilliseconds(80)); // the panel slides up
         PanelOffset.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
             new DoubleAnimation(SlideDistance, 0, OpenDuration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
 
@@ -117,6 +122,8 @@ public partial class LaunchpadWindow : Window
         }
 
         _closing = true;
+        // The panel fades out quickly: the material goes at once rather than outliving it.
+        _glass.IsSuspended = true;
         _logger.LogDebug("Launchpad closed ({Reason})", reason);
         Animate(OpacityProperty, Panel, Panel.Opacity, 0, CloseDuration, () =>
         {

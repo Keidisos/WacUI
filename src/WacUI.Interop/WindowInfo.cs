@@ -15,6 +15,10 @@ public static unsafe class WindowInfo
     /// </summary>
     public static bool TryActivate(nint hwnd) => PInvoke.SetForegroundWindow(new HWND(hwnd));
 
+    /// <summary>Window rectangle in physical pixels (empty if the window is gone).</summary>
+    public static PixelRect GetWindowRect(nint hwnd) =>
+        PInvoke.GetWindowRect(new HWND(hwnd), out var r) ? new PixelRect(r.left, r.top, r.right, r.bottom) : default;
+
     /// <summary>Mouse cursor position on the virtual screen, in physical pixels.</summary>
     public static (int X, int Y) GetCursorPosition() =>
         PInvoke.GetCursorPos(out var p) ? (p.X, p.Y) : (int.MinValue, int.MinValue);

@@ -146,7 +146,7 @@
                 Padding="10,3"
                 HorizontalAlignment="Left"
                 VerticalAlignment="Top"
-                Background="{DynamicResource Popup.Background}"
+                Background="{DynamicResource Label.Background}"
                 BorderBrush="{DynamicResource Popup.Border}"
                 BorderThickness="1"
                 CornerRadius="6"
@@ -185,9 +185,9 @@
             <Border x:Name="Shelf"
                     VerticalAlignment="Bottom"
                     Background="{DynamicResource Dock.Background}"
-                    BorderBrush="{DynamicResource Popup.Border}"
+                    BorderBrush="{DynamicResource Glass.Rim}"
                     BorderThickness="1"
-                    CornerRadius="14" />
+                    CornerRadius="8" />
             <ItemsControl x:Name="ItemsHost"
                           VerticalAlignment="Bottom"
                           AutomationProperties.Name="Dock"
