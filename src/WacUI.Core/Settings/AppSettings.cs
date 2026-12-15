@@ -4,6 +4,8 @@ namespace WacUI.Core.Settings;
 public sealed class AppSettings
 {
     public ClockSettings Clock { get; set; } = new();
+
+    public DockSettings Dock { get; set; } = new();
 }
 
 public sealed class ClockSettings
@@ -24,4 +26,16 @@ public sealed class ClockSettings
     /// e.g. "dddd d MMMM HH:mm".
     /// </summary>
     public string? CustomFormat { get; set; }
+}
+
+public sealed class DockSettings
+{
+    /// <summary>Icon size at rest, in DIP (32..96).</summary>
+    public int IconSize { get; set; } = 48;
+
+    /// <summary>Grow icons under the pointer.</summary>
+    public bool Magnification { get; set; } = true;
+
+    /// <summary>Size of the icon under the pointer when magnification is on, in DIP.</summary>
+    public int MagnifiedSize { get; set; } = 80;
 }
