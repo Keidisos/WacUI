@@ -6,6 +6,7 @@ using WacUI.Core;
 using WacUI.Core.Apps;
 using WacUI.Core.Audio;
 using WacUI.Core.Clock;
+using WacUI.Core.Dock;
 using WacUI.Core.Lifetime;
 using WacUI.Core.Network;
 using WacUI.Core.Power;
@@ -75,6 +76,13 @@ internal static class AppHost
         services.AddSingleton<DialogService>();
         services.AddSingleton<SettingsLauncher>();
 
+        // Dock (phase 3)
+        services.AddSingleton(sp => new DockStore(paths.DockFile, sp.GetRequiredService<ILogger<DockStore>>()));
+        services.AddSingleton<RunningAppsService>();
+        services.AddSingleton<ShellIconProvider>();
+        services.AddSingleton<AppLauncher>();
+        services.AddSingleton<RecycleBinService>();
+
         // UI
         services.AddSingleton<CalendarViewModel>();
         services.AddSingleton<NetworkViewModel>();
@@ -83,6 +91,8 @@ internal static class AppHost
         services.AddSingleton<BatteryViewModel>();
         services.AddSingleton<TopBarViewModel>();
         services.AddSingleton<TopBarWindow>();
+        services.AddSingleton<DockViewModel>();
+        services.AddSingleton<DockWindow>();
         services.AddTransient<AboutWindow>();
 
         return builder.Build();

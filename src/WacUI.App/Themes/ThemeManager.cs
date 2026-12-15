@@ -55,6 +55,11 @@ public sealed class ThemeManager
         Set(resources, "Popup.Hover", dark ? 0x1FFFFFFFu : 0x14000000u);
         Set(resources, "Popup.Control", dark ? 0x33FFFFFFu : 0x24000000u);
 
+        // The Dock is a layered window (no DWM backdrop): a translucent fill instead.
+        Set(resources, "Dock.Background", dark
+            ? (acrylic ? 0xB8262626u : 0xF2262626u)
+            : (acrylic ? 0xB8F4F4F4u : 0xF2F4F4F4u));
+
         var accent = theme.AccentArgb | 0xFF000000u;
         Set(resources, "Accent", accent);
         Set(resources, "Accent.Foreground", IsLight(accent) ? 0xFF000000u : 0xFFFFFFFFu);

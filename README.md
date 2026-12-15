@@ -2,7 +2,7 @@
 
 A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visually replace the Windows taskbar. WacUI runs on top of Explorer (it never replaces it), needs no administrator rights, and always restores the Windows taskbar when it exits or crashes.
 
-> **Status:** early development, phase 2 (top bar system indicators). See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** early development, phase 3 (Dock). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Planned features
 - **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup.
@@ -60,9 +60,16 @@ Two top-bar features rely on APIs Windows uses internally but does not document.
     "ShowWeekday": true,     // "mar."
     "ShowDate": true,        // "15 déc."
     "CustomFormat": null     // .NET format string overriding the options above, e.g. "dddd d MMMM HH:mm"
+  },
+  "Dock": {
+    "IconSize": 48,          // DIP, 32 to 96
+    "Magnification": true,   // grow icons under the pointer
+    "MagnifiedSize": 80      // DIP, size of the icon under the pointer
   }
 }
 ```
+
+The Dock content lives in `%LOCALAPPDATA%\WacUI\dock.json`. It is filled once from the apps pinned to the Windows taskbar, then managed from the Dock: drag icons to reorder them, drag one off the Dock to remove it, drop an `.exe` or `.lnk` on it to add one, or use the right-click menu.
 
 Debug builds accept `--simulate-crash=ui` or `--simulate-crash=thread` to check that the crash handlers log the error and restore the taskbar:
 ```powershell

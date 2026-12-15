@@ -36,6 +36,20 @@ namespace WacUIShot
         public static extern bool SetProcessDPIAware();
         [DllImport("user32.dll")]
         public static extern int GetSystemMetrics(int nIndex);
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetDC(IntPtr hwnd);
+        [DllImport("user32.dll")]
+        public static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
+        [DllImport("gdi32.dll")]
+        public static extern bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, int rop);
+
+        // SRCCOPY | CAPTUREBLT: without CAPTUREBLT, layered windows (WacUI Dock) may show a stale frame.
+        public static void Capture(IntPtr target, int x, int y, int w, int h)
+        {
+            IntPtr screen = GetDC(IntPtr.Zero);
+            try { BitBlt(target, 0, 0, w, h, screen, x, y, 0x00CC0020 | 0x40000000); }
+            finally { ReleaseDC(IntPtr.Zero, screen); }
+        }
 
         public static readonly IntPtr PER_MONITOR_AWARE_V2 = new IntPtr(-4);
 
@@ -67,7 +81,8 @@ $bmp = New-Object System.Drawing.Bitmap $w, $h
 try {
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     try {
-        $g.CopyFromScreen($x, $y, 0, 0, $bmp.Size, [System.Drawing.CopyPixelOperation]::SourceCopy)
+        $hdc = $g.GetHdc()
+        try { [WacUIShot.Dpi]::Capture($hdc, $x, $y, $w, $h) } finally { $g.ReleaseHdc($hdc) }
     } finally { $g.Dispose() }
     $bmp.Save($fullPath, [System.Drawing.Imaging.ImageFormat]::Png)
 } finally { $bmp.Dispose() }

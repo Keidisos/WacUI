@@ -1,0 +1,335 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.Extensions.Logging;
+using WacUI.Core.Apps;
+using WacUI.Core.Dock;
+using WacUI.Core.Settings;
+using WacUI.Interop;
+using WacUI.Services;
+
+namespace WacUI.ViewModels;
+
+/// <summary>Dock content and actions: pinned and running apps, separator, Recycle Bin.</summary>
+public sealed partial class DockViewModel : ObservableObject
+{
+    private static readonly TimeSpan BounceTimeout = TimeSpan.FromSeconds(6);
+
+    private readonly DockStore _store;
+    private readonly RunningAppsService _running;
+    private readonly ShellIconProvider _icons;
+    private readonly AppLauncher _launcher;
+    private readonly RecycleBinService _recycleBin;
+    private readonly AppNameResolver _names;
+    private readonly ILogger<DockViewModel> _logger;
+    private readonly DockSeparatorViewModel _separator = new();
+    private DockLayout _layout = new();
+    private IReadOnlyList<AppKey> _unpinnedOrder = [];
+
+    public DockViewModel(
+        DockStore store,
+        AppSettings settings,
+        RunningAppsService running,
+        ShellIconProvider icons,
+        AppLauncher launcher,
+        RecycleBinService recycleBin,
+        AppNameResolver names,
+        ILogger<DockViewModel> logger)
+    {
+        _store = store;
+        _running = running;
+        _icons = icons;
+        _launcher = launcher;
+        _recycleBin = recycleBin;
+        _names = names;
+        _logger = logger;
+        Settings = settings.Dock;
+        Settings.IconSize = Math.Clamp(Settings.IconSize, 32, 96);
+        Settings.MagnifiedSize = Math.Clamp(Settings.MagnifiedSize, Settings.IconSize, 160);
+    }
+
+    public DockSettings Settings { get; }
+
+    public double IconSize => Settings.IconSize;
+
+    public double MagnifiedSize => Settings.Magnification ? Settings.MagnifiedSize : Settings.IconSize;
+
+    public ObservableCollection<DockItemViewModel> Items { get; } = [];
+
+    public DockTrashItemViewModel Trash { get; } = new();
+
+    public IEnumerable<DockAppItemViewModel> Apps => Items.OfType<DockAppItemViewModel>();
+
+    /// <summary>Call on the UI thread once the Dock window exists.</summary>
+    public void Start()
+    {
+        _layout = _store.Load();
+        if (!_layout.TaskbarImported)
+        {
+            var imported = TaskbarPins.Import(TaskbarPins.Folder, ShellItems.TryReadLink);
+            _layout.Pinned.AddRange(imported.Where(p => !_layout.Pinned.Any(q => q.Key.Matches(p.Key))));
+            _layout.TaskbarImported = true;
+            _store.Save(_layout);
+            _logger.LogInformation("Imported {Count} taskbar pin(s): {Names}", imported.Count, string.Join(", ", imported.Select(p => p.Name)));
+        }
+
+        _logger.LogInformation("Dock: {Count} pinned app(s) from {Path}", _layout.Pinned.Count, _store.FilePath);
+
+        _running.Changed += (_, _) => Rebuild();
+        _recycleBin.Changed += (_, empty) => UpdateTrash(empty);
+        _running.Start();
+        _recycleBin.Start();
+        UpdateTrash(_recycleBin.IsEmpty);
+        Rebuild();
+    }
+
+    // ----- Actions -----
+
+    public void Click(DockAppItemViewModel item)
+    {
+        // Fresh window list: the action must match what is on screen right now.
+        _running.Snapshot();
+        var action = DockLogic.OnClick(item.Running, WindowInfo.GetForegroundWindow());
+        _logger.LogDebug("Dock click on {Name}: {Action}", item.Name, action.Kind);
+        switch (action.Kind)
+        {
+            case DockClickKind.Launch:
+                Launch(item);
+                break;
+            case DockClickKind.Activate:
+                if (!TopLevelWindows.Activate(action.Window))
+                {
+                    _logger.LogInformation("Windows refused to bring {Name} to the foreground", item.Name);
+                }
+
+                break;
+            case DockClickKind.Minimize:
+                TopLevelWindows.Minimize(action.Window);
+                break;
+        }
+    }
+
+    public void Launch(DockAppItemViewModel item)
+    {
+        var ok = item.Pin is not null ? _launcher.Launch(item.Pin) : _launcher.Launch(item.Key);
+        if (!ok || item.IsRunning)
+        {
+            return;
+        }
+
+        // Bounce until a window shows up (Update clears it) or the timeout.
+        item.IsLaunching = true;
+        var timer = new DispatcherTimer { Interval = BounceTimeout };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            item.IsLaunching = false;
+        };
+        timer.Start();
+    }
+
+    public void CloseWindows(DockAppItemViewModel item)
+    {
+        foreach (var window in item.Running?.Windows ?? [])
+        {
+            TopLevelWindows.Close(window.Handle);
+        }
+
+        _logger.LogInformation("Close requested for {Name} ({Count} window(s))", item.Name, item.Running?.Windows.Count ?? 0);
+    }
+
+    public void Pin(DockAppItemViewModel item, int? index = null)
+    {
+        if (item.IsPinned || item.Running is null)
+        {
+            return;
+        }
+
+        var key = item.Key;
+        var launch = key.AppUserModelId is not null && (key.ExePath is null || key.ExePath.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase))
+            ? $@"shell:AppsFolder\{key.AppUserModelId}"
+            : key.ExePath ?? $@"shell:AppsFolder\{key.AppUserModelId}";
+        AddPin(new PinnedApp(item.Name, launch, null, key.ExePath, key.AppUserModelId), index);
+    }
+
+    /// <summary>Pins a dropped .exe or .lnk file. Returns false for other files.</summary>
+    public bool PinFile(string path, int? index = null)
+    {
+        var extension = Path.GetExtension(path);
+        PinnedApp? pin = extension.ToLowerInvariant() switch
+        {
+            ".lnk" => TaskbarPins.FromShortcut(path, ShellItems.TryReadLink(path)),
+            ".exe" => TaskbarPins.FromExecutable(path, _names.Resolve(path, null)),
+            _ => null,
+        };
+
+        if (pin is null || pin.Key.IsEmpty)
+        {
+            return false;
+        }
+
+        if (_layout.Pinned.Any(p => p.Key.Matches(pin.Key)))
+        {
+            _logger.LogInformation("{Name} is already in the Dock", pin.Name);
+            return true;
+        }
+
+        AddPin(pin, index);
+        return true;
+    }
+
+    public void Unpin(DockAppItemViewModel item)
+    {
+        if (item.Pin is null)
+        {
+            return;
+        }
+
+        _layout.Pinned.Remove(item.Pin);
+        _store.Save(_layout);
+        _logger.LogInformation("Removed {Name} from the Dock", item.Name);
+        Rebuild();
+    }
+
+    /// <summary>Index of a pinned item among the pins, or -1.</summary>
+    public int PinIndex(DockAppItemViewModel item) => item.Pin is null ? -1 : _layout.Pinned.IndexOf(item.Pin);
+
+    public int PinCount => _layout.Pinned.Count;
+
+    /// <summary>Live reordering while dragging (saved by <see cref="SavePins"/>).</summary>
+    public void MovePin(int from, int to)
+    {
+        if (from == to)
+        {
+            return;
+        }
+
+        _layout.Pinned = DockLogic.Move(_layout.Pinned, from, to).ToList();
+        Rebuild();
+    }
+
+    public void RestorePins(IReadOnlyList<PinnedApp> pins)
+    {
+        _layout.Pinned = pins.ToList();
+        Rebuild();
+    }
+
+    public IReadOnlyList<PinnedApp> PinsSnapshot() => _layout.Pinned.ToArray();
+
+    public void SavePins()
+    {
+        _store.Save(_layout);
+        _logger.LogInformation("Dock order saved: {Names}", string.Join(", ", _layout.Pinned.Select(p => p.Name)));
+    }
+
+    public void NewWindow(DockAppItemViewModel item) => Launch(item);
+
+    public void OpenTrash() => _recycleBin.Open(_launcher);
+
+    public void EmptyTrash(nint owner) => _recycleBin.Empty(owner);
+
+    public void Recycle(IEnumerable<string> paths) => _recycleBin.Recycle(paths);
+
+    // ----- Content -----
+
+    private void AddPin(PinnedApp pin, int? index)
+    {
+        var at = Math.Clamp(index ?? _layout.Pinned.Count, 0, _layout.Pinned.Count);
+        _layout.Pinned.Insert(at, pin);
+        _store.Save(_layout);
+        _logger.LogInformation("Added {Name} to the Dock ({Launch})", pin.Name, pin.LaunchPath);
+        Rebuild();
+    }
+
+    private void Rebuild()
+    {
+        var merged = DockLogic.Merge(_layout.Pinned, _running.Current, _unpinnedOrder);
+        _unpinnedOrder = merged.Where(a => !a.IsPinned).Select(a => a.Key).ToArray();
+
+        var existing = Apps.ToList();
+        var desired = new List<DockItemViewModel>(merged.Count + 2);
+        foreach (var app in merged)
+        {
+            // Reuse the view model (and its icon): same pin, or same running app.
+            var vm = existing.FirstOrDefault(e => app.Pin is not null ? ReferenceEquals(e.Pin, app.Pin) : e.Pin is null && e.Key.Matches(app.Key));
+            if (vm is null)
+            {
+                vm = new DockAppItemViewModel(app);
+                vm.Name = NameFor(app);
+                _ = LoadAsync(vm, app);
+            }
+            else
+            {
+                existing.Remove(vm);
+                vm.Update(app);
+                if (app.Pin is not null)
+                {
+                    vm.Name = app.Pin.Name;
+                }
+            }
+
+            desired.Add(vm);
+        }
+
+        desired.Add(_separator);
+        desired.Add(Trash);
+        Sync(desired);
+    }
+
+    private void Sync(List<DockItemViewModel> desired)
+    {
+        for (var i = 0; i < desired.Count; i++)
+        {
+            if (i < Items.Count && ReferenceEquals(Items[i], desired[i]))
+            {
+                continue;
+            }
+
+            var current = Items.IndexOf(desired[i]);
+            if (current >= 0)
+            {
+                Items.Move(current, i);
+            }
+            else
+            {
+                Items.Insert(i, desired[i]);
+            }
+        }
+
+        while (Items.Count > desired.Count)
+        {
+            Items.RemoveAt(Items.Count - 1);
+        }
+    }
+
+    private string NameFor(DockApp app)
+    {
+        if (app.Pin is not null)
+        {
+            return app.Pin.Name;
+        }
+
+        var main = app.Running?.Main;
+        return _names.Resolve(main?.ProcessPath, main?.Title);
+    }
+
+    private async Task LoadAsync(DockAppItemViewModel vm, DockApp app)
+    {
+        vm.Icon = await _icons.GetIconAsync(vm.IconCandidates);
+
+        // Packaged apps (Terminal, Store apps): the Start menu name beats the exe description.
+        if (app.Pin is null && app.Key.AppUserModelId is { } aumid
+            && await _icons.GetDisplayNameAsync($@"shell:AppsFolder\{aumid}") is { Length: > 0 } name)
+        {
+            vm.Name = name;
+        }
+    }
+
+    private async void UpdateTrash(bool empty)
+    {
+        Trash.IsEmpty = empty;
+        _icons.Invalidate(ShellItems.RecycleBin);
+        Trash.Icon = await _icons.GetIconAsync(ShellItems.RecycleBin);
+    }
+}

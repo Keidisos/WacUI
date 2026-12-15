@@ -27,6 +27,11 @@ public static class ShellWindowStyles
         _ = PInvoke.SetWindowLong(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, (int)style);
     }
 
+    /// <summary>Moves and sizes the window in physical pixels, topmost, without activating it.</summary>
+    public static void PlaceTopmost(nint hwnd, PixelRect rect) =>
+        PInvoke.SetWindowPos(new HWND(hwnd), new HWND(-1), rect.Left, rect.Top, rect.Width, rect.Height,
+            SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+
     public const int WM_NCACTIVATE = 0x0086;
 
     /// <summary>

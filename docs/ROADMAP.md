@@ -4,8 +4,8 @@
 |---|---|---|
 | 0 | Squelette (solution, logs, scripts, CI) | ✅ terminée (PR #1) |
 | 1 | TopBar de base | ✅ terminée (PR #2) |
-| 2 | Indicateurs système | 🚧 en validation (`feat/phase-2`) |
-| 3 | Dock | ⏳ |
+| 2 | Indicateurs système | ✅ terminée (PR #3) |
+| 3 | Dock | 🚧 en validation (`feat/phase-3`) |
 | 4 | Launchpad et intégration | ⏳ |
 | 5 | Réglages et finitions | ⏳ |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
@@ -70,12 +70,25 @@ Branche `feat/phase-N` → commits Conventional Commits → `dotnet build` et `d
 
 ## Phase 3 — Dock
 - Applications épinglées : import au premier lancement depuis `User Pinned\TaskBar\*.lnk`, puis persistance dans `%LOCALAPPDATA%\WacUI\dock.json` ; ajout, retrait, réordonnancement par glisser-déposer.
-- Applications en cours : `EnumWindows` au démarrage, puis mises à jour par événements (`SetWinEventHook` / `RegisterShellHookWindow`) ; regroupement par AppUserModelID (applications UWP hébergées par `ApplicationFrameHost`) ; point indicateur ; clic = activer, réduire ou restaurer ; menu clic droit (Fermer, Épingler/Désépingler, Nouvelle fenêtre).
+- Applications en cours : `EnumWindows` au démarrage, puis mises à jour par événements (`SetWinEventHook`) ; regroupement par AppUserModelID (applications UWP hébergées par `ApplicationFrameHost`) ; point indicateur ; clic = activer, réduire ou restaurer ; menu clic droit (Fermer, Épingler/Désépingler, Nouvelle fenêtre).
 - Icônes haute résolution (`IShellItemImageFactory`) avec cache.
 - Grossissement au survol (activable), info-bulles, rebond au lancement.
 - Corbeille : état vide/plein (`SHQueryRecycleBin`), ouverture, Vider, dépôt de fichiers.
 - Dock flottant en bas, centré.
 - Tests : import des `.lnk`, persistance JSON, règles de filtrage des fenêtres.
+**Réalisé**
+- Fenêtre transparente (« layered »), non activable et toujours au premier plan, centrée en bas de l'écran principal. Seule la bande de l'étagère est réservée comme AppBar (`ABE_BOTTOM`), donc les fenêtres maximisées s'arrêtent au-dessus ; les icônes grossies et les étiquettes débordent au-dessus sans gêner, car les pixels transparents laissent passer les clics. Tant que la barre des tâches Windows est visible (jusqu'à la Phase 4), le Dock se place au-dessus d'elle.
+- Épingles importées une seule fois depuis la barre des tâches (raccourcis `.lnk` lus avec `IShellLinkW`, AppUserModelID compris), puis gérées dans `%LOCALAPPDATA%\WacUI\dock.json` (écriture atomique, copie `.invalid` si le fichier est abîmé).
+- Applications ouvertes : `EnumWindows` avec les règles d'Alt+Tab plus `DWMWA_CLOAKED`, mis à jour par `SetWinEventHook` (création, destruction, affichage, titre, cloak ; jamais `EVENT_OBJECT_LOCATIONCHANGE`, trop bavard), regroupées par AppUserModelID (fenêtre, sinon processus empaqueté comme Windows Terminal), sinon par exécutable. `RegisterShellHookWindow` (« not intended for general use ») n'est pas utilisé.
+- Clic : lancer si l'application n'est pas ouverte ; sinon l'activer (et la restaurer si réduite) ; si elle est déjà au premier plan, passer à sa fenêtre suivante, ou la réduire s'il n'y en a qu'une. Rebond pendant le lancement.
+- Clic droit : Nouvelle fenêtre / Ouvrir, Garder dans le Dock / Retirer du Dock, Fermer la ou les fenêtres (`WM_CLOSE`, l'application peut demander d'enregistrer).
+- Glisser-déposer : réordonner les épingles (en direct, Échap annule), sortir une icône du Dock pour la retirer, déposer un `.exe` ou un `.lnk` pour l'épingler, déposer des fichiers sur la corbeille pour les y envoyer (annulable dans l'Explorateur).
+- Corbeille : icône vide/pleine de Windows, surveillance des dossiers `$Recycle.Bin` de l'utilisateur (sans polling), ouverture, « Vider la corbeille… » avec la confirmation de Windows.
+- Icônes 256 px via `IShellItemImageFactory` sur un thread STA dédié, cache mémoire. Grossissement en cosinus autour du pointeur, mesuré sur la disposition au repos pour que les icônes ne « fuient » pas ; activable dans `settings.json` (`Dock.IconSize`, `Dock.Magnification`, `Dock.MagnifiedSize`).
+- `tools/screenshot.ps1` capture désormais avec `CAPTUREBLT` : sans ce drapeau, une fenêtre « layered » comme le Dock apparaissait dans un état ancien (icônes non grossies).
+- Mesures (Debug) : ~16 ms de CPU sur 15 s au repos, ~150 Mo de working set (à réduire en Phase 5).
+- À faire plus tard : fond Acrylic du Dock (impossible sur une fenêtre layered ; il faudrait une seconde fenêtre derrière l'étagère), masquage automatique (Phase 5).
+
 
 ## Phase 4 — Launchpad et intégration
 - 📸 **Prendre un snapshot de la VM avant de commencer.**
