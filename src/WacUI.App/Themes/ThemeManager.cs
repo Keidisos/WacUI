@@ -62,6 +62,8 @@ public sealed class ThemeManager
         Set(resources, "Launchpad.Background", dark
             ? (translucent ? 0xF0262626u : 0xFA262626u)
             : (translucent ? 0xF0F4F4F4u : 0xFAF4F4F4u));
+        // Windows with a lot of text (settings): opaque, for reading.
+        Set(resources, "Window.Background", dark ? 0xFF242424u : 0xFFF3F3F3u);
 
         var accent = theme.AccentArgb | 0xFF000000u;
         Set(resources, "Accent", accent);

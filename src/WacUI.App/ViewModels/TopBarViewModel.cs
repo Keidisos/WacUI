@@ -17,6 +17,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
     private readonly ForegroundAppService _foreground;
     private readonly ISessionActions _sessionActions;
     private readonly DialogService _dialogs;
+    private readonly AppLifetime _lifetime;
     private readonly ILogger<TopBarViewModel> _logger;
     private readonly Action _unsubscribe;
 
@@ -44,6 +45,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         ForegroundAppService foreground,
         ISessionActions sessionActions,
         DialogService dialogs,
+        AppLifetime lifetime,
         CalendarViewModel calendar,
         BluetoothViewModel bluetooth,
         NetworkViewModel network,
@@ -57,6 +59,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         _foreground = foreground;
         _sessionActions = sessionActions;
         _dialogs = dialogs;
+        _lifetime = lifetime;
         _logger = logger;
         Calendar = calendar;
         Bluetooth = bluetooth;
@@ -213,11 +216,24 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void OpenSettings()
+    {
+        IsMenuOpen = false;
+        _dialogs.ShowSettings();
+    }
+
+    [RelayCommand]
+    private void RestartWacUI()
+    {
+        IsMenuOpen = false;
+        _lifetime.Restart("the WacUI menu");
+    }
+
+    [RelayCommand]
     private void Quit()
     {
         IsMenuOpen = false;
-        _logger.LogInformation("Quit requested from the WacUI menu");
-        Application.Current.Shutdown();
+        _lifetime.Quit("the WacUI menu");
     }
 
     private void UpdateClock(DateTimeOffset now)
