@@ -66,11 +66,14 @@ public sealed partial class DockViewModel : ObservableObject
 
     public IEnumerable<DockAppItemViewModel> Apps => Items.OfType<DockAppItemViewModel>();
 
+    public bool IsStarted { get; private set; }
+
     /// <summary>Call on the UI thread once the Dock window exists.</summary>
     /// <param name="iconPixels">Icon size to ask the shell for (magnified size at the screen scale).</param>
     public void Start(int iconPixels)
     {
-        _icons.IconPixels = iconPixels;
+        IsStarted = true;
+        _ = _icons.SetIconPixelsAsync(iconPixels);
         _layout = _store.Load();
         if (!_layout.TaskbarImported)
         {
@@ -89,6 +92,25 @@ public sealed partial class DockViewModel : ObservableObject
         _recycleBin.Start();
         UpdateTrash(_recycleBin.IsEmpty);
         Rebuild();
+    }
+
+    /// <summary>
+    /// The screen scale changed (DPI change, Dock on another monitor): reloads the icons at the
+    /// new pixel size so they stay sharp.
+    /// </summary>
+    public async void SetIconPixels(int iconPixels)
+    {
+        if (!await _icons.SetIconPixelsAsync(iconPixels))
+        {
+            return;
+        }
+
+        _logger.LogInformation("Dock icons reloaded at {Pixels} px", iconPixels);
+        foreach (var vm in Apps.ToList())
+        {
+            vm.Icon = await _icons.GetIconAsync(vm.IconCandidates);
+        }
+        UpdateTrash(Trash.IsEmpty);
     }
 
     // ----- Actions -----

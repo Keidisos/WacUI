@@ -142,8 +142,7 @@ public partial class DockWindow : Window, IAutoHideSurface
             _autoHide = new AutoHideController("Dock", this, _overlap, _logger);
         }
 
-        // Icons close to their drawn size: scaling 256 px sources every magnification frame is costly.
-        var iconPixels = Math.Clamp((int)Math.Ceiling(_vm.MagnifiedSize * _scale / 16) * 16, 32, 256);
+        var iconPixels = IconPixels();
         if (_settings.MinimizeToDock)
         {
             // Experimental (setting Dock.MinimizeToDock): minimise/restore animations towards the Dock icon.
@@ -166,6 +165,9 @@ public partial class DockWindow : Window, IAutoHideSurface
 
     // ----- Placement -----
 
+    // Icons close to their drawn size: scaling 256 px sources every magnification frame is costly.
+    private int IconPixels() => Math.Clamp((int)Math.Ceiling(_vm.MagnifiedSize * _scale / 16) * 16, 32, 256);
+
     private DockGeometry Geometry() =>
         new(_vm.SlotKinds().Select(icon => icon ? (_vm.IconSize, true) : (DockItemsPanel.DefaultSeparatorWidth, false)).ToArray(),
             _vm.IconSize, _vm.MagnifiedSize, DockItemsPanel.DefaultSpacing);
@@ -180,6 +182,10 @@ public partial class DockWindow : Window, IAutoHideSurface
 
         _monitor = Monitors.GetPrimaryBounds();
         _scale = Monitors.GetDpi(_hwnd) / 96.0;
+        if (_vm.IsStarted)
+        {
+            _vm.SetIconPixels(IconPixels());
+        }
         var geometry = Geometry();
         var width = Px(geometry.MaxWidth() + (2 * ShelfPadding) + (2 * SideMargin));
         var height = Px(WindowHeightDip);
