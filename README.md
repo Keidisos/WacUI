@@ -2,7 +2,7 @@
 
 A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visually replace the Windows taskbar. WacUI runs on top of Explorer (it never replaces it), needs no administrator rights, and always restores the Windows taskbar when it exits or crashes.
 
-> **Status:** early development, phase 0 (project skeleton). See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** early development, phase 1 (top bar). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Planned features
 - **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, Wi-Fi/Ethernet and Bluetooth, sound, battery and power mode, clock with a calendar popup.
@@ -34,6 +34,25 @@ powershell -File tools/screenshot.ps1 [path]       # full-screen PNG, default .\
 ```
 
 Logs are written to `%LOCALAPPDATA%\WacUI\logs` (one file per day, 7 days kept).
+
+Pass `--dry-run-session` to log the lock / sleep / restart / shut down / sign out commands of the WacUI menu instead of executing them:
+```powershell
+powershell -File tools/run-dev.ps1 -AppArgs '--dry-run-session'
+```
+
+## Settings
+`%LOCALAPPDATA%\WacUI\settings.json` is created on first launch and read at startup (a settings window comes in phase 5):
+```json
+{
+  "Clock": {
+    "Use24Hour": true,       // 15:01 instead of 3:01 PM
+    "ShowSeconds": false,
+    "ShowWeekday": true,     // "mar."
+    "ShowDate": true,        // "15 déc."
+    "CustomFormat": null     // .NET format string overriding the options above, e.g. "dddd d MMMM HH:mm"
+  }
+}
+```
 
 Debug builds accept `--simulate-crash=ui` or `--simulate-crash=thread` to check that the crash handlers log the error and restore the taskbar:
 ```powershell

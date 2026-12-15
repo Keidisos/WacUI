@@ -1,0 +1,109 @@
+<UserControl x:Class="WacUI.Views.CalendarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:WacUI.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:CalendarViewModel}"
+             Width="252">
+    <StackPanel>
+        <!-- Today, in full -->
+        <TextBlock Margin="4,0,0,8"
+                   AutomationProperties.AutomationId="CalendarToday"
+                   FontSize="12"
+                   Foreground="{DynamicResource Popup.Secondary}"
+                   Text="{Binding TodayText}" />
+
+        <!-- Month + navigation -->
+        <Grid Margin="4,0,0,6">
+            <TextBlock VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="CalendarTitle"
+                       FontSize="14"
+                       FontWeight="SemiBold"
+                       Text="{Binding Title}" />
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                <Button AutomationProperties.Name="Mois précédent"
+                        Command="{Binding PreviousCommand}"
+                        Style="{StaticResource IconButton}"
+                        ToolTip="Mois précédent">
+                    <Path Width="6" Height="11" Data="{StaticResource ChevronLeft}" Stretch="Uniform"
+                          Stroke="{DynamicResource Popup.Foreground}" StrokeThickness="1.6"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                </Button>
+                <Button AutomationProperties.Name="Aujourd'hui"
+                        Command="{Binding ShowTodayCommand}"
+                        Style="{StaticResource IconButton}"
+                        ToolTip="Aujourd'hui">
+                    <Ellipse x:Name="TodayDot" Width="7" Height="7" Fill="{DynamicResource Popup.Secondary}" />
+                </Button>
+                <Button AutomationProperties.Name="Mois suivant"
+                        Command="{Binding NextCommand}"
+                        Style="{StaticResource IconButton}"
+                        ToolTip="Mois suivant">
+                    <Path Width="6" Height="11" Data="{StaticResource ChevronRight}" Stretch="Uniform"
+                          Stroke="{DynamicResource Popup.Foreground}" StrokeThickness="1.6"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Week day initials -->
+        <ItemsControl ItemsSource="{Binding WeekDayInitials}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="7" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Margin="0,2,0,4"
+                               HorizontalAlignment="Center"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource Popup.Secondary}"
+                               Text="{Binding}" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Days -->
+        <ItemsControl AutomationProperties.AutomationId="CalendarDays" ItemsSource="{Binding Days}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="7" Rows="6" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:CalendarDayItem}">
+                    <Grid Height="32" Background="Transparent" ToolTip="{Binding Tooltip}">
+                        <Ellipse x:Name="TodayMark"
+                                 Width="27"
+                                 Height="27"
+                                 Fill="{DynamicResource Accent}"
+                                 Visibility="Collapsed" />
+                        <TextBlock x:Name="DayText"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource Popup.Foreground}"
+                                   Text="{Binding Text}" />
+                    </Grid>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsWeekend}" Value="True">
+                            <Setter TargetName="DayText" Property="Foreground" Value="{DynamicResource Popup.Secondary}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsInMonth}" Value="False">
+                            <Setter TargetName="DayText" Property="Foreground" Value="{DynamicResource Popup.Disabled}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsToday}" Value="True">
+                            <Setter TargetName="TodayMark" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="DayText" Property="Foreground" Value="{DynamicResource Accent.Foreground}" />
+                            <Setter TargetName="DayText" Property="FontWeight" Value="SemiBold" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

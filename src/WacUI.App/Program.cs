@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 using WacUI.Core;
 using WacUI.Core.Lifetime;
@@ -41,7 +41,7 @@ public static class Program
         catch (Exception ex)
         {
             log.Fatal(ex, "WacUI terminated unexpectedly");
-            CrashHandlers.RestoreTaskbar("fatal startup/run error");
+            CrashHandlers.RestoreShell("fatal startup/run error");
             return 1;
         }
         finally

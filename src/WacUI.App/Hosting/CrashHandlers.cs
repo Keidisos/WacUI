@@ -1,17 +1,20 @@
 using Serilog;
 using WacUI.Core.Taskbar;
+using WacUI.Interop;
 
 namespace WacUI.Hosting;
 
 /// <summary>
-/// Process-wide safety net: whatever happens, the Windows taskbar gets restored.
+/// Process-wide safety net: whatever happens, the Windows taskbar is restored and the
+/// screen space reserved by WacUI's AppBars is released.
 /// The UI-thread handler (Dispatcher) and SessionEnding live in <see cref="App"/>.
 /// </summary>
 internal static class CrashHandlers
 {
+    private static ITaskbarGuard? s_guard;
+
     // Resolved on each use: binds to Log.Logger as configured at that moment.
     private static ILogger Logger => Log.ForContext(typeof(CrashHandlers));
-    private static ITaskbarGuard? s_guard;
 
     public static void Install(ITaskbarGuard guard)
     {
@@ -21,7 +24,7 @@ internal static class CrashHandlers
         {
             Logger.Fatal(e.ExceptionObject as Exception,
                 "Unhandled exception (terminating: {IsTerminating})", e.IsTerminating);
-            RestoreTaskbar("AppDomain.UnhandledException");
+            RestoreShell("AppDomain.UnhandledException");
             Log.CloseAndFlush();
         };
 
@@ -33,17 +36,18 @@ internal static class CrashHandlers
         };
     }
 
-    /// <summary>Never throws.</summary>
-    public static void RestoreTaskbar(string reason)
+    /// <summary>Restores the taskbar and releases AppBar space. Idempotent, never throws.</summary>
+    public static void RestoreShell(string reason)
     {
         try
         {
-            Logger.Information("Restoring taskbar ({Reason})", reason);
+            Logger.Information("Restoring shell ({Reason})", reason);
+            AppBar.RemoveAll();
             s_guard?.Restore();
         }
         catch (Exception ex)
         {
-            try { Logger.Error(ex, "Taskbar restore failed ({Reason})", reason); } catch { /* last resort */ }
+            try { Logger.Error(ex, "Shell restore failed ({Reason})", reason); } catch { /* last resort */ }
         }
     }
 }

@@ -3,9 +3,12 @@ using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
 using WacUI.Core;
+using WacUI.Core.Clock;
 using WacUI.Core.Lifetime;
 using WacUI.Hosting;
+using WacUI.Themes;
 using WacUI.Views;
 
 namespace WacUI;
@@ -17,6 +20,7 @@ public partial class App : Application
     private readonly IHost _host;
     private readonly ILogger<App> _logger;
     private ShutdownSignal? _shutdownSignal;
+    private ClockService? _clock;
 
     public App(IHost host)
     {
@@ -36,7 +40,19 @@ public partial class App : Application
         _shutdownSignal.Requested += OnShutdownRequested;
         _shutdownSignal.Start();
 
-        _host.Services.GetRequiredService<DevBadgeWindow>().Show();
+        if (_host.Services.GetRequiredService<DevOptions>().DryRunSession)
+        {
+            _logger.LogWarning("--dry-run-session: session actions will only be logged");
+        }
+
+        _host.Services.GetRequiredService<ThemeManager>().Initialize();
+
+        // Keep the clock right after a manual time change or a resume from sleep.
+        _clock = _host.Services.GetRequiredService<ClockService>();
+        SystemEvents.TimeChanged += OnSystemTimeChanged;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+
+        _host.Services.GetRequiredService<TopBarWindow>().Show();
 
         _logger.LogInformation("WacUI started");
 
@@ -48,15 +64,17 @@ public partial class App : Application
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
         _logger.LogInformation("Windows session ending ({Reason})", e.ReasonSessionEnding);
-        CrashHandlers.RestoreTaskbar("session ending");
+        CrashHandlers.RestoreShell("session ending");
         base.OnSessionEnding(e);
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
         _logger.LogInformation("Exiting (code {ExitCode})", e.ApplicationExitCode);
-        CrashHandlers.RestoreTaskbar("exit");
+        CrashHandlers.RestoreShell("exit");
 
+        SystemEvents.TimeChanged -= OnSystemTimeChanged;
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         if (_shutdownSignal is not null)
         {
             _shutdownSignal.Requested -= OnShutdownRequested;
@@ -74,6 +92,21 @@ public partial class App : Application
         base.OnExit(e);
     }
 
+    private void OnSystemTimeChanged(object? sender, EventArgs e)
+    {
+        _logger.LogInformation("System time changed");
+        _clock?.Refresh();
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+        {
+            _logger.LogInformation("Resumed from sleep");
+            _clock?.Refresh();
+        }
+    }
+
     private void OnShutdownRequested(object? sender, EventArgs e)
     {
         _logger.LogInformation("Shutdown requested through {EventName}", AppIdentity.ShutdownEventName);
@@ -83,7 +116,7 @@ public partial class App : Application
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         _logger.LogCritical(e.Exception, "Unhandled UI exception; shutting down");
-        CrashHandlers.RestoreTaskbar("Dispatcher.UnhandledException");
+        CrashHandlers.RestoreShell("Dispatcher.UnhandledException");
         e.Handled = true;
         Shutdown(1);
     }
