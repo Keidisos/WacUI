@@ -25,6 +25,19 @@ public static unsafe class SessionPower
         }
     }
 
+    /// <summary>
+    /// True if the firmware supports a sleep state (S1-S3 or modern standby).
+    /// Virtual machines often support none, like the Start menu which then hides "Sleep".
+    /// </summary>
+    public static bool IsSleepSupported()
+    {
+        if (!PInvoke.GetPwrCapabilities(out var caps))
+        {
+            return true; // Unknown: let Windows decide when the user asks.
+        }
+        return caps.SystemS1 || caps.SystemS2 || caps.SystemS3 || caps.AoAc;
+    }
+
     public static void Sleep()
     {
         EnableShutdownPrivilege();

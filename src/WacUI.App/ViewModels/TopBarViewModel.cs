@@ -81,7 +81,9 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         _dialogs.ShowAbout();
     }
 
-    [RelayCommand]
+    private bool CanRunSessionAction(SessionAction action) => _sessionActions.IsAvailable(action);
+
+    [RelayCommand(CanExecute = nameof(CanRunSessionAction))]
     private void RunSessionAction(SessionAction action)
     {
         IsMenuOpen = false;

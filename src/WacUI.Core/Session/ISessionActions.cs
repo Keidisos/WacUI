@@ -12,6 +12,9 @@ public enum SessionAction
 /// <summary>Windows session/power commands of the WacUI menu.</summary>
 public interface ISessionActions
 {
+    /// <summary>False when this computer cannot perform the action (e.g. no sleep state on a VM).</summary>
+    bool IsAvailable(SessionAction action);
+
     /// <summary>Executes the action. Returns false (and logs) if Windows refused it.</summary>
     bool Execute(SessionAction action);
 }

@@ -101,7 +101,18 @@
                     <Button Command="{Binding RunSessionActionCommand}"
                             CommandParameter="{x:Static session:SessionAction.Sleep}"
                             Content="Suspendre l'activité"
-                            Style="{StaticResource MenuEntry}" />
+                            ToolTipService.ShowOnDisabled="True">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource MenuEntry}">
+                                <Style.Triggers>
+                                    <!-- Same as the Start menu: no sleep state on this machine (often a VM). -->
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="ToolTip" Value="La mise en veille n'est pas prise en charge par cet ordinateur." />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <Button Command="{Binding RunSessionActionCommand}"
                             CommandParameter="{x:Static session:SessionAction.Restart}"
                             Content="Redémarrer…"

@@ -12,8 +12,24 @@ namespace WacUI.Services;
 /// </summary>
 public sealed class SessionActions(DevOptions options, ILogger<SessionActions> logger) : ISessionActions
 {
+    private readonly Lazy<bool> _sleepSupported = new(() =>
+    {
+        var supported = SessionPower.IsSleepSupported();
+        logger.LogInformation("Sleep supported by the firmware: {Supported}", supported);
+        return supported;
+    });
+
+    public bool IsAvailable(SessionAction action) =>
+        action != SessionAction.Sleep || _sleepSupported.Value;
+
     public bool Execute(SessionAction action)
     {
+        if (!IsAvailable(action))
+        {
+            logger.LogWarning("Session action {Action} is not available on this computer", action);
+            return false;
+        }
+
         if (options.DryRunSession)
         {
             logger.LogWarning("DRY RUN: session action {Action} not executed", action);
