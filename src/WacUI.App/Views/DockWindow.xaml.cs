@@ -442,26 +442,31 @@ public partial class DockWindow : Window, IAutoHideSurface
         menu.PlacementTarget = container;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
         menu.VerticalOffset = -6;
-        menu.Opened += (_, _) =>
-        {
-            // The Dock never activates, so its menu would not be told about clicks elsewhere
-            // (no mouse capture for a background window) and would stay open. Bring the menu
-            // to the foreground, which Windows allows right after the click on WacUI: clicking
-            // outside then closes it, and the keyboard works (arrows, Enter, Esc).
-            if (PresentationSource.FromVisual(menu) is HwndSource source)
-            {
-                WindowInfo.TryActivate(source.Handle);
-                menu.Focus();
-            }
-        };
+        // The Dock never activates, so a menu opened from it cannot capture the mouse and is
+        // never told about clicks elsewhere. Bring the Dock to the foreground first (Windows
+        // allows it right after the click on WacUI), then open the menu: it captures the mouse
+        // as usual, so clicking outside closes it, and the keyboard works. Activating after
+        // opening would steal the menu's capture and close it at once.
+        var previous = WindowInfo.GetForegroundWindow();
+        var activated = WindowInfo.TryActivate(_hwnd);
+        var openedAt = Environment.TickCount64;
         menu.Closed += (_, _) =>
         {
             _menuOpen = false;
+            _logger.LogDebug("Dock menu closed after {Ms} ms", Environment.TickCount64 - openedAt);
+
+            // Closed with Esc or a menu action: hand the keyboard back to the app that had it.
+            if (WindowInfo.GetForegroundWindow() == _hwnd && previous != 0 && TopLevelWindows.Exists(previous))
+            {
+                WindowInfo.TryActivate(previous);
+            }
+
             _autoHide?.Evaluate();
         };
         _menuOpen = true;
         menu.IsOpen = true;
         e.Handled = true;
+        _logger.LogDebug("Dock menu opened for {Name} (Dock activated: {Activated})", item!.Name, activated);
     }
 
     private ContextMenu AppMenu(DockAppItemViewModel app)
