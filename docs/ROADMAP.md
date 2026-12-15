@@ -8,7 +8,7 @@
 | 3 | Dock | ✅ terminée (PR #4) |
 | 4 | Launchpad et intégration | ✅ terminée (PR #5) |
 | 4b | Zone de notification dans la TopBar | ✅ terminée (PR #6) |
-| 5 | Réglages et finitions | 🚧 en cours (fenêtre Réglages en validation) |
+| 5 | Réglages et finitions | 🚧 en validation (Réglages : PR #7 ; performances et animations) |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
@@ -154,6 +154,12 @@ Demande de l'utilisateur après la phase 4 : la petite flèche de la barre des t
 - **Application à chaud**, 400 ms après la dernière modification : `SettingsService` enregistre `settings.json`, recopie les valeurs dans les objets de réglages existants (les services gardent leur référence), puis n'applique que ce qui a changé (`SettingsChanges.Compare`, testé) : horloge redessinée, barres concernées reconstruites (`ShellBarsManager.Rebuild`), suivi des déplacements de fenêtres activé ou non (`WindowEventsHook.SetTrackLayout`), barre des tâches masquée ou rendue (`TaskbarHider.Apply`), zone de notification démarrée ou rendue à Explorer.
 - **Redémarrer WacUI** : lance une nouvelle instance avec `--restarted`, qui attend la fin de l'ancienne (verrou d'instance unique, 20 s au plus), puis l'ancienne se ferme normalement (barre des tâches restaurée puis remasquée).
 - Vérifié sur la VM (UI Automation, sans souris) : bascules de la barre de menus et du Dock appliquées à chaud et enregistrées, redémarrage en ~2 s. En Debug, `--open-settings=<page>` et `--open-menu` ouvrent la fenêtre ou le menu au démarrage.
+- **Performances** (`tools/perf.ps1`, VM 4 cœurs, 1920×1080 à 100 %) :
+  - au repos : 0,02 à 0,04 % de CPU en moyenne, ~130 Mo de working set, ~40 Mo d'octets privés, 24 à 26 threads, 750 handles, aucune fuite (en Debug, contrôle des barres refermées par `WeakReference` après chaque reconstruction, et tas managé stable) ;
+  - **processus d'aide du Launchpad** (validé avec l'utilisateur) : extraire les icônes des applications du Store chargeait dans WacUI une partie de la pile XAML de Windows (~45 DLL, ~+60 Mo), jamais libérée. `WacUI.exe --catalog=<px>` liste maintenant les applications, écrit les icônes manquantes ou vieilles de plus de 7 jours en PNG et `catalog.json` dans `%LOCALAPPDATA%\WacUI\cache\launchpad`, puis se ferme (2,5 s pour 78 icônes, 0,6 s quand elles sont en cache ; ~50 Mo au plus, rendus à la fin). Le Launchpad s'ouvre depuis le cache et relance l'aide en arrière-plan (au plus toutes les 30 s), sans curseur d'attente (`STARTF_FORCEOFFFEEDBACK`) et en priorité basse. Le cache est aussi préparé 15 s après le démarrage s'il manque, s'il a plus de 12 h ou s'il a été fait pour une autre échelle ;
+  - après une ouverture du Launchpad : ~175 Mo / ~75 Mo privés, contre ~215 / ~99 avant, et 198 modules chargés au lieu de 232. Le reste (+35 Mo privés) est le coût unique de WPF pour cette fenêtre (rendu, saisie clavier TSF, accessibilité) : détruire la fenêtre ne rend que 2 Mo ;
+  - lancer une application du Store depuis WacUI charge encore ~30 modules (~+10 Mo) une fois. Passer par `explorer.exe` les éviterait mais ajoute ~400 ms à chaque lancement : non retenu. Les icônes du Dock pour les applications du Store épinglées ou ouvertes sont toujours extraites dans WacUI.
+- **Animations** : les menus de la barre s'ouvrent en fondu avec un glissement de 8 px (170 ms), les menus du Dock montent depuis le Dock, les barres apparaissent en fondu, la fenêtre Réglages en fondu avec un léger zoom. Tout est désactivé si les animations de Windows le sont.
 
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.
