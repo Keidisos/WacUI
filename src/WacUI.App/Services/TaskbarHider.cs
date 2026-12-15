@@ -25,6 +25,7 @@ public sealed class TaskbarHider
     private readonly DispatcherTimer _timer;
     private readonly Queue<DateTime> _recent = new();
     private string _reason = string.Empty;
+    private bool _watching;
 
     public TaskbarHider(TaskbarGuard guard, WindowEventsHook hook, AppSettings settings, ILogger<TaskbarHider> logger)
     {
@@ -41,18 +42,31 @@ public sealed class TaskbarHider
     }
 
     /// <summary>Call on the UI thread once the bars are shown.</summary>
-    public void Start()
+    public void Start() => Apply();
+
+    /// <summary>Hides or shows the taskbar according to the setting (also after a change in the settings window).</summary>
+    public void Apply()
     {
         if (!_settings.HideWindowsTaskbar)
         {
-            // Hiding turned off: undo what a crashed run may have left behind.
+            if (_watching)
+            {
+                _hook.WindowChanged -= OnWindowChanged;
+                _watching = false;
+            }
+
+            // Hiding turned off (or off from the start: undo what a crashed run may have left behind).
             _guard.Restore();
             _logger.LogInformation("Windows taskbar left visible (Taskbar.HideWindowsTaskbar is off)");
             return;
         }
 
         _guard.Hide();
-        _hook.WindowChanged += OnWindowChanged;
+        if (!_watching)
+        {
+            _hook.WindowChanged += OnWindowChanged;
+            _watching = true;
+        }
     }
 
     /// <summary>Explorer (re)created its taskbar: hide the new one.</summary>

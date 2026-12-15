@@ -26,6 +26,48 @@ public sealed class SingleInstanceTests
     }
 
     [Fact]
+    public void Waiting_GetsTheMutexOnceTheRunningInstanceExits()
+    {
+        var name = UniqueName();
+        using var held = new ManualResetEventSlim();
+        var running = new Thread(() =>
+        {
+            using var first = new SingleInstance(name);
+            held.Set();
+            Thread.Sleep(300);
+        });
+        running.Start();
+        held.Wait();
+
+        using var next = new SingleInstance(name, TimeSpan.FromSeconds(10));
+
+        Assert.True(next.IsFirstInstance);
+        running.Join();
+    }
+
+    [Fact]
+    public void Waiting_GivesUpAfterTheDelay()
+    {
+        var name = UniqueName();
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var running = new Thread(() =>
+        {
+            using var first = new SingleInstance(name);
+            held.Set();
+            release.Wait();
+        });
+        running.Start();
+        held.Wait();
+
+        using var next = new SingleInstance(name, TimeSpan.FromMilliseconds(100));
+
+        Assert.False(next.IsFirstInstance);
+        release.Set();
+        running.Join();
+    }
+
+    [Fact]
     public void AfterFirstIsDisposed_NewInstanceBecomesFirst()
     {
         var name = UniqueName();

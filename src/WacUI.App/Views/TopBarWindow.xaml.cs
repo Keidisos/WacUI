@@ -138,14 +138,23 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
         _viewModel.Start();
         _readyAt = DateTime.UtcNow;
 #if DEBUG
-        if (IsPrimaryBar && Environment.GetCommandLineArgs().Contains("--open-tray", StringComparer.OrdinalIgnoreCase))
+        var args = Environment.GetCommandLineArgs();
+        var openTray = args.Contains("--open-tray", StringComparer.OrdinalIgnoreCase);
+        if (IsPrimaryBar && (openTray || args.Contains("--open-menu", StringComparer.OrdinalIgnoreCase)))
         {
-            // Debug: opens the notification area once the apps have sent their icons.
+            // Debug: opens the notification area (once the apps have sent their icons) or the WacUI menu.
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
             timer.Tick += (_, _) =>
             {
                 timer.Stop();
-                _viewModel.IsTrayOpen = true;
+                if (openTray)
+                {
+                    _viewModel.IsTrayOpen = true;
+                }
+                else
+                {
+                    _viewModel.IsMenuOpen = true;
+                }
             };
             timer.Start();
         }

@@ -45,6 +45,19 @@ public sealed partial class DockViewModel : ObservableObject
         _names = names;
         _logger = logger;
         Settings = settings.Dock;
+        ClampSizes();
+    }
+
+    /// <summary>The Dock settings changed (settings window): the Docks are rebuilt next.</summary>
+    public void ApplySettings()
+    {
+        ClampSizes();
+        OnPropertyChanged(nameof(IconSize));
+        OnPropertyChanged(nameof(MagnifiedSize));
+    }
+
+    private void ClampSizes()
+    {
         Settings.IconSize = Math.Clamp(Settings.IconSize, 24, 96);
         Settings.MagnifiedSize = Math.Clamp(Settings.MagnifiedSize, Settings.IconSize, 160);
     }

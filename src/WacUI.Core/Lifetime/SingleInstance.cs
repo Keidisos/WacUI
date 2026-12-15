@@ -15,6 +15,29 @@ public sealed class SingleInstance : IDisposable
         _mutex = new Mutex(initiallyOwned: true, mutexName, out _owned);
     }
 
+    /// <summary>
+    /// Waits up to <paramref name="wait"/> for the running instance to exit (WacUI restarting
+    /// itself: the new process starts before the old one is gone).
+    /// </summary>
+    public SingleInstance(string mutexName, TimeSpan wait)
+        : this(mutexName)
+    {
+        if (_owned || wait <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        try
+        {
+            _owned = _mutex.WaitOne(wait);
+        }
+        catch (AbandonedMutexException)
+        {
+            // The previous instance died without releasing it: the mutex is ours now.
+            _owned = true;
+        }
+    }
+
     public bool IsFirstInstance => _owned;
 
     public void Dispose()

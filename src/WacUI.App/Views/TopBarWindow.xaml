@@ -6,6 +6,7 @@
         xmlns:conv="clr-namespace:WacUI.Converters"
         xmlns:services="clr-namespace:WacUI.Services"
         xmlns:session="clr-namespace:WacUI.Core.Session;assembly=WacUI.Core"
+        xmlns:themes="clr-namespace:WacUI.Themes"
         xmlns:views="clr-namespace:WacUI.Views"
         xmlns:vm="clr-namespace:WacUI.ViewModels"
         mc:Ignorable="d"
@@ -219,14 +220,21 @@
                VerticalOffset="6">
             <Border MinWidth="250" Style="{StaticResource PopupCard}">
                 <StackPanel>
-                    <Button Command="{Binding ShowAboutCommand}" Content="À propos de WacUI" Style="{StaticResource MenuEntry}" />
+                    <Button Command="{Binding ShowAboutCommand}"
+                            Content="À propos de WacUI"
+                            Style="{StaticResource MenuEntry}"
+                            themes:MenuIcon.Glyph="&#xE946;" />
                     <Border Style="{StaticResource MenuSeparator}" />
-                    <Button Content="Réglages…" IsEnabled="False" Style="{StaticResource MenuEntry}" />
+                    <Button Command="{Binding OpenSettingsCommand}"
+                            Content="Réglages…"
+                            Style="{StaticResource MenuEntry}"
+                            themes:MenuIcon.Glyph="&#xE713;" />
                     <Border Style="{StaticResource MenuSeparator}" />
                     <Button Command="{Binding RunSessionActionCommand}"
                             CommandParameter="{x:Static session:SessionAction.Sleep}"
                             Content="Suspendre l'activité"
-                            ToolTipService.ShowOnDisabled="True">
+                            ToolTipService.ShowOnDisabled="True"
+                            themes:MenuIcon.Glyph="&#xE708;">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource MenuEntry}">
                                 <Style.Triggers>
@@ -241,23 +249,34 @@
                     <Button Command="{Binding RunSessionActionCommand}"
                             CommandParameter="{x:Static session:SessionAction.Restart}"
                             Content="Redémarrer…"
-                            Style="{StaticResource MenuEntry}" />
+                            Style="{StaticResource MenuEntry}"
+                            themes:MenuIcon.Glyph="&#xE777;" />
                     <Button Command="{Binding RunSessionActionCommand}"
                             CommandParameter="{x:Static session:SessionAction.ShutDown}"
                             Content="Éteindre…"
-                            Style="{StaticResource MenuEntry}" />
+                            Style="{StaticResource MenuEntry}"
+                            themes:MenuIcon.Glyph="&#xE7E8;" />
                     <Border Style="{StaticResource MenuSeparator}" />
                     <Button Command="{Binding RunSessionActionCommand}"
                             CommandParameter="{x:Static session:SessionAction.Lock}"
                             Content="Verrouiller l'écran"
                             Style="{StaticResource MenuEntry}"
-                            Tag="⊞ L" />
+                            Tag="⊞ L"
+                            themes:MenuIcon.Glyph="&#xE72E;" />
                     <Button Command="{Binding RunSessionActionCommand}"
                             CommandParameter="{x:Static session:SessionAction.SignOut}"
                             Content="Se déconnecter…"
-                            Style="{StaticResource MenuEntry}" />
+                            Style="{StaticResource MenuEntry}"
+                            themes:MenuIcon.Glyph="&#xF3B1;" />
                     <Border Style="{StaticResource MenuSeparator}" />
-                    <Button Command="{Binding QuitCommand}" Content="Quitter WacUI" Style="{StaticResource MenuEntry}" />
+                    <Button Command="{Binding RestartWacUICommand}"
+                            Content="Redémarrer WacUI"
+                            Style="{StaticResource MenuEntry}"
+                            themes:MenuIcon.Glyph="&#xE72C;" />
+                    <Button Command="{Binding QuitCommand}"
+                            Content="Quitter WacUI"
+                            Style="{StaticResource MenuEntry}"
+                            themes:MenuIcon.Glyph="&#xE711;" />
                 </StackPanel>
             </Border>
         </Popup>

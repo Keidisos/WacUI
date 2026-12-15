@@ -27,7 +27,10 @@ public static class Program
                 return RestoreTaskbarCommand.Run(log);
             }
 
-            using var instance = new SingleInstance(AppIdentity.SingleInstanceMutexName);
+            // After "Restart WacUI", the previous instance may still be closing: wait for it.
+            var restarted = args.Contains(Services.AppLifetime.RestartedArgument, StringComparer.OrdinalIgnoreCase);
+            using var instance = new SingleInstance(AppIdentity.SingleInstanceMutexName,
+                restarted ? TimeSpan.FromSeconds(20) : TimeSpan.Zero);
             if (!instance.IsFirstInstance)
             {
                 log.Warning("Another WacUI instance is already running; exiting");

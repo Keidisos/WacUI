@@ -2,7 +2,7 @@
 
 A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visually replace the Windows taskbar. WacUI runs on top of Explorer (it never replaces it), needs no administrator rights, and always restores the Windows taskbar when it exits or crashes.
 
-> **Status:** early development, phases 0 to 4 done, notification area in the top bar in review, phase 5 (settings window, polish) next. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** early development, phases 0 to 4 and the notification area done, phase 5 (settings window, polish) in progress. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Planned features
 - **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, icons of the apps running in the background (notification area), Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup.
@@ -53,7 +53,7 @@ Two top-bar features rely on APIs Windows uses internally but does not document.
 The notification area works the way alternative taskbars (RetroBar, ManagedShell) do: WacUI creates a hidden window of class `Shell_TrayWnd` above Explorer's, so the icons apps register with `Shell_NotifyIcon` reach WacUI first. Every message is passed on to Explorer, which keeps all its icons: if WacUI stops or crashes, nothing needs restoring. Turn it off with `TopBar.NotificationArea`.
 
 ## Settings
-`%LOCALAPPDATA%\WacUI\settings.json` is created on first launch and read at startup (a settings window comes in phase 5):
+Open **Settings…** from the WacUI menu (the W logo): every option below is there, applied as soon as it changes. The settings window can also start WacUI with Windows, restart or quit it, and open the logs. Everything is stored in `%LOCALAPPDATA%\WacUI\settings.json`, created on first launch, which can also be edited by hand (read at start-up):
 ```json
 {
   "Clock": {

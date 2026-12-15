@@ -37,7 +37,7 @@ public sealed partial class NotificationAreaService : ObservableObject, IDisposa
 
     private readonly TopBarSettings _settings;
     private readonly ILogger<NotificationAreaService> _logger;
-    private readonly TrayIconStore _store = new();
+    private TrayIconStore _store = new();
     private readonly Dictionary<long, TrayIconViewModel> _bySerial = [];
     private Dispatcher? _dispatcher;
     private NotifyAreaHost? _host;
@@ -73,6 +73,7 @@ public sealed partial class NotificationAreaService : ObservableObject, IDisposa
         }
 
         _dispatcher = Dispatcher.CurrentDispatcher;
+        _store = new TrayIconStore();
         var host = new NotifyAreaHost(OnTrayData, OnHostLog);
         host.Tick += OnTick;
         host.IconsLost += OnIconsLost;
@@ -126,6 +127,36 @@ public sealed partial class NotificationAreaService : ObservableObject, IDisposa
 
     /// <summary>The pointer moves over an icon (apps refresh their tooltip on it).</summary>
     public void Hover(TrayIconViewModel icon, Point screen) => Post(icon, screen, WM_MOUSEMOVE);
+
+    /// <summary>Gives the notification area back to Explorer and empties the list. UI thread.</summary>
+    public void Stop()
+    {
+        var host = _host;
+        if (host is null)
+        {
+            return;
+        }
+
+        _host = null;
+        host.Dispose();
+        _bySerial.Clear();
+        Icons.Clear();
+        UpdateHasIcons();
+        _logger.LogInformation("Notification area given back to Explorer");
+    }
+
+    /// <summary>Starts or stops according to <see cref="TopBarSettings.NotificationArea"/>. UI thread.</summary>
+    public void Apply()
+    {
+        if (_settings.NotificationArea)
+        {
+            Start();
+        }
+        else
+        {
+            Stop();
+        }
+    }
 
     public void Dispose()
     {
