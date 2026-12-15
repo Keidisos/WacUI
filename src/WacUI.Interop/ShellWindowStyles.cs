@@ -26,4 +26,20 @@ public static class ShellWindowStyles
 
         _ = PInvoke.SetWindowLong(handle, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, (int)style);
     }
+
+    public const int WM_NCACTIVATE = 0x0086;
+
+    /// <summary>
+    /// Asks the window to draw itself (and its DWM backdrop) in the active state, even though
+    /// a non-activating window is never really active. Pair it with <see cref="HandleNcActivate"/>.
+    /// </summary>
+    public static void DrawAsActive(nint hwnd) =>
+        PInvoke.SendMessage(new HWND(hwnd), WM_NCACTIVATE, new WPARAM(1), new LPARAM(0));
+
+    /// <summary>
+    /// Window-procedure helper: turns every WM_NCACTIVATE into "active" so the backdrop
+    /// never falls back to its inactive solid colour.
+    /// </summary>
+    public static nint HandleNcActivate(nint hwnd, nint lParam) =>
+        PInvoke.DefWindowProc(new HWND(hwnd), WM_NCACTIVATE, new WPARAM(1), new LPARAM(lParam));
 }
