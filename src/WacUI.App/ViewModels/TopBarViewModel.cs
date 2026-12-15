@@ -41,6 +41,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         ISessionActions sessionActions,
         DialogService dialogs,
         CalendarViewModel calendar,
+        BluetoothViewModel bluetooth,
         NetworkViewModel network,
         SoundViewModel sound,
         BatteryViewModel battery,
@@ -53,11 +54,13 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         _dialogs = dialogs;
         _logger = logger;
         Calendar = calendar;
+        Bluetooth = bluetooth;
         Network = network;
         Sound = sound;
         Battery = battery;
 
         // One drop-down at a time, as in the macOS menu bar.
+        Bluetooth.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(BluetoothViewModel.IsOpen), Bluetooth.IsOpen, Bluetooth);
         Network.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(NetworkViewModel.IsOpen), Network.IsOpen, Network);
         Sound.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(SoundViewModel.IsOpen), Sound.IsOpen, Sound);
         Battery.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(BatteryViewModel.IsOpen), Battery.IsOpen, Battery);
@@ -67,6 +70,8 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
     }
 
     public CalendarViewModel Calendar { get; }
+
+    public BluetoothViewModel Bluetooth { get; }
 
     public NetworkViewModel Network { get; }
 
@@ -82,6 +87,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         _foreground.Start();
         ActiveAppName = _foreground.CurrentName;
         _ = Network.InitializeAsync();
+        _ = Bluetooth.InitializeAsync();
     }
 
     partial void OnIsMenuOpenChanged(bool value)
@@ -110,6 +116,11 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
             IsCalendarOpen = false;
         }
 
+        if (keep != Bluetooth)
+        {
+            Bluetooth.IsOpen = false;
+        }
+
         if (keep != Network)
         {
             Network.IsOpen = false;
@@ -130,6 +141,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
     {
         IsMenuOpen = false;
         IsCalendarOpen = false;
+        Bluetooth.IsOpen = false;
         Network.IsOpen = false;
         Sound.IsOpen = false;
         Battery.IsOpen = false;

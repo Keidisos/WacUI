@@ -198,29 +198,12 @@
             </ScrollViewer>
         </StackPanel>
 
-        <!-- Bluetooth -->
-        <StackPanel Visibility="{Binding HasBluetooth, Converter={StaticResource Visible}}">
-            <Border Style="{StaticResource MenuSeparator}" />
-            <Grid Margin="10,4,10,4">
-                <TextBlock Style="{StaticResource PanelTitle}" Text="Bluetooth" />
-                <ToggleButton HorizontalAlignment="Right"
-                              AutomationProperties.Name="Bluetooth"
-                              IsChecked="{Binding IsBluetoothEnabled, Mode=TwoWay}"
-                              Style="{StaticResource Switch}" />
-            </Grid>
-        </StackPanel>
-
         <Border Style="{StaticResource MenuSeparator}" />
         <Button Command="{Binding OpenSettingsCommand}"
                 CommandParameter="{x:Static services:SettingsLauncher.Wifi}"
                 Content="Réglages Wi-Fi…"
                 Style="{StaticResource MenuEntry}"
                 Visibility="{Binding HasWifi, Converter={StaticResource Visible}}" />
-        <Button Command="{Binding OpenSettingsCommand}"
-                CommandParameter="{x:Static services:SettingsLauncher.Bluetooth}"
-                Content="Réglages Bluetooth…"
-                Style="{StaticResource MenuEntry}"
-                Visibility="{Binding HasBluetooth, Converter={StaticResource Visible}}" />
         <Button Command="{Binding OpenSettingsCommand}"
                 CommandParameter="{x:Static services:SettingsLauncher.Network}"
                 Content="Réglages réseau et Internet…"

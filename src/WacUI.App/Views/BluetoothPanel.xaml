@@ -1,0 +1,26 @@
+<UserControl x:Class="WacUI.Views.BluetoothPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:WacUI.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:BluetoothViewModel}"
+             Width="260">
+    <StackPanel>
+        <Grid Margin="10,6,10,2">
+            <TextBlock Style="{StaticResource PanelTitle}" Text="Bluetooth" />
+            <ToggleButton HorizontalAlignment="Right"
+                          AutomationProperties.Name="Activer le Bluetooth"
+                          IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                          Style="{StaticResource Switch}" />
+        </Grid>
+        <TextBlock Margin="10,0,10,6"
+                   AutomationProperties.AutomationId="BluetoothStatus"
+                   Style="{StaticResource SecondaryText}"
+                   Text="{Binding StatusText}" />
+
+        <Border Style="{StaticResource MenuSeparator}" />
+        <Button Command="{Binding OpenSettingsCommand}" Content="Réglages Bluetooth…" Style="{StaticResource MenuEntry}" />
+    </StackPanel>
+</UserControl>

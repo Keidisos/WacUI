@@ -69,8 +69,30 @@
                        MaxWidth="420" />
         </StackPanel>
 
-        <!-- Right: network, sound, battery, clock -->
+        <!-- Right: Bluetooth, network, sound, battery, clock -->
         <StackPanel Grid.Column="2" Margin="0,0,8,0" Orientation="Horizontal">
+            <ToggleButton x:Name="BluetoothButton"
+                          Padding="8,0"
+                          AutomationProperties.Name="Bluetooth"
+                          IsChecked="{Binding Bluetooth.IsOpen, Mode=TwoWay}"
+                          IsHitTestVisible="{Binding IsOpen, ElementName=BluetoothPopup, Converter={StaticResource Not}}"
+                          Style="{StaticResource BarToggle}"
+                          ToolTip="{Binding Bluetooth.Tooltip}"
+                          Visibility="{Binding Bluetooth.HasAdapter, Converter={StaticResource Visible}}">
+                <TextBlock AutomationProperties.AutomationId="BluetoothGlyph" Text="&#xE702;">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource BarGlyph}">
+                            <Style.Triggers>
+                                <!-- Dimmed when the radio is off, like macOS. -->
+                                <DataTrigger Binding="{Binding Bluetooth.IsEnabled}" Value="False">
+                                    <Setter Property="Opacity" Value="0.4" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </ToggleButton>
+
             <ToggleButton x:Name="NetworkButton"
                           Padding="8,0"
                           AutomationProperties.Name="Réseau"
@@ -226,6 +248,20 @@
         </Popup>
 
         <!-- Status panels -->
+        <Popup x:Name="BluetoothPopup"
+               AllowsTransparency="True"
+               HorizontalOffset="-12"
+               IsOpen="{Binding Bluetooth.IsOpen, Mode=TwoWay}"
+               Placement="Bottom"
+               PlacementTarget="{Binding ElementName=BluetoothButton}"
+               PopupAnimation="Fade"
+               StaysOpen="False"
+               VerticalOffset="6">
+            <Border Style="{StaticResource PopupCard}">
+                <views:BluetoothPanel DataContext="{Binding Bluetooth}" />
+            </Border>
+        </Popup>
+
         <Popup x:Name="NetworkPopup"
                AllowsTransparency="True"
                HorizontalOffset="-12"

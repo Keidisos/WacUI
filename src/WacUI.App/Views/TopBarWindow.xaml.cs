@@ -49,6 +49,7 @@ public partial class TopBarWindow : Window
 
         PopupKeyboard.Attach(MenuPopup);
         PopupKeyboard.Attach(CalendarPopup);
+        PopupKeyboard.Attach(BluetoothPopup);
         PopupKeyboard.Attach(NetworkPopup);
         PopupKeyboard.Attach(SoundPopup);
         PopupKeyboard.Attach(BatteryPopup);

@@ -78,6 +78,7 @@ internal static class AppHost
         // UI
         services.AddSingleton<CalendarViewModel>();
         services.AddSingleton<NetworkViewModel>();
+        services.AddSingleton<BluetoothViewModel>();
         services.AddSingleton<SoundViewModel>();
         services.AddSingleton<BatteryViewModel>();
         services.AddSingleton<TopBarViewModel>();

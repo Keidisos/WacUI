@@ -40,12 +40,11 @@ public enum WifiListState
     LocationDenied,
 }
 
-/// <summary>Network item: connection icon in the bar; Wi-Fi, Ethernet and Bluetooth in its panel.</summary>
+/// <summary>Network item: connection icon in the bar; Wi-Fi and Ethernet in its panel.</summary>
 public sealed partial class NetworkViewModel : ObservableObject
 {
     private readonly INetworkService _network;
     private readonly IWifiService _wifi;
-    private readonly IBluetoothService _bluetooth;
     private readonly SettingsLauncher _settings;
     private readonly ILogger<NetworkViewModel> _logger;
     private bool _applying;
@@ -64,31 +63,22 @@ public sealed partial class NetworkViewModel : ObservableObject
     private bool _isWifiEnabled;
 
     [ObservableProperty]
-    private bool _hasBluetooth;
-
-    [ObservableProperty]
-    private bool _isBluetoothEnabled;
-
-    [ObservableProperty]
     private WifiListState _listState = WifiListState.Hidden;
 
     public NetworkViewModel(
         INetworkService network,
         IWifiService wifi,
-        IBluetoothService bluetooth,
         SettingsLauncher settings,
         ILogger<NetworkViewModel> logger)
     {
         _network = network;
         _wifi = wifi;
-        _bluetooth = bluetooth;
         _settings = settings;
         _logger = logger;
 
         State = network.Current;
         network.Changed += (_, state) => OnUi(() => State = state);
         wifi.Changed += (_, _) => OnUi(ApplyRadios);
-        bluetooth.Changed += (_, _) => OnUi(ApplyRadios);
     }
 
     public ObservableCollection<WifiNetworkItem> Networks { get; } = [];
@@ -104,10 +94,10 @@ public sealed partial class NetworkViewModel : ObservableObject
 
     public string EthernetStatus => State.HasInternet ? "Connecté" : "Connecté, sans Internet";
 
-    /// <summary>Starts the radio services (call once on the UI thread).</summary>
+    /// <summary>Starts the Wi-Fi radio service (call once on the UI thread).</summary>
     public async Task InitializeAsync()
     {
-        await Task.WhenAll(_wifi.InitializeAsync(), _bluetooth.InitializeAsync());
+        await _wifi.InitializeAsync();
         ApplyRadios();
     }
 
@@ -142,14 +132,6 @@ public sealed partial class NetworkViewModel : ObservableObject
         if (!_applying)
         {
             _ = SetWifiAsync(value);
-        }
-    }
-
-    partial void OnIsBluetoothEnabledChanged(bool value)
-    {
-        if (!_applying)
-        {
-            _ = _bluetooth.SetEnabledAsync(value);
         }
     }
 
@@ -270,8 +252,6 @@ public sealed partial class NetworkViewModel : ObservableObject
         {
             HasWifi = _wifi.HasAdapter;
             IsWifiEnabled = _wifi.IsEnabled;
-            HasBluetooth = _bluetooth.HasAdapter;
-            IsBluetoothEnabled = _bluetooth.IsEnabled;
         }
         finally
         {

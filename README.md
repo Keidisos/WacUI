@@ -5,7 +5,7 @@ A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visua
 > **Status:** early development, phase 2 (top bar system indicators). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Planned features
-- **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, Wi-Fi/Ethernet and Bluetooth, sound, battery and power mode, clock with a calendar popup.
+- **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup.
 - **Dock**: pinned apps (imported from the taskbar), running apps with indicators, Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
 - Acrylic translucency, light/dark theme and accent colour, per-monitor DPI, multiple monitors.
 
