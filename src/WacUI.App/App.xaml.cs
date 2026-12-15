@@ -57,7 +57,7 @@ public partial class App : Application
         SystemEvents.TimeChanged += OnSystemTimeChanged;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
-        _host.Services.GetRequiredService<TopBarWindow>().Show();
+        _host.Services.GetRequiredService<TopBarManager>().Start();
         _host.Services.GetRequiredService<DockWindow>().Show();
         _host.Services.GetRequiredService<TaskbarHider>().Start();
 

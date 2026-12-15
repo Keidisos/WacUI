@@ -56,6 +56,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         AppSettings settings,
         OverlapWatcher overlap,
         TaskbarHider taskbar,
+        TopBarTarget target,
         ILogger<TopBarWindow> logger)
     {
         InitializeComponent();
@@ -65,12 +66,13 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         _settings = settings.TopBar;
         _overlap = overlap;
         _taskbar = taskbar;
+        MonitorDevice = target.MonitorDevice;
         _logger = logger;
         DataContext = viewModel;
 
         SourceInitialized += OnSourceInitialized;
         Closed += OnClosed;
-        _theme.Applied += (_, snapshot) => ApplyBackdrop(snapshot);
+        _theme.Applied += OnThemeApplied;
 
         _popups = [MenuPopup, CalendarPopup, BluetoothPopup, NetworkPopup, SoundPopup, BatteryPopup];
         foreach (var popup in _popups)
@@ -83,6 +85,16 @@ public partial class TopBarWindow : Window, IAutoHideSurface
 
         MouseLeave += (_, _) => _autoHide?.Evaluate();
     }
+
+    /// <summary>
+    /// GDI name of the monitor this bar sits on (e.g. \\.\DISPLAY2); null for the primary
+    /// monitor, the bar that also follows the taskbar.
+    /// </summary>
+    public string? MonitorDevice { get; }
+
+    private bool IsPrimaryBar => MonitorDevice is null;
+
+    private string BarName => IsPrimaryBar ? "Top bar" : $"Top bar {MonitorDevice}";
 
     // ----- Overlap mode (IAutoHideSurface) -----
 
@@ -120,15 +132,17 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         _appBar.Register();
         if (_settings.AutoHide)
         {
-            _autoHide = new AutoHideController("Top bar", this, _overlap, _logger);
+            _autoHide = new AutoHideController(BarName, this, _overlap, _logger);
         }
 
         Dock();
         _autoHide?.Start();
 
         _viewModel.Start();
-        _logger.LogInformation("Top bar ready ({Mode})", _settings.AutoHide ? "overlap mode, hides under windows" : "space reserved");
+        _logger.LogInformation("{Bar} ready ({Mode})", BarName, _settings.AutoHide ? "overlap mode, hides under windows" : "space reserved");
     }
+
+    private void OnThemeApplied(object? sender, ThemeSnapshot snapshot) => ApplyBackdrop(snapshot);
 
     private void ApplyBackdrop(ThemeSnapshot theme)
     {
@@ -157,8 +171,16 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         {
             return;
         }
-        var monitor = Monitors.GetPrimaryBounds();
-        var dpi = Monitors.GetDpi(_hwnd);
+        var target = Monitors.GetAll().FirstOrDefault(m => IsPrimaryBar ? m.IsPrimary : m.DeviceName == MonitorDevice);
+        if (target is null)
+        {
+            // Monitor unplugged: TopBarManager closes this bar on the display change.
+            _logger.LogInformation("{Bar}: monitor gone, not placed", BarName);
+            return;
+        }
+        var monitor = target.Bounds;
+        // The target monitor's DPI, not the window's: a new bar starts on the primary monitor.
+        var dpi = target.Dpi;
         var thickness = (int)Math.Round(BarHeight * dpi / 96.0);
         var changed = monitor != _monitor || thickness != _thickness;
         _monitor = monitor;
@@ -167,7 +189,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         if (_autoHide is null)
         {
             var rect = _appBar.DockTop(monitor, thickness);
-            _logger.LogInformation("Docked at {Rect} (monitor {Monitor}, {Dpi} DPI)", rect, monitor, dpi);
+            _logger.LogInformation("{Bar} docked at {Rect} (monitor {Monitor}, {Dpi} DPI)", BarName, rect, monitor, dpi);
             return;
         }
 
@@ -175,7 +197,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface
         _autoHide.Evaluate();
         if (changed)
         {
-            _logger.LogInformation("Placed at {Rect}, overlap mode (monitor {Monitor}, {Dpi} DPI)", ShownRect, monitor, dpi);
+            _logger.LogInformation("{Bar} placed at {Rect}, overlap mode (monitor {Monitor}, {Dpi} DPI)", BarName, ShownRect, monitor, dpi);
         }
     }
 
@@ -231,7 +253,10 @@ public partial class TopBarWindow : Window, IAutoHideSurface
             _logger.LogInformation("Explorer (re)created the taskbar");
             _appBar?.Reregister();
             ScheduleDock("Explorer restarted");
-            _taskbar.OnTaskbarCreated();
+            if (IsPrimaryBar)
+            {
+                _taskbar.OnTaskbarCreated();
+            }
             return 0;
         }
 
@@ -280,9 +305,10 @@ public partial class TopBarWindow : Window, IAutoHideSurface
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _theme.Applied -= OnThemeApplied;
         _autoHide?.Stop();
         _appBar?.Unregister();
-        _logger.LogInformation("Top bar closed, AppBar space released");
+        _logger.LogInformation("{Bar} closed, AppBar space released", BarName);
     }
 }
 

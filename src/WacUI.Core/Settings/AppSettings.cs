@@ -40,6 +40,12 @@ public sealed class TopBarSettings
     /// windows stop below it).
     /// </summary>
     public bool AutoHide { get; set; } = true;
+
+    /// <summary>
+    /// One bar on every monitor (the Dock stays on the primary one). Off by default: the bar is
+    /// only on the primary monitor.
+    /// </summary>
+    public bool AllMonitors { get; set; }
 }
 
 public sealed class DockSettings

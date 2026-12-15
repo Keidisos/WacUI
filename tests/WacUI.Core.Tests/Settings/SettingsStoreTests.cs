@@ -80,6 +80,32 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.NotNull(loaded.Clock);
     }
 
+    [Fact]
+    public void Load_OldFileWithoutNewSections_GetsShellDefaults()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, """{ "Clock": { "ShowSeconds": true } }""");
+
+        var loaded = CreateStore().Load();
+
+        Assert.True(loaded.TopBar.AutoHide);
+        Assert.False(loaded.TopBar.AllMonitors);
+        Assert.True(loaded.Dock.MinimizeToDock);
+        Assert.True(loaded.Taskbar.HideWindowsTaskbar);
+    }
+
+    [Fact]
+    public void Load_ReadsTopBarOnAllMonitors()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, """{ "topBar": { "allMonitors": true } }""");
+
+        var loaded = CreateStore().Load();
+
+        Assert.True(loaded.TopBar.AllMonitors);
+        Assert.True(loaded.TopBar.AutoHide);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_dir))

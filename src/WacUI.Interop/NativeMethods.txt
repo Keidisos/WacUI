@@ -32,6 +32,9 @@ MonitorFromPoint
 MonitorFromWindow
 GetMonitorInfo
 GetDpiForWindow
+EnumDisplayMonitors
+MONITORINFOEXW
+GetDpiForMonitor
 
 // DWM
 DwmSetWindowAttribute

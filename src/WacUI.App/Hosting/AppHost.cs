@@ -97,13 +97,16 @@ internal static class AppHost
         services.AddSingleton<RecycleBinService>();
 
         // UI
-        services.AddSingleton<CalendarViewModel>();
-        services.AddSingleton<NetworkViewModel>();
-        services.AddSingleton<BluetoothViewModel>();
-        services.AddSingleton<SoundViewModel>();
-        services.AddSingleton<BatteryViewModel>();
-        services.AddSingleton<TopBarViewModel>();
-        services.AddSingleton<TopBarWindow>();
+        // One DI scope per top bar (one per monitor with TopBar.AllMonitors), see TopBarManager.
+        services.AddSingleton<TopBarManager>();
+        services.AddScoped<TopBarTarget>();
+        services.AddScoped<CalendarViewModel>();
+        services.AddScoped<NetworkViewModel>();
+        services.AddScoped<BluetoothViewModel>();
+        services.AddScoped<SoundViewModel>();
+        services.AddScoped<BatteryViewModel>();
+        services.AddScoped<TopBarViewModel>();
+        services.AddScoped<TopBarWindow>();
         services.AddSingleton<DockViewModel>();
         services.AddSingleton<DockWindow>();
         services.AddSingleton<LaunchpadViewModel>();
