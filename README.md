@@ -2,10 +2,10 @@
 
 A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visually replace the Windows taskbar. WacUI runs on top of Explorer (it never replaces it), needs no administrator rights, and always restores the Windows taskbar when it exits or crashes.
 
-> **Status:** early development, phase 4 (Launchpad, taskbar hiding, multiple monitors) in review, phase 5 (settings window, polish) next. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** early development, phases 0 to 4 done, notification area in the top bar in review, phase 5 (settings window, polish) next. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Planned features
-- **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup.
+- **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, icons of the apps running in the background (notification area), Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup.
 - **Dock**: pinned apps (imported from the taskbar), running apps with indicators, Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
 - Translucent bars, light/dark theme and accent colour, per-monitor DPI, a menu bar and a Dock on every monitor.
 
@@ -50,6 +50,8 @@ Two top-bar features rely on APIs Windows uses internally but does not document.
 - Power mode selector: `PowerGetEffectiveOverlayScheme` / `PowerSetActiveOverlayScheme` (powrprof.dll).
 - Default audio output switching: the `IPolicyConfig` COM interface.
 
+The notification area works the way alternative taskbars (RetroBar, ManagedShell) do: WacUI creates a hidden window of class `Shell_TrayWnd` above Explorer's, so the icons apps register with `Shell_NotifyIcon` reach WacUI first. Every message is passed on to Explorer, which keeps all its icons: if WacUI stops or crashes, nothing needs restoring. Turn it off with `TopBar.NotificationArea`.
+
 ## Settings
 `%LOCALAPPDATA%\WacUI\settings.json` is created on first launch and read at startup (a settings window comes in phase 5):
 ```json
@@ -63,7 +65,8 @@ Two top-bar features rely on APIs Windows uses internally but does not document.
   },
   "TopBar": {
     "AutoHide": true,        // overlap mode (see below); false reserves the bar's space
-    "AllMonitors": true      // a menu bar on every monitor; false: primary monitor only
+    "AllMonitors": true,     // a menu bar on every monitor; false: primary monitor only
+    "NotificationArea": true // icons of background apps behind a chevron
   },
   "Dock": {
     "IconSize": 40,          // DIP, 24 to 96
@@ -81,6 +84,8 @@ Two top-bar features rely on APIs Windows uses internally but does not document.
 While WacUI runs, the Windows taskbar is hidden: its "automatically hide" setting is turned on (your original setting is saved first in `HKCU\Software\WacUI`) and its windows are hidden on every monitor. Everything is put back when WacUI exits, crashes or the session ends, and the taskbar is hidden again if Explorer restarts. `WacUI.exe --restore-taskbar` stops WacUI and restores the taskbar (the installer uses it).
 
 The **Launchpad** button, on the left of the Dock, opens a panel above the Dock, like the Windows 11 Start menu, with every Start menu app, Store apps included. Type to search (accents are ignored), press Enter to open the first result, and press Esc or click anywhere else to close it.
+
+The **chevron** on the right of the top bar lists the icons of the apps running in the background, like the arrow of the Windows taskbar. Click, double-click and right-click work as on the taskbar.
 
 Overlap mode (the default): each bar stays on screen while no window overlaps it, slides away when one does (a maximised window, or one dragged over it), and comes back while the pointer rests on its screen edge: the top edge for the menu bar, the bottom edge under the Dock. The two bars work independently.
 

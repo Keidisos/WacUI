@@ -22,6 +22,9 @@ public sealed class ForegroundAppService : IDisposable
     /// <summary>Raised on the UI thread.</summary>
     public event EventHandler<string>? Changed;
 
+    /// <summary>Another application's window came to the foreground (even one of the same app). UI thread.</summary>
+    public event EventHandler? WindowActivated;
+
     /// <summary>
     /// Call on the UI thread (the WinEvent hook needs its message loop). Each top bar calls it;
     /// only the first call installs the hook.
@@ -44,6 +47,7 @@ public sealed class ForegroundAppService : IDisposable
 
     private void OnForegroundChanged(nint hwnd)
     {
+        WindowActivated?.Invoke(this, EventArgs.Empty);
         try
         {
             var path = WindowInfo.GetProcessPath(WindowInfo.GetProcessId(hwnd));

@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:conv="clr-namespace:WacUI.Converters"
+        xmlns:services="clr-namespace:WacUI.Services"
         xmlns:session="clr-namespace:WacUI.Core.Session;assembly=WacUI.Core"
         xmlns:views="clr-namespace:WacUI.Views"
         xmlns:vm="clr-namespace:WacUI.ViewModels"
@@ -61,8 +62,30 @@
                        MaxWidth="420" />
         </StackPanel>
 
-        <!-- Right: Bluetooth, network, sound, battery, clock -->
-        <StackPanel Grid.Column="2" Margin="0,0,8,0" Orientation="Horizontal">
+        <!-- Right: hidden icons (notification area), Bluetooth, network, sound, battery, clock -->
+        <StackPanel x:Name="StatusItems" Grid.Column="2" Margin="0,0,8,0" Orientation="Horizontal">
+            <ToggleButton x:Name="TrayButton"
+                          Padding="7,0"
+                          AutomationProperties.Name="Afficher les icônes cachées"
+                          IsChecked="{Binding IsTrayOpen, Mode=TwoWay}"
+                          IsHitTestVisible="{Binding IsOpen, ElementName=TrayPopup, Converter={StaticResource Not}}"
+                          Style="{StaticResource BarToggle}"
+                          ToolTip="Afficher les icônes cachées"
+                          Visibility="{Binding Tray.HasIcons, Converter={StaticResource Visible}}">
+                <TextBlock AutomationProperties.AutomationId="TrayGlyph" FontSize="11">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource BarGlyph}">
+                            <Setter Property="Text" Value="&#xE70D;" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsTrayOpen}" Value="True">
+                                    <Setter Property="Text" Value="&#xE70E;" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </ToggleButton>
+
             <ToggleButton x:Name="BluetoothButton"
                           Padding="8,0"
                           AutomationProperties.Name="Bluetooth"
@@ -236,6 +259,53 @@
                     <Border Style="{StaticResource MenuSeparator}" />
                     <Button Command="{Binding QuitCommand}" Content="Quitter WacUI" Style="{StaticResource MenuEntry}" />
                 </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- Notification area: icons of the apps running in the background -->
+        <Popup x:Name="TrayPopup"
+               AllowsTransparency="True"
+               HorizontalOffset="-12"
+               IsOpen="{Binding IsTrayOpen, Mode=TwoWay}"
+               Placement="Bottom"
+               PlacementTarget="{Binding ElementName=TrayButton}"
+               PopupAnimation="Fade"
+               StaysOpen="False"
+               VerticalOffset="6">
+            <Border Padding="4" Style="{StaticResource PopupCard}">
+                <ItemsControl AutomationProperties.AutomationId="TrayIcons" ItemsSource="{Binding Tray.Icons}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <!-- Five icons per row, like the Windows 11 overflow. -->
+                            <WrapPanel MaxWidth="180" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type services:TrayIconViewModel}">
+                            <Border x:Name="Cell"
+                                    Width="36"
+                                    Height="36"
+                                    Background="Transparent"
+                                    CornerRadius="6"
+                                    MouseDown="OnTrayIconMouseDown"
+                                    MouseMove="OnTrayIconMouseMove"
+                                    MouseUp="OnTrayIconMouseUp"
+                                    ToolTip="{Binding Tip}"
+                                    ToolTipService.IsEnabled="{Binding HasTip}"
+                                    Visibility="{Binding IsVisible, Converter={StaticResource Visible}}">
+                                <Image Width="16"
+                                       Height="16"
+                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                       Source="{Binding Image}" />
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <Trigger SourceName="Cell" Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Cell" Property="Background" Value="{DynamicResource Popup.Hover}" />
+                                </Trigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </Border>
         </Popup>
 
