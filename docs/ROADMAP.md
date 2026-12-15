@@ -6,7 +6,8 @@
 | 1 | TopBar de base | ✅ terminée (PR #2) |
 | 2 | Indicateurs système | ✅ terminée (PR #3) |
 | 3 | Dock | ✅ terminée (PR #4) |
-| 4 | Launchpad et intégration | 🚧 en validation |
+| 4 | Launchpad et intégration | ✅ terminée (PR #5) |
+| 4b | Zone de notification dans la TopBar | 🚧 en validation |
 | 5 | Réglages et finitions | ⏳ |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
@@ -125,6 +126,18 @@ Branche `feat/phase-N` → commits Conventional Commits → `dotnet build` et `d
 - **Apparence** : la TopBar et le Launchpad reprennent le fond translucide du Dock (fenêtres « layered ») au lieu de l'Acrylic de DWM, gris uni sans accélération 3D. Les icônes n'ont plus de liseré clair : Windows les fournit en alpha non prémultiplié, alors qu'elles étaient lues comme prémultipliées.
 - `WacUI.exe --restore-taskbar` : demande l'arrêt de WacUI (8 s, puis arrêt forcé) et restaure la barre des tâches ; prévu pour l'installeur.
 - Vérifié sur la VM : arrêt normal, `--restore-taskbar`, crash simulé, arrêt forcé suivi de `restore-taskbar.ps1`. Dans tous les cas, la barre des tâches revient avec son réglage d'origine.
+
+## Ajout 4b — Zone de notification (icônes des applications en arrière-plan)
+Demande de l'utilisateur après la phase 4 : la petite flèche de la barre des tâches. Méthode choisie avec lui : une vraie zone de notification, comme RetroBar / ManagedShell (non documentée).
+
+**Réalisé**
+- `NotifyAreaHost` (Interop) : fenêtre cachée de classe `Shell_TrayWnd`, sur son propre thread, placée au-dessus de celle d'Explorer. `Shell_NotifyIcon` envoie ses données (`WM_COPYDATA`, `dwData = 1`) à la première `Shell_TrayWnd` trouvée : WacUI les reçoit, puis **transmet chaque message à Explorer**, qui garde donc toutes ses icônes. Si WacUI s'arrête ou plante, sa fenêtre disparaît et Explorer reçoit à nouveau tout directement : rien à restaurer.
+- Les autres messages destinés à la barre des tâches (AppBar, y compris ceux des barres de WacUI, `WM_COMMAND`, messages privés `WM_USER`) sont transmis à Explorer. `Shell_NotifyIconGetRect` reçoit la position du chevron, pour que les applications placent leur fenêtre près de la TopBar.
+- Au démarrage, `TaskbarCreated` est envoyé aux fenêtres des autres applications, qui ajoutent à nouveau leurs icônes. Si Explorer repasse au-dessus (masquage de la barre, redémarrage d'Explorer), WacUI reprend sa place (contrôle toutes les 2 s) et redemande les icônes, au plus une fois toutes les 10 s.
+- Le code de la barre des tâches (`TaskbarWindows`) et une seconde instance ne confondent jamais cette fenêtre avec celle d'Explorer (propriété de fenêtre `WacUI.NotifyAreaHost`).
+- Lecture de `SHELLTRAYDATA` et liste des icônes (`TrayMessage`, `TrayIconStore`, Core, testés) : identité par GUID ou (fenêtre, id), `NIM_ADD/MODIFY/DELETE/SETVERSION`, état masqué. Icônes des applications fermées retirées. Icônes système d'Explorer (volume, réseau…) masquées : la TopBar a les siennes.
+- TopBar : chevron à gauche des indicateurs, affiché s'il y a des icônes ; liste en grille (5 par ligne) avec info-bulles. Les clics sont transmis comme le fait Explorer (`NOTIFYICON_VERSION_4` : point d'ancrage, `NIN_SELECT`, `WM_CONTEXTMENU`, double-clic), avec `AllowSetForegroundWindow` pour que l'application puisse afficher son menu. La liste se ferme quand une application passe au premier plan.
+- Réglage `TopBar.NotificationArea` (vrai par défaut). Vérifié sur la VM : VBoxTray et OneDrive affichés ; à l'arrêt, la barre des tâches d'Explorer revient avec ses icônes.
 
 ## Phase 5 — Réglages et finitions
 - Fenêtre Réglages : position et taille du Dock, grossissement, masquage automatique, format de l'heure, TopBar sur tous les écrans, démarrage avec Windows (clé `HKCU\...\Run`, seulement si l'utilisateur l'active). Persistance dans `%LOCALAPPDATA%\WacUI\settings.json`.
