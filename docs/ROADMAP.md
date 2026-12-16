@@ -11,7 +11,7 @@
 | 5 | Réglages et finitions | ✅ terminée (PR #7, #8) |
 | 5b | Effet verre (Acrylic de Windows) | ✅ (PR #9) |
 | 5c | Centre de notifications | ✅ (PR #10) |
-| 5d | Disposition de la TopBar (3 zones, glisser-déposer) | 🔄 en cours |
+| 5d | Disposition de la TopBar (3 zones, glisser-déposer) | ✅ (PR #11) |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
