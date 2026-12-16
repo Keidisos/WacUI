@@ -73,6 +73,7 @@ internal sealed class DockStackPopup
     private Point _pressPoint;
     private StackEntry? _pressed;
     private bool _dragging;
+    private bool _menuOpen;
     private ItemView? _renaming;
     private TextBox? _renameBox;
 
@@ -167,7 +168,16 @@ internal sealed class DockStackPopup
         // Before PopupKeyboard's Esc (the popup is the outermost element of the route).
         popup.PreviewKeyDown += OnKeyDown;
         PopupKeyboard.Attach(popup);
-        popup.Opened += (_, _) => Opened?.Invoke(this, EventArgs.Empty);
+        popup.Opened += (_, _) =>
+        {
+            if (PresentationSource.FromVisual(popup.Child) is HwndSource source)
+            {
+                source.RemoveHook(OnPopupMessage);
+                source.AddHook(OnPopupMessage);
+            }
+
+            Opened?.Invoke(this, EventArgs.Empty);
+        };
         popup.Closed += (_, _) =>
         {
             if (_cardPopup.IsOpen || _fanPopup.IsOpen)
@@ -831,12 +841,70 @@ internal sealed class DockStackPopup
             // Once this menu has closed.
             target.Dispatcher.BeginInvoke(() => ShowShellMenu(paths), System.Windows.Threading.DispatcherPriority.Background)));
 
+        var acted = false;
+        foreach (var item in menu.Items.OfType<MenuItem>())
+        {
+            item.Click += (_, _) => acted = true;
+        }
+
         menu.PlacementTarget = target;
         menu.Placement = PlacementMode.MousePoint;
-        menu.Closed += (_, _) => SetStaysOpen(false);
+        // Once the menu has let the mouse go.
+        menu.Closed += (_, _) => target.Dispatcher.BeginInvoke(() => AfterMenu(acted));
+        _menuOpen = true;
         SetStaysOpen(true);
         menu.IsOpen = true;
         _logger.LogDebug("Stack item menu opened for {Count} item(s)", selection.Count);
+    }
+
+    /// <summary>
+    /// A menu closed. Closed by a click elsewhere, the stack closes too, as on macOS; else it
+    /// takes the mouse back, so that the next click elsewhere still closes it.
+    /// </summary>
+    private void AfterMenu(bool acted)
+    {
+        _menuOpen = false;
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        var host = _fanPopup.IsOpen ? (UIElement)_fanHost : _card;
+        if (!acted && (!host.IsMouseOver || !IsPopupWindow(WindowInfo.GetForegroundWindow())))
+        {
+            Close();
+            return;
+        }
+
+        SetStaysOpen(true);
+        SetStaysOpen(false);
+    }
+
+    private bool IsPopupWindow(nint hwnd) =>
+        hwnd != 0 && (Handle(_card) == hwnd || Handle(_fanHost) == hwnd);
+
+    private static nint Handle(Visual visual) => PresentationSource.FromVisual(visual) is HwndSource source ? source.Handle : 0;
+
+    /// <summary>
+    /// The popup's window lost the activation: another app or the desktop was clicked. The
+    /// stack closes, unless a menu, a drag or the other popup (fan, card) took it.
+    /// </summary>
+    private nint OnPopupMessage(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+    {
+        const int WM_ACTIVATE = 0x0006;
+        if (msg == WM_ACTIVATE && (wParam & 0xFFFF) == 0)
+        {
+            _card.Dispatcher.BeginInvoke(() =>
+            {
+                if (IsOpen && !_menuOpen && !_dragging && !IsPopupWindow(WindowInfo.GetForegroundWindow()))
+                {
+                    _logger.LogDebug("Stack window deactivated: closing");
+                    Close();
+                }
+            });
+        }
+
+        return 0;
     }
 
     /// <summary>File Explorer's own menu for the items ("More options"), at the pointer.</summary>
@@ -862,6 +930,7 @@ internal sealed class DockStackPopup
 
         var (x, y) = WindowInfo.GetCursorPosition();
         source.AddHook(hook);
+        _menuOpen = true;
         SetStaysOpen(true);
         var outcome = ShellMenuOutcome.Unavailable;
         try
@@ -875,13 +944,17 @@ internal sealed class DockStackPopup
         finally
         {
             source.RemoveHook(hook);
-            SetStaysOpen(false);
         }
 
         _logger.LogInformation("File Explorer menu for {Count} stack item(s): {Outcome} {Failure}", paths.Count, outcome, ShellContextMenu.LastFailure);
         if (outcome == ShellMenuOutcome.Chosen)
         {
+            _menuOpen = false;
             Close();
+        }
+        else
+        {
+            AfterMenu(acted: false);
         }
     }
 
