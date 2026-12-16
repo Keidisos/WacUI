@@ -84,7 +84,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
         // Square: the bar spans the whole width of the screen.
         _glass = Glass.Attach(Root, WindowCorners.Square);
 
-        _popups = [MenuPopup, CalendarPopup, TrayPopup, BluetoothPopup, NetworkPopup, SoundPopup, BatteryPopup, NotificationsPopup, PowerPopup];
+        _popups = [MenuPopup, CalendarPopup, TrayPopup, BluetoothPopup, NetworkPopup, SoundPopup, BatteryPopup, NotificationsPopup, PowerPopup, ControlCenterPopup];
         foreach (var popup in _popups)
         {
             PopupKeyboard.Attach(popup);
@@ -113,6 +113,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
                 [TopBarItems.Clock] = ClockButton,
                 [TopBarItems.Notifications] = NotificationsButton,
                 [TopBarItems.Power] = PowerButton,
+                [TopBarItems.ControlCenter] = ControlCenterButton,
             },
             CreatePin,
             layouts,
@@ -180,9 +181,10 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
         var openTray = args.Contains("--open-tray", StringComparer.OrdinalIgnoreCase);
         var openNotifications = args.Contains("--open-notifications", StringComparer.OrdinalIgnoreCase);
         var openPower = args.Contains("--open-power", StringComparer.OrdinalIgnoreCase);
-        if (IsPrimaryBar && (openTray || openNotifications || openPower || args.Contains("--open-menu", StringComparer.OrdinalIgnoreCase)))
+        var openControl = args.Contains("--open-control", StringComparer.OrdinalIgnoreCase);
+        if (IsPrimaryBar && (openTray || openNotifications || openPower || openControl || args.Contains("--open-menu", StringComparer.OrdinalIgnoreCase)))
         {
-            // Debug: opens the notification area (once the apps have sent their icons), the notifications, the power menu or the WacUI menu.
+            // Debug: opens the notification area (once the apps have sent their icons), the notifications, the power menu, the control centre or the WacUI menu.
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
             timer.Tick += (_, _) =>
             {
@@ -198,6 +200,10 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
                 else if (openPower)
                 {
                     _viewModel.IsPowerOpen = true;
+                }
+                else if (openControl)
+                {
+                    _viewModel.ControlCenter.IsOpen = true;
                 }
                 else
                 {

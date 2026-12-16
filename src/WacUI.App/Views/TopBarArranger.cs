@@ -12,14 +12,15 @@ namespace WacUI.Views;
 /// Puts the top bar items in its three zones (left, centre of the screen, right) as the shared
 /// layout says, and lets the user rearrange them by dragging, like the macOS menu bar:
 /// press, move a few pixels, drop where the accent caret shows. A notification-area icon can
-/// be dragged from the chevron list into the bar (pinned), and out of the bar (unpinned).
+/// be dragged from the chevron list into the bar (pinned); any item but the WacUI menu dragged down
+/// out of the bar leaves it (a pin goes back to the list, a built-in item is hidden).
 /// </summary>
 internal sealed class TopBarArranger : IDisposable
 {
     private const double DragThreshold = 5;
 
-    /// <summary>Distance below the bar at which a dragged pinned icon is taken off it, in DIP.</summary>
-    private const double UnpinDistance = 14;
+    /// <summary>Distance below the bar at which a dragged item is taken off it, in DIP.</summary>
+    private const double TakeOffDistance = 14;
 
     private const double CaretHeight = 18;
 
@@ -39,7 +40,7 @@ internal sealed class TopBarArranger : IDisposable
     private FrameworkElement? _dragElement;
     private bool _external;
     private (TopBarZone Zone, int Index)? _target;
-    private bool _unpin;
+    private bool _takeOff;
 
     public TopBarArranger(
         Grid root,
@@ -201,7 +202,7 @@ internal sealed class TopBarArranger : IDisposable
         _dragId = id;
         _dragElement = element;
         _target = null;
-        _unpin = false;
+        _takeOff = false;
         if (element is not null)
         {
             element.Opacity = 0.45;
@@ -222,9 +223,12 @@ internal sealed class TopBarArranger : IDisposable
             return;
         }
 
-        // A pinned icon pulled down off the bar goes back to the list.
-        _unpin = !_external && TopBarItems.IsTrayPin(_dragId) && point.Y > _root.ActualHeight + UnpinDistance;
-        if (_unpin)
+        // Pulled down off the bar: a pinned icon goes back to the chevron list, a built-in item is
+        // hidden (shown again from Settings). The WacUI menu always stays.
+        _takeOff = !_external
+            && (TopBarItems.IsTrayPin(_dragId) || TopBarItems.IsHideable(_dragId))
+            && point.Y > _root.ActualHeight + TakeOffDistance;
+        if (_takeOff)
         {
             _target = null;
             _caret.Visibility = Visibility.Collapsed;
@@ -278,16 +282,16 @@ internal sealed class TopBarArranger : IDisposable
     {
         var id = _dragId;
         var target = _target;
-        var unpin = _unpin;
+        var takeOff = _takeOff;
         End();
         if (id is null)
         {
             return;
         }
 
-        if (unpin)
+        if (takeOff)
         {
-            _layouts.Update(TopBarLayouts.Unpin(_layouts.Layout, id));
+            _layouts.Update(TopBarLayouts.Hide(_layouts.Layout, id));
         }
         else if (target is { } t)
         {
@@ -306,7 +310,7 @@ internal sealed class TopBarArranger : IDisposable
         _dragElement = null;
         _external = false;
         _target = null;
-        _unpin = false;
+        _takeOff = false;
         _pressed = null;
         _caret.Visibility = Visibility.Collapsed;
         foreach (var (_, frame, _) in _zones)

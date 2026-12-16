@@ -6,8 +6,10 @@ using WacUI.Core;
 using WacUI.Core.Apps;
 using WacUI.Core.Audio;
 using WacUI.Core.Clock;
+using WacUI.Core.Display;
 using WacUI.Core.Dock;
 using WacUI.Core.Lifetime;
+using WacUI.Core.Media;
 using WacUI.Core.Network;
 using WacUI.Core.Notifications;
 using WacUI.Core.Power;
@@ -83,6 +85,8 @@ internal static class AppHost
         services.AddSingleton<SettingsLauncher>();
         services.AddSingleton<NotificationAreaService>();
         services.AddSingleton<INotificationService, NotificationService>();
+        services.AddSingleton<IBrightnessService, BrightnessService>();
+        services.AddSingleton<IMediaService, MediaService>();
         services.AddSingleton<AppLifetime>();
         services.AddSingleton<AutoStartService>();
         services.AddSingleton<SettingsService>();
@@ -115,6 +119,7 @@ internal static class AppHost
         services.AddScoped<SoundViewModel>();
         services.AddScoped<BatteryViewModel>();
         services.AddScoped<NotificationsViewModel>();
+        services.AddScoped<ControlCenterViewModel>();
         services.AddScoped<TopBarViewModel>();
         services.AddScoped<TopBarWindow>();
         services.AddSingleton<DockViewModel>();

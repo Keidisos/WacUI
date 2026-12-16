@@ -15,6 +15,10 @@ public sealed class SettingsLauncher(ILogger<SettingsLauncher> logger)
     public const string Power = "ms-settings:powersleep";
     public const string Notifications = "ms-settings:notifications";
     public const string NotificationsPrivacy = "ms-settings:privacy-notifications";
+    public const string Display = "ms-settings:display";
+
+    /// <summary>A Settings page was opened: the menus of the bar close.</summary>
+    public event EventHandler? Opened;
 
     public void Open(string uri)
     {
@@ -22,6 +26,7 @@ public sealed class SettingsLauncher(ILogger<SettingsLauncher> logger)
         {
             Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true })?.Dispose();
             logger.LogInformation("Opened {Uri}", uri);
+            Opened?.Invoke(this, EventArgs.Empty);
         }
         catch (Win32Exception ex)
         {

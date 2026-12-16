@@ -202,6 +202,34 @@
                 </StackPanel>
             </ToggleButton>
 
+            <!-- Control centre: two switches, as on macOS. -->
+            <ToggleButton x:Name="ControlCenterButton"
+                          Padding="8,0"
+                          AutomationProperties.Name="Centre de contrôle"
+                          IsChecked="{Binding ControlCenter.IsOpen, Mode=TwoWay}"
+                          IsHitTestVisible="{Binding IsOpen, ElementName=ControlCenterPopup, Converter={StaticResource Not}}"
+                          Style="{StaticResource BarToggle}"
+                          ToolTip="Centre de contrôle">
+                <Grid Width="16" Height="13" AutomationProperties.AutomationId="ControlCenterGlyph">
+                    <Path Stroke="{DynamicResource Bar.Foreground}" StrokeThickness="1.2">
+                        <Path.Data>
+                            <GeometryGroup>
+                                <RectangleGeometry RadiusX="2.6" RadiusY="2.6" Rect="0.6,0.6,14.8,5.2" />
+                                <RectangleGeometry RadiusX="2.6" RadiusY="2.6" Rect="0.6,7.2,14.8,5.2" />
+                            </GeometryGroup>
+                        </Path.Data>
+                    </Path>
+                    <Path Fill="{DynamicResource Bar.Foreground}">
+                        <Path.Data>
+                            <GeometryGroup>
+                                <EllipseGeometry Center="3.2,3.2" RadiusX="2" RadiusY="2" />
+                                <EllipseGeometry Center="12.8,9.8" RadiusX="2" RadiusY="2" />
+                            </GeometryGroup>
+                        </Path.Data>
+                    </Path>
+                </Grid>
+            </ToggleButton>
+
             <ToggleButton x:Name="ClockButton"
 
                           AutomationProperties.Name="Horloge"
@@ -288,6 +316,20 @@
                             Style="{StaticResource MenuEntry}"
                             themes:MenuIcon.Glyph="&#xE711;" />
                 </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- Control centre -->
+        <Popup x:Name="ControlCenterPopup"
+               AllowsTransparency="True"
+               HorizontalOffset="-12"
+               IsOpen="{Binding ControlCenter.IsOpen, Mode=TwoWay}"
+               Placement="Bottom"
+               PlacementTarget="{Binding ElementName=ControlCenterButton}"
+               StaysOpen="False"
+               VerticalOffset="6">
+            <Border Padding="8" Style="{StaticResource PopupCard}">
+                <views:ControlCenterPanel DataContext="{Binding ControlCenter}" />
             </Border>
         </Popup>
 
