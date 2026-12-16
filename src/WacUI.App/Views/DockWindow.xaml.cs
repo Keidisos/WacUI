@@ -612,22 +612,22 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
 
     private ContextMenu AppMenu(DockAppItemViewModel app)
     {
-        var menu = NewMenu(app.Name);
-        menu.Items.Add(Entry(app.IsRunning ? "Nouvelle fenêtre" : "Ouvrir", () => _vm.NewWindow(app)));
+        var menu = ShellMenus.Create(app.Name);
+        menu.Items.Add(ShellMenus.Entry(app.IsRunning ? "Nouvelle fenêtre" : "Ouvrir", () => _vm.NewWindow(app)));
         if (app.IsPinned)
         {
-            menu.Items.Add(Entry("Retirer du Dock", () => _vm.Unpin(app)));
+            menu.Items.Add(ShellMenus.Entry("Retirer du Dock", () => _vm.Unpin(app)));
         }
         else if (app.IsRunning)
         {
-            menu.Items.Add(Entry("Garder dans le Dock", () => _vm.Pin(app)));
+            menu.Items.Add(ShellMenus.Entry("Garder dans le Dock", () => _vm.Pin(app)));
         }
 
         if (app.IsRunning)
         {
             var count = app.Running?.Windows.Count ?? 0;
             menu.Items.Add(new Separator());
-            menu.Items.Add(Entry(count > 1 ? $"Fermer les {count} fenêtres" : "Fermer la fenêtre", () => _vm.CloseWindows(app)));
+            menu.Items.Add(ShellMenus.Entry(count > 1 ? $"Fermer les {count} fenêtres" : "Fermer la fenêtre", () => _vm.CloseWindows(app)));
         }
 
         return menu;
@@ -635,28 +635,12 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
 
     private ContextMenu TrashMenu(DockTrashItemViewModel trash)
     {
-        var menu = NewMenu(trash.Name);
-        menu.Items.Add(Entry("Ouvrir", _vm.OpenTrash));
-        var empty = Entry("Vider la corbeille…", () => _vm.EmptyTrash(_hwnd));
+        var menu = ShellMenus.Create(trash.Name);
+        menu.Items.Add(ShellMenus.Entry("Ouvrir", _vm.OpenTrash));
+        var empty = ShellMenus.Entry("Vider la corbeille…", () => _vm.EmptyTrash(_hwnd));
         empty.IsEnabled = !trash.IsEmpty;
         menu.Items.Add(empty);
         return menu;
-    }
-
-    private static ContextMenu NewMenu(string title)
-    {
-        var menu = new ContextMenu();
-        Glass.Attach(menu);
-        menu.Items.Add(new MenuItem { Header = title, IsEnabled = false, FontWeight = FontWeights.SemiBold });
-        menu.Items.Add(new Separator());
-        return menu;
-    }
-
-    private static MenuItem Entry(string header, Action action)
-    {
-        var item = new MenuItem { Header = header };
-        item.Click += (_, _) => action();
-        return item;
     }
 
     // ----- Drag and drop -----

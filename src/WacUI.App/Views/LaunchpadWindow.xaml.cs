@@ -211,6 +211,88 @@ public partial class LaunchpadWindow : Window
         }
     }
 
+    /// <summary>
+    /// Right-click on an app: Open, Keep in Dock or Remove from Dock, Run as administrator,
+    /// Open file location and Uninstall, each only when it applies to the app (as in the Start
+    /// menu). The panel stays open while the menu is, and for Dock changes.
+    /// </summary>
+    private void OnTileRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: LaunchpadItemViewModel item } tile)
+        {
+            return;
+        }
+
+        OpenMenu(item, tile, atPointer: true);
+        e.Handled = true;
+    }
+
+#if DEBUG
+    /// <summary>Debug (--open-launchpad-menu=name): the context menu of the first app whose name contains <paramref name="name"/>.</summary>
+    public void OpenMenuFor(string name)
+    {
+        var item = _vm.Items.FirstOrDefault(i => i.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
+        if (item is null || AppGrid.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement tile)
+        {
+            _logger.LogWarning("Launchpad menu: no app named like {Name}", name);
+            return;
+        }
+
+        tile.BringIntoView();
+        OpenMenu(item, tile, atPointer: false);
+    }
+#endif
+
+    private void OpenMenu(LaunchpadItemViewModel item, FrameworkElement tile, bool atPointer)
+    {
+        var menu = ShellMenus.Create(item.Name);
+        menu.Items.Add(ShellMenus.Entry("Ouvrir", () =>
+        {
+            if (_vm.Launch(item))
+            {
+                CloseLaunchpad("launched an app");
+            }
+        }));
+        if (_vm.PinFor(item) is not null)
+        {
+            menu.Items.Add(ShellMenus.Entry(_vm.IsInDock(item) ? "Retirer du Dock" : "Garder dans le Dock", () => _vm.ToggleDock(item)));
+        }
+
+        if (_vm.CanRunAsAdministrator(item))
+        {
+            menu.Items.Add(ShellMenus.Entry("Exécuter en tant qu'administrateur", () =>
+            {
+                CloseLaunchpad("run as administrator"); // the consent prompt takes the screen
+                _vm.RunAsAdministrator(item);
+            }));
+        }
+
+        if (_vm.CanOpenFileLocation(item))
+        {
+            menu.Items.Add(ShellMenus.Entry("Ouvrir l'emplacement du fichier", () =>
+            {
+                CloseLaunchpad("opened the file location");
+                _vm.OpenFileLocation(item);
+            }));
+        }
+
+        if (_vm.CanUninstall(item))
+        {
+            menu.Items.Add(new System.Windows.Controls.Separator());
+            menu.Items.Add(ShellMenus.Entry("Désinstaller…", () =>
+            {
+                CloseLaunchpad("uninstall"); // the confirmation would close it anyway (deactivation)
+                _ = _vm.UninstallAsync(item);
+            }));
+        }
+
+        menu.PlacementTarget = tile;
+        menu.Placement = atPointer ? System.Windows.Controls.Primitives.PlacementMode.MousePoint : System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.Opened += (_, _) => Motion.Appear(menu, -Motion.Slide);
+        menu.IsOpen = true;
+        _logger.LogDebug("Launchpad menu opened for {Name}", item.Name);
+    }
+
     private static void Animate(DependencyProperty property, IAnimatable element, double from, double to, Duration duration, Action? completed = null)
     {
         var animation = new DoubleAnimation(from, to, duration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };

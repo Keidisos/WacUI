@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
+using WacUI.Core.Dock;
 using WacUI.Core.Launchpad;
 using WacUI.Interop;
 using WacUI.Services;
@@ -45,6 +46,8 @@ public sealed partial class LaunchpadViewModel : ObservableObject
     private readonly LaunchpadCatalogService _catalog;
     private readonly ShellIconProvider _shell;
     private readonly AppLauncher _launcher;
+    private readonly DockViewModel _dock;
+    private readonly DialogService _dialogs;
     private readonly ILogger<LaunchpadViewModel> _logger;
     private readonly Dictionary<string, LaunchpadItemViewModel> _byId = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, LaunchpadCacheEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
@@ -59,11 +62,19 @@ public sealed partial class LaunchpadViewModel : ObservableObject
     [ObservableProperty]
     private bool _isEmpty;
 
-    public LaunchpadViewModel(LaunchpadCatalogService catalog, ShellIconProvider shell, AppLauncher launcher, ILogger<LaunchpadViewModel> logger)
+    public LaunchpadViewModel(
+        LaunchpadCatalogService catalog,
+        ShellIconProvider shell,
+        AppLauncher launcher,
+        DockViewModel dock,
+        DialogService dialogs,
+        ILogger<LaunchpadViewModel> logger)
     {
         _catalog = catalog;
         _shell = shell;
         _launcher = launcher;
+        _dock = dock;
+        _dialogs = dialogs;
         _logger = logger;
     }
 
@@ -131,6 +142,108 @@ public sealed partial class LaunchpadViewModel : ObservableObject
     {
         _logger.LogInformation("Launchpad: launching {Name} ({Id})", item.Name, item.App.Id);
         return _launcher.Open(item.ParsingName);
+    }
+
+    // ----- Context menu -----
+
+    /// <summary>
+    /// What the catalog knows about an app (target, shortcut, package). Without a catalog (apps
+    /// read in process), only what the id tells.
+    /// </summary>
+    public LaunchpadCacheEntry Details(LaunchpadItemViewModel item) =>
+        _entries.TryGetValue(item.App.Id, out var entry)
+            ? entry
+            : new LaunchpadCacheEntry(item.Name, item.App.Id, Package: LaunchpadActions.PackageFamilyOf(item.App.Id));
+
+    /// <summary>The Dock pin for the app, or null when the Dock could not recognise its windows.</summary>
+    public PinnedApp? PinFor(LaunchpadItemViewModel item) => LaunchpadActions.PinFor(Details(item));
+
+    public bool IsInDock(LaunchpadItemViewModel item) => PinFor(item) is { } pin && _dock.IsPinned(pin.Key);
+
+    public void ToggleDock(LaunchpadItemViewModel item)
+    {
+        if (PinFor(item) is not { } pin)
+        {
+            return;
+        }
+
+        if (_dock.IsPinned(pin.Key))
+        {
+            _dock.Unpin(pin.Key);
+        }
+        else
+        {
+            _dock.Pin(pin);
+        }
+    }
+
+    public bool CanRunAsAdministrator(LaunchpadItemViewModel item) => LaunchpadActions.ElevationTarget(Details(item), out _) is not null;
+
+    public bool RunAsAdministrator(LaunchpadItemViewModel item)
+    {
+        var target = LaunchpadActions.ElevationTarget(Details(item), out var arguments);
+        return target is not null && _launcher.RunAsAdministrator(target, arguments);
+    }
+
+    public bool CanOpenFileLocation(LaunchpadItemViewModel item) => LaunchpadActions.FileLocation(Details(item)) is not null;
+
+    public bool OpenFileLocation(LaunchpadItemViewModel item)
+    {
+        var path = LaunchpadActions.FileLocation(Details(item));
+        if (path is null)
+        {
+            return false;
+        }
+
+        var shown = ShellItems.SelectInExplorer(path);
+        _logger.LogInformation("Launchpad: file location of {Name}: {Path} ({Result})", item.Name, path, shown ? "shown" : "not found");
+        return shown;
+    }
+
+    public bool CanUninstall(LaunchpadItemViewModel item) =>
+        LaunchpadActions.CanUninstall(Details(item), Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+
+    /// <summary>
+    /// As the Start menu does: a Store app is removed here, after a confirmation (documented
+    /// PackageManager API, for this user, no administrator rights); a classic program is
+    /// uninstalled from Settings › Apps › Installed apps, where its own uninstaller runs.
+    /// </summary>
+    public async Task UninstallAsync(LaunchpadItemViewModel item)
+    {
+        var details = Details(item);
+        if (details.Package is not { } family)
+        {
+            _logger.LogInformation("Launchpad: uninstall {Name} from Settings", item.Name);
+            _launcher.Open("ms-settings:appsfeatures");
+            return;
+        }
+
+        if (!_dialogs.ConfirmUninstall(item.Name))
+        {
+            _logger.LogInformation("Launchpad: uninstall of {Name} cancelled", item.Name);
+            return;
+        }
+
+        _logger.LogInformation("Launchpad: uninstalling {Name} ({Family})", item.Name, family);
+        try
+        {
+            var manager = new Windows.Management.Deployment.PackageManager();
+            var packages = manager.FindPackagesForUser(string.Empty, family).ToList();
+            foreach (var package in packages)
+            {
+                await manager.RemovePackageAsync(package.Id.FullName).AsTask();
+            }
+
+            _logger.LogInformation("Launchpad: {Name} uninstalled ({Count} package(s))", item.Name, packages.Count);
+            _apps = _apps.Where(a => !string.Equals(a.Id, item.App.Id, StringComparison.OrdinalIgnoreCase)).ToArray();
+            ApplyFilter();
+        }
+        catch (Exception ex)
+        {
+            // Windows says why (in use, part of Windows, policy…): show it rather than nothing.
+            _logger.LogWarning(ex, "Launchpad: could not uninstall {Name}", item.Name);
+            _dialogs.ShowError($"Impossible de désinstaller « {item.Name} »", ex.Message);
+        }
     }
 
     /// <summary>Enter in the search box: launches the best match.</summary>

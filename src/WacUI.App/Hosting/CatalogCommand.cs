@@ -73,8 +73,10 @@ internal static class CatalogCommand
             .ToDictionary(g => g.Key, g => g.First().IconStamp, StringComparer.OrdinalIgnoreCase)
             ?? [];
 
-        var apps = LaunchpadCatalog.Clean(ShellItems.EnumerateApps().Select(e => new LaunchpadApp(e.Name, e.Id)));
+        var shellApps = ShellItems.EnumerateApps();
+        var apps = LaunchpadCatalog.Clean(shellApps.Select(e => new LaunchpadApp(e.Name, e.Id)));
         var enumerated = started.ElapsedMilliseconds;
+        var describe = Describer(shellApps, log);
 
         var now = DateTime.UtcNow;
         var extracted = 0;
@@ -85,18 +87,18 @@ internal static class CatalogCommand
             var path = Path.Combine(directory, file);
             if (known.TryGetValue(file, out var stamp) && !LaunchpadCache.IsIconStale(stamp, now) && File.Exists(path))
             {
-                entries.Add(new LaunchpadCacheEntry(app.Name, app.Id, file, stamp));
+                entries.Add(describe(new LaunchpadCacheEntry(app.Name, app.Id, file, stamp)));
                 continue;
             }
 
             if (TryWriteIcon(ShellItems.AppsFolderPrefix + app.Id, pixels, path))
             {
                 extracted++;
-                entries.Add(new LaunchpadCacheEntry(app.Name, app.Id, file, now.Ticks));
+                entries.Add(describe(new LaunchpadCacheEntry(app.Name, app.Id, file, now.Ticks)));
             }
             else
             {
-                entries.Add(new LaunchpadCacheEntry(app.Name, app.Id));
+                entries.Add(describe(new LaunchpadCacheEntry(app.Name, app.Id)));
             }
         }
 
@@ -106,6 +108,88 @@ internal static class CatalogCommand
 
         log.Information("Catalog: {Count} apps, {Extracted} icons extracted at {Pixels} px, {Removed} files removed ({Enumerated} ms to list, {Ms} ms in all)",
             entries.Count, extracted, pixels, removed, enumerated, started.ElapsedMilliseconds);
+    }
+
+    /// <summary>
+    /// Adds what the Launchpad's context menu needs to an entry: the target, arguments and
+    /// Start menu shortcut of a classic app; the package family of a Store app and whether
+    /// the user may uninstall it (parts of Windows cannot be).
+    /// </summary>
+    private static Func<LaunchpadCacheEntry, LaunchpadCacheEntry> Describer(IReadOnlyList<ShellAppEntry> shellApps, Serilog.ILogger log)
+    {
+        var byId = shellApps
+            .GroupBy(e => e.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var links = ReadStartMenuLinks();
+        var removable = RemovablePackages(log);
+
+        return entry =>
+        {
+            var family = LaunchpadActions.PackageFamilyOf(entry.Id);
+            if (family is not null)
+            {
+                return entry with { Package = family, Removable = removable.Contains(family) };
+            }
+
+            var shell = byId.GetValueOrDefault(entry.Id);
+            return entry with
+            {
+                Target = shell?.Target,
+                Arguments = shell?.Arguments,
+                Link = LaunchpadActions.FindLink(entry.Id, shell?.Target, shell?.Arguments, links),
+            };
+        };
+    }
+
+    /// <summary>The shortcuts of both Start menu folders (all users and this user).</summary>
+    private static List<StartMenuLink> ReadStartMenuLinks()
+    {
+        var links = new List<StartMenuLink>();
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+        foreach (var folder in new[] { Environment.SpecialFolder.CommonPrograms, Environment.SpecialFolder.Programs })
+        {
+            var path = Environment.GetFolderPath(folder);
+            if (path.Length == 0 || !Directory.Exists(path))
+            {
+                continue;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(path, "*.lnk", options))
+            {
+                if (ShellItems.TryReadLink(file) is { } info)
+                {
+                    links.Add(new StartMenuLink(file, info.AppUserModelId, info.TargetPath, info.Arguments));
+                }
+            }
+        }
+
+        return links;
+    }
+
+    /// <summary>
+    /// Families of the user's packages that can be uninstalled: everything but frameworks and
+    /// the packages signed as part of Windows (Settings, Start…). Documented PackageManager
+    /// API; listing the current user's packages needs no administrator rights.
+    /// </summary>
+    private static HashSet<string> RemovablePackages(Serilog.ILogger log)
+    {
+        var families = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var package in new Windows.Management.Deployment.PackageManager().FindPackagesForUser(string.Empty))
+            {
+                if (!package.IsFramework && package.SignatureKind != Windows.ApplicationModel.PackageSignatureKind.System)
+                {
+                    families.Add(package.Id.FamilyName);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+        {
+            log.Warning(ex, "Catalog: could not list the installed packages");
+        }
+
+        return families;
     }
 
     private static bool TryWriteIcon(string parsingName, int pixels, string path)

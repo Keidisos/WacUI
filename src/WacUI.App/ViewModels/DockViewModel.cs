@@ -259,6 +259,35 @@ public sealed partial class DockViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>True when an app recognised by <paramref name="key"/> is pinned to the Dock.</summary>
+    public bool IsPinned(AppKey key) => _layout.Pinned.Any(p => p.Key.Matches(key));
+
+    /// <summary>Keeps an app in the Dock, after the other pins (Launchpad menu). Nothing if it is there already.</summary>
+    public void Pin(PinnedApp pin)
+    {
+        if (pin.Key.IsEmpty || IsPinned(pin.Key))
+        {
+            return;
+        }
+
+        AddPin(pin, null);
+    }
+
+    /// <summary>Removes the pin of the app recognised by <paramref name="key"/> (Launchpad menu).</summary>
+    public void Unpin(AppKey key)
+    {
+        var pin = _layout.Pinned.FirstOrDefault(p => p.Key.Matches(key));
+        if (pin is null)
+        {
+            return;
+        }
+
+        _layout.Pinned.Remove(pin);
+        _store.Save(_layout);
+        _logger.LogInformation("Removed {Name} from the Dock", pin.Name);
+        Rebuild();
+    }
+
     public void Unpin(DockAppItemViewModel item)
     {
         if (item.Pin is null)

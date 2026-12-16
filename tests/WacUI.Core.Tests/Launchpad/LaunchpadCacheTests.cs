@@ -36,7 +36,8 @@ public sealed class LaunchpadCacheTests : IDisposable
     {
         var catalog = Catalog(
             new LaunchpadCacheEntry("Calculatrice", "Calc!App", "abc-64.png", 42),
-            new LaunchpadCacheEntry("Paint", "Paint!App"));
+            new LaunchpadCacheEntry("Paint", "Paint!App", Package: "Paint_8wekyb3d8bbwe", Removable: true),
+            new LaunchpadCacheEntry("Edge", "MSEdge", Target: @"C:\Edge\msedge.exe", Arguments: "--flag", Link: @"C:\Start\Edge.lnk"));
 
         var read = LaunchpadCache.TryDeserialize(LaunchpadCache.Serialize(catalog));
 
@@ -51,7 +52,8 @@ public sealed class LaunchpadCacheTests : IDisposable
     [InlineData("not json")]
     [InlineData("null")]
     [InlineData("{\"Version\":99,\"IconPixels\":64,\"CreatedUtc\":\"2026-12-01T00:00:00Z\",\"Apps\":[]}")]
-    [InlineData("{\"Version\":1,\"IconPixels\":64,\"CreatedUtc\":\"2026-12-01T00:00:00Z\"}")]
+    [InlineData("{\"Version\":2,\"IconPixels\":64,\"CreatedUtc\":\"2026-12-01T00:00:00Z\"}")]
+    [InlineData("{\"Version\":1,\"IconPixels\":64,\"CreatedUtc\":\"2026-12-01T00:00:00Z\",\"Apps\":[]}")] // before the app details
     public void TryDeserialize_RejectsInvalidCatalogs(string json) =>
         Assert.Null(LaunchpadCache.TryDeserialize(json));
 
@@ -59,7 +61,7 @@ public sealed class LaunchpadCacheTests : IDisposable
     public void TryDeserialize_DropsBlankAppsAndIconPathsOutsideTheFolder()
     {
         const string json = """
-            {"Version":1,"IconPixels":64,"CreatedUtc":"2026-12-01T00:00:00Z","Apps":[
+            {"Version":2,"IconPixels":64,"CreatedUtc":"2026-12-01T00:00:00Z","Apps":[
               {"Name":"Paint","Id":"Paint!App","Icon":"a-64.png"},
               {"Name":"","Id":"Blank!App"},
               {"Name":"Evil","Id":"Evil!App","Icon":"..\\..\\settings.json"},

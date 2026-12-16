@@ -172,3 +172,10 @@ DwmUpdateThumbnailProperties
 DwmQueryThumbnailSourceSize
 DWM_THUMBNAIL_PROPERTIES
 SHGetKnownFolderPath
+
+// Launchpad context menu: app details and "open file location"
+IShellItem2
+PKEY_Link_TargetParsingPath
+PKEY_Link_Arguments
+SHOpenFolderAndSelectItems
+SHParseDisplayName

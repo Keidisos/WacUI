@@ -85,7 +85,20 @@ public partial class App : Application
             }, DispatcherPriority.ApplicationIdle);
         }
         var cycleLaunchpad = e.Args.Contains("--launchpad-cycle", StringComparer.OrdinalIgnoreCase);
-        if (cycleLaunchpad || e.Args.Contains("--open-launchpad", StringComparer.OrdinalIgnoreCase))
+        var launchpadMenu = e.Args.FirstOrDefault(a => a.StartsWith("--open-launchpad-menu=", StringComparison.OrdinalIgnoreCase))?.Split('=', 2)[1];
+        if (launchpadMenu is not null)
+        {
+            // Debug: opens the Launchpad, then the context menu of an app (part of its name).
+            Dispatcher.BeginInvoke(async () =>
+            {
+                var primary = WacUI.Interop.Monitors.GetAll()[0];
+                var launchpad = _host.Services.GetRequiredService<LaunchpadWindow>();
+                launchpad.Toggle(primary, primary.WorkArea.Bottom - (int)(70 * primary.Dpi / 96));
+                await Task.Delay(TimeSpan.FromSeconds(2));
+                launchpad.OpenMenuFor(launchpadMenu);
+            }, DispatcherPriority.ApplicationIdle);
+        }
+        else if (cycleLaunchpad || e.Args.Contains("--open-launchpad", StringComparer.OrdinalIgnoreCase))
         {
             // Debug: opens the Launchpad at start-up, to check it without clicking the Dock;
             // --launchpad-cycle closes it 5 s later (memory measures after a use).

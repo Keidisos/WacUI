@@ -45,6 +45,36 @@ public sealed class AppLauncher(ILogger<AppLauncher> logger)
 
     public bool Open(string target) => Start(target, null);
 
+    /// <summary>
+    /// "Run as administrator": ShellExecute's runas verb, so Windows shows its own consent
+    /// prompt. WacUI itself stays unelevated; a declined prompt is only logged.
+    /// </summary>
+    public bool RunAsAdministrator(string target, string? arguments)
+    {
+        try
+        {
+            var info = new ProcessStartInfo(target) { UseShellExecute = true, Verb = "runas" };
+            if (!string.IsNullOrEmpty(arguments))
+            {
+                info.Arguments = arguments;
+            }
+
+            Process.Start(info)?.Dispose();
+            logger.LogInformation("Launched {Target} as administrator", target);
+            return true;
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) // ERROR_CANCELLED
+        {
+            logger.LogInformation("Run as administrator of {Target} declined at the prompt", target);
+            return false;
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
+        {
+            logger.LogWarning(ex, "Could not launch {Target} as administrator", target);
+            return false;
+        }
+    }
+
     private bool Start(string target, string? arguments)
     {
         try
