@@ -36,6 +36,7 @@ public partial class SettingsWindow : Window
     {
         // A change made just before closing is not lost.
         _viewModel.Flush();
+        _viewModel.Detach();
         base.OnClosing(e);
     }
 

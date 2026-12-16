@@ -9,9 +9,38 @@ using Microsoft.Extensions.Logging;
 using WacUI.Core;
 using WacUI.Core.Clock;
 using WacUI.Core.Settings;
+using WacUI.Core.TopBar;
 using WacUI.Services;
 
 namespace WacUI.ViewModels;
+
+/// <summary>An item of the menu bar, shown or hidden from Settings.</summary>
+public sealed partial class TopBarItemToggle(string id, string label, Action<string, bool> apply) : ObservableObject
+{
+    private bool _applying;
+
+    [ObservableProperty]
+    private bool _isShown;
+
+    public string Id { get; } = id;
+
+    public string Label { get; } = label;
+
+    internal void Sync(bool shown)
+    {
+        _applying = true;
+        IsShown = shown;
+        _applying = false;
+    }
+
+    partial void OnIsShownChanged(bool value)
+    {
+        if (!_applying)
+        {
+            apply(Id, value);
+        }
+    }
+}
 
 /// <summary>A page of the settings window.</summary>
 public sealed record SettingsSection(string Key, string Title, string Glyph);
@@ -131,11 +160,29 @@ public sealed partial class SettingsViewModel : ObservableObject
             new("dock", "Dock", ""),
             new("about", "WacUI", ""),
         ];
+        TopBarItemToggles =
+        [
+            new(TopBarItems.AppName, "Nom de l'application active", ShowTopBarItem),
+            new(TopBarItems.Tray, "Flèche des icônes en arrière-plan", ShowTopBarItem),
+            new(TopBarItems.ControlCenter, "Centre de contrôle", ShowTopBarItem),
+            new(TopBarItems.Network, "Réseau", ShowTopBarItem),
+            new(TopBarItems.Bluetooth, "Bluetooth", ShowTopBarItem),
+            new(TopBarItems.Sound, "Son", ShowTopBarItem),
+            new(TopBarItems.Battery, "Batterie", ShowTopBarItem),
+            new(TopBarItems.Clock, "Horloge", ShowTopBarItem),
+            new(TopBarItems.Notifications, "Notifications", ShowTopBarItem),
+            new(TopBarItems.Power, "Alimentation", ShowTopBarItem),
+        ];
+        SyncTopBarItems();
+        _topBarLayout.Changed += OnTopBarLayoutChanged;
         _selectedSection = Sections[0];
         Load(_service.Snapshot());
     }
 
     public IReadOnlyList<SettingsSection> Sections { get; }
+
+    /// <summary>The items of the menu bar that can be hidden (the WacUI menu always stays).</summary>
+    public IReadOnlyList<TopBarItemToggle> TopBarItemToggles { get; }
 
     public bool IsGeneral => SelectedSection.Key == "general";
 
@@ -155,6 +202,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string SettingsFile => _paths.SettingsFile;
 
     public string LogsDirectory => _paths.LogsDirectory;
+
+    /// <summary>The window is closing: stop following the shared menu bar layout.</summary>
+    public void Detach() => _topBarLayout.Changed -= OnTopBarLayoutChanged;
 
     /// <summary>Applies a pending change at once (window closing).</summary>
     public void Flush()
@@ -305,6 +355,23 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenLogs() => OpenInShell(_paths.LogsDirectory, select: false);
+
+    private void ShowTopBarItem(string id, bool shown)
+    {
+        var layout = _topBarLayout.Layout;
+        _topBarLayout.Update(shown ? TopBarLayouts.Show(layout, id) : TopBarLayouts.Hide(layout, id));
+    }
+
+    private void OnTopBarLayoutChanged(object? sender, EventArgs e) => SyncTopBarItems();
+
+    private void SyncTopBarItems()
+    {
+        var hidden = _topBarLayout.Layout.Hidden;
+        foreach (var toggle in TopBarItemToggles)
+        {
+            toggle.Sync(!hidden.Contains(toggle.Id));
+        }
+    }
 
     [RelayCommand]
     private void ResetTopBarLayout()
