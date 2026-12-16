@@ -174,6 +174,11 @@ Demande de l'utilisateur : un vrai effet « verre » façon Apple sur le Dock, l
 - Mesures : CPU au repos ~0,03 %, mémoire identique à `main` dans les mêmes conditions. Vérifié dans la VM : flou sous la TopBar, le menu WacUI, le Dock et le Launchpad ; le verre du Dock suit son glissement hors de l'écran et retour ; fenêtres de verre masquées à la fermeture du Launchpad.
 - Non testé dans la VM (registre hors `HKCU\Software\WacUI`, donc pas modifié) : thème clair et effets de transparence désactivés.
 
+**Ajustements après le premier retour**
+- Plus de transparence : voile et reflet réduits environ de moitié. La teinte de l'Acrylic elle-même est fixée par Windows ; une fenêtre de verre rendue « layered » avec une opacité globale perd son flou (testé), donc pas de réglage possible de ce côté.
+- Fermeture du Launchpad saccadée (mesuré : 2 à 6 images en 250 ms, 50 à 135 ms par image) : une grande fenêtre WPF transparente rendue par le GPU est relue en mémoire à chaque image, ce qui est très lent sur le GPU virtuel. Le Launchpad est désormais rendu par le CPU (`RenderMode.SoftwareOnly`) : 16 à 34 ms par image. L'ouverture attend la première image (mise en page de la grille) avant de lancer l'animation. Un fondu par `UpdateLayeredWindow` a été écarté : WPF réinitialise l'opacité à chaque rendu.
+- Nouvelle icône du Launchpad (tuile de verre sombre, grille 3×3 en dégradé), confirmation Éteindre/Redémarrer/Se déconnecter en carte de verre avec l'icône de l'action et des boutons arrondis (l'Acrylic posé directement sur la fenêtre WPF la rendait noire), zone de notification avec un titre et des cases plus grandes.
+
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.
 - `installer/WacUI.iss` : installation par utilisateur **sans droits admin** (`PrivilegesRequired=lowest`, `{localappdata}\Programs\WacUI`), raccourci dans le menu Démarrer, tâche optionnelle « Lancer au démarrage de Windows », désinstallation qui ferme WacUI, lance `--restore-taskbar` et supprime la clé Run.

@@ -1,11 +1,11 @@
+using System.Windows.Media;
 using Microsoft.Extensions.DependencyInjection;
 using WacUI.Core.Session;
-using WacUI.Themes;
 using WacUI.Views;
 
 namespace WacUI.Services;
 
-public sealed class DialogService(IServiceProvider services, ThemeManager theme)
+public sealed class DialogService(IServiceProvider services)
 {
     private AboutWindow? _about;
     private SettingsWindow? _settings;
@@ -45,16 +45,18 @@ public sealed class DialogService(IServiceProvider services, ThemeManager theme)
     /// <summary>Asks before an action that ends the session. Returns true to proceed.</summary>
     public bool ConfirmSessionAction(SessionAction action)
     {
-        var (title, confirm) = action switch
+        // Same glyphs as the WacUI menu; a colour per action (red: the computer turns off).
+        var (glyph, color, title, confirm) = action switch
         {
-            SessionAction.Restart => ("Voulez-vous vraiment redémarrer l'ordinateur maintenant ?", "Redémarrer"),
-            SessionAction.ShutDown => ("Voulez-vous vraiment éteindre l'ordinateur maintenant ?", "Éteindre"),
-            SessionAction.SignOut => ("Voulez-vous vraiment fermer la session maintenant ?", "Se déconnecter"),
+            SessionAction.Restart => ("", Color.FromRgb(0x4C, 0xA3, 0xFF), "Redémarrer l'ordinateur ?", "Redémarrer"),
+            SessionAction.ShutDown => ("", Color.FromRgb(0xFF, 0x5F, 0x63), "Éteindre l'ordinateur ?", "Éteindre"),
+            SessionAction.SignOut => ("", Color.FromRgb(0xB3, 0x8B, 0xFF), "Fermer la session ?", "Se déconnecter"),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
         };
 
         var dialog = new ConfirmDialog(
-            theme,
+            glyph,
+            color,
             title,
             "Les applications ouvertes seront fermées. Les documents non enregistrés peuvent être perdus.",
             confirm);

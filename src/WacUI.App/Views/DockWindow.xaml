@@ -98,36 +98,65 @@
             </Grid>
         </DataTemplate>
 
-        <!-- Launchpad: gradient tile with a 3x3 grid of rounded squares, scaled with the icon size. -->
+        <!--
+            Launchpad: a dark glass tile (sheen at the top, light rim) holding a 3x3 grid of
+            rounded squares painted with one gradient across the whole grid. Drawn on a 64 grid,
+            inset like the other app icons, and scaled with the icon size.
+        -->
         <DataTemplate DataType="{x:Type vm:DockLaunchpadItemViewModel}">
             <Grid AutomationProperties.Name="{Binding Name}" Background="Transparent">
                 <Viewbox>
-                    <Border Width="64" Height="64" CornerRadius="14">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                <GradientStop Offset="0" Color="#FF5B5FEF" />
-                                <GradientStop Offset="1" Color="#FFE0457B" />
-                            </LinearGradientBrush>
-                        </Border.Background>
-                        <UniformGrid Margin="13" Columns="3" Rows="3">
-                            <UniformGrid.Resources>
-                                <Style TargetType="Border">
-                                    <Setter Property="Margin" Value="2.5" />
-                                    <Setter Property="CornerRadius" Value="3" />
-                                    <Setter Property="Background" Value="#E6FFFFFF" />
-                                </Style>
-                            </UniformGrid.Resources>
-                            <Border />
-                            <Border />
-                            <Border />
-                            <Border />
-                            <Border />
-                            <Border />
-                            <Border />
-                            <Border />
-                            <Border />
-                        </UniformGrid>
-                    </Border>
+                    <Grid Width="64" Height="64">
+                        <Border Margin="4" CornerRadius="13" BorderThickness="1">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Offset="0" Color="#FF363B58" />
+                                    <GradientStop Offset="1" Color="#FF15172A" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Border.BorderBrush>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Offset="0" Color="#80FFFFFF" />
+                                    <GradientStop Offset="0.5" Color="#1AFFFFFF" />
+                                    <GradientStop Offset="1" Color="#33FFFFFF" />
+                                </LinearGradientBrush>
+                            </Border.BorderBrush>
+                            <Grid>
+                                <!-- Sheen: light falling on the upper half of the glass. -->
+                                <Border CornerRadius="12">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Offset="0" Color="#33FFFFFF" />
+                                            <GradientStop Offset="0.55" Color="#00FFFFFF" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                                <Path HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Path.Data>
+                                        <GeometryGroup>
+                                            <RectangleGeometry RadiusX="3" RadiusY="3" Rect="0,0,9,9" />
+                                            <RectangleGeometry RadiusX="3" RadiusY="3" Rect="14,0,9,9" />
+                                            <RectangleGeometry RadiusX="3" RadiusY="3" Rect="28,0,9,9" />
+                                            <RectangleGeometry RadiusX="3" RadiusY="3" Rect="0,14,9,9" />
+                                            <RectangleGeometry RadiusX="3" RadiusY="3" Rect="14,14,9,9" />
+                                            <RectangleGeometry RadiusX="3" RadiusY="3" Rect="28,14,9,9" />
+                                            <RectangleGeometry RadiusX="3" RadiusY="3" Rect="0,28,9,9" />
+                                            <RectangleGeometry RadiusX="3" RadiusY="3" Rect="14,28,9,9" />
+                                            <RectangleGeometry RadiusX="3" RadiusY="3" Rect="28,28,9,9" />
+                                        </GeometryGroup>
+                                    </Path.Data>
+                                    <Path.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Offset="0" Color="#FF5CE1FF" />
+                                            <GradientStop Offset="0.35" Color="#FF6E8BFF" />
+                                            <GradientStop Offset="0.68" Color="#FFB36BFF" />
+                                            <GradientStop Offset="1" Color="#FFFF6FA8" />
+                                        </LinearGradientBrush>
+                                    </Path.Fill>
+                                </Path>
+                            </Grid>
+                        </Border>
+                    </Grid>
                 </Viewbox>
             </Grid>
         </DataTemplate>

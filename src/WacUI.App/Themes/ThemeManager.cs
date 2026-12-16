@@ -42,10 +42,12 @@ public sealed class ThemeManager
         if (glass)
         {
             // Dark: a faint white sheen at the top over the material; light: a milky veil.
-            Set(resources, "Bar.Background", dark ? 0x14000000u : 0x2EFFFFFFu);
-            Gradient(resources, "Dock.Background", dark ? [0x26FFFFFFu, 0x0AFFFFFFu] : [0x80FFFFFFu, 0x40FFFFFFu]);
-            Gradient(resources, "Popup.Background", dark ? [0x1AFFFFFFu, 0x08FFFFFFu] : [0x8CFFFFFFu, 0x59FFFFFFu]);
-            Gradient(resources, "Launchpad.Background", dark ? [0x1AFFFFFFu, 0x08FFFFFFu] : [0x8CFFFFFFu, 0x59FFFFFFu]);
+            // Kept faint (more transparency): Windows already tints the material. Never fully
+            // transparent: a layered window lets clicks through its fully transparent pixels.
+            Set(resources, "Bar.Background", dark ? 0x03000000u : 0x14FFFFFFu);
+            Gradient(resources, "Dock.Background", dark ? [0x14FFFFFFu, 0x03FFFFFFu] : [0x59FFFFFFu, 0x26FFFFFFu]);
+            Gradient(resources, "Popup.Background", dark ? [0x0FFFFFFFu, 0x03FFFFFFu] : [0x66FFFFFFu, 0x38FFFFFFu]);
+            Gradient(resources, "Launchpad.Background", dark ? [0x0FFFFFFFu, 0x03FFFFFFu] : [0x66FFFFFFu, 0x38FFFFFFu]);
             // Light catching the edge: bright on top, faint on the sides, a softer glint at the bottom.
             Gradient(resources, "Glass.Rim", dark ? [0x8CFFFFFFu, 0x1FFFFFFFu, 0x40FFFFFFu] : [0xF2FFFFFFu, 0x59FFFFFFu, 0xA6FFFFFFu]);
             resources["Popup.Effect"] = null; // Windows draws the shadow of the material
