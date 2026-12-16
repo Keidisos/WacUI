@@ -35,6 +35,21 @@ public sealed partial class DockAppItemViewModel : DockItemViewModel
     [ObservableProperty]
     private bool _isDraggedOff;
 
+    /// <summary>Number of its notifications in the notification center ("" for none, "99+").</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBadge))]
+    private string _badge = string.Empty;
+
+    /// <summary>Progress shown on its taskbar button.</summary>
+    [ObservableProperty]
+    private TaskbarProgress _progress;
+
+    /// <summary>Overlay icon shown on its taskbar button (status, unread count...).</summary>
+    [ObservableProperty]
+    private ImageSource? _overlay;
+
+    public bool HasBadge => Badge.Length > 0;
+
     public DockAppItemViewModel(DockApp app)
     {
         Key = app.Key;

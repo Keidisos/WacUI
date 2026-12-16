@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using WacUI.Core.Apps;
 using WacUI.Core.Dock;
+using WacUI.Core.Notifications;
 using WacUI.Core.Settings;
 using WacUI.Interop;
 using WacUI.Services;
@@ -22,6 +23,9 @@ public sealed partial class DockViewModel : ObservableObject
     private readonly AppLauncher _launcher;
     private readonly RecycleBinService _recycleBin;
     private readonly AppNameResolver _names;
+    private readonly INotificationService _notifications;
+    private readonly TaskbarButtonsService _buttons;
+    private readonly Dictionary<Guid, string?> _knownFolders = [];
     private readonly ILogger<DockViewModel> _logger;
     private readonly DockSeparatorViewModel _separator = new();
     private DockLayout _layout = new();
@@ -35,6 +39,8 @@ public sealed partial class DockViewModel : ObservableObject
         AppLauncher launcher,
         RecycleBinService recycleBin,
         AppNameResolver names,
+        INotificationService notifications,
+        TaskbarButtonsService buttons,
         ILogger<DockViewModel> logger)
     {
         _store = store;
@@ -43,6 +49,8 @@ public sealed partial class DockViewModel : ObservableObject
         _launcher = launcher;
         _recycleBin = recycleBin;
         _names = names;
+        _notifications = notifications;
+        _buttons = buttons;
         _logger = logger;
         Settings = settings.Dock;
         ClampSizes();
@@ -102,6 +110,10 @@ public sealed partial class DockViewModel : ObservableObject
         _logger.LogInformation("Dock: {Count} pinned app(s) from {Path}", _layout.Pinned.Count, _store.FilePath);
 
         _running.Changed += (_, _) => Rebuild();
+        _buttons.Changed += (_, _) => UpdateBadges();
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        _notifications.Changed += (_, _) => dispatcher.BeginInvoke(UpdateBadges);
+        _ = _notifications.StartAsync();
         _recycleBin.Changed += (_, empty) => UpdateTrash(empty);
         _running.Start();
         _recycleBin.Start();
@@ -356,6 +368,38 @@ public sealed partial class DockViewModel : ObservableObject
         desired.Add(_separator);
         desired.Add(Trash);
         Sync(desired);
+        _buttons.Prune();
+        UpdateBadges();
+    }
+
+    /// <summary>
+    /// Badges of every app: its notifications in the notification center, and the progress and
+    /// overlay icon of its taskbar buttons. Off with <see cref="DockSettings.Badges"/>. UI thread.
+    /// </summary>
+    public void UpdateBadges()
+    {
+        var on = Settings.Badges;
+        var sources = on
+            ? _notifications.Items.Select(n => NotificationBadges.KeyFor(n.AppId, KnownFolder)).ToList()
+            : [];
+        foreach (var app in Apps)
+        {
+            var windows = app.Running?.Windows.Select(w => w.Handle).ToList() ?? [];
+            app.Badge = on ? NotificationBadges.Text(NotificationBadges.CountFor(app.Key, sources)) : string.Empty;
+            app.Progress = on ? _buttons.ProgressFor(windows) : default;
+            app.Overlay = on ? _buttons.OverlayFor(windows) : null;
+        }
+    }
+
+    private string? KnownFolder(Guid id)
+    {
+        if (!_knownFolders.TryGetValue(id, out var path))
+        {
+            path = ShellItems.KnownFolderPath(id);
+            _knownFolders[id] = path;
+        }
+
+        return path;
     }
 
     private void Sync(List<DockItemViewModel> desired)

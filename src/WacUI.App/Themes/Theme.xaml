@@ -31,6 +31,69 @@
     <SolidColorBrush x:Key="Accent.Foreground" Color="#FFFFFFFF" />
     <SolidColorBrush x:Key="Battery.Low" Color="#FFE5484D" />
     <SolidColorBrush x:Key="Battery.Charging" Color="#FF30A46C" />
+    <SolidColorBrush x:Key="Badge.Background" Color="#FFFF3B30" />
+    <SolidColorBrush x:Key="Progress.Paused" Color="#FFF5B400" />
+
+    <!--
+        Progress under a Dock icon: a dark rounded track with the value in the accent colour
+        (Foreground). Indeterminate: a light sweeping across the track, whatever its width.
+    -->
+    <Style x:Key="DockProgress" TargetType="ProgressBar">
+        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Border Background="#A6000000"
+                            BorderBrush="#59FFFFFF"
+                            BorderThickness="0.5"
+                            CornerRadius="3">
+                        <Grid x:Name="PART_Track" Margin="1">
+                            <Border x:Name="PART_Indicator"
+                                    HorizontalAlignment="Left"
+                                    Background="{TemplateBinding Foreground}"
+                                    CornerRadius="2" />
+                            <Border x:Name="Sweep"
+                                    Background="{TemplateBinding Foreground}"
+                                    CornerRadius="2"
+                                    Visibility="Collapsed">
+                                <Border.OpacityMask>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <LinearGradientBrush.RelativeTransform>
+                                            <TranslateTransform x:Name="SweepOffset" X="-1" />
+                                        </LinearGradientBrush.RelativeTransform>
+                                        <GradientStop Offset="0.15" Color="Transparent" />
+                                        <GradientStop Offset="0.5" Color="Black" />
+                                        <GradientStop Offset="0.85" Color="Transparent" />
+                                    </LinearGradientBrush>
+                                </Border.OpacityMask>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsIndeterminate" Value="True">
+                            <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Sweep" Property="Visibility" Value="Visible" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard x:Name="SweepStoryboard">
+                                    <Storyboard RepeatBehavior="Forever">
+                                        <DoubleAnimation Storyboard.TargetName="SweepOffset"
+                                                         Storyboard.TargetProperty="X"
+                                                         From="-1"
+                                                         To="1"
+                                                         Duration="0:0:1.4" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <StopStoryboard BeginStoryboardName="SweepStoryboard" />
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
