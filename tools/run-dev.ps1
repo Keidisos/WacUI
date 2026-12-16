@@ -19,8 +19,8 @@
     Extra command-line arguments passed to WacUI.exe.
 
 .EXAMPLE
-    powershell -File tools/run-dev.ps1
-    powershell -File tools/run-dev.ps1 -Stop
+    powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1
+    powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -Stop
 #>
 [CmdletBinding()]
 param(

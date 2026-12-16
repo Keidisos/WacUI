@@ -84,7 +84,7 @@ Dans VS Code (dossier `C:\dev\WacUI`), ouvre le panneau Claude Code, passe en **
 
 WacUI tourne sur le même bureau que ton environnement de développement. Si quelque chose se passe mal (barre des tâches disparue, Dock figé) :
 1. `Ctrl + Maj + Échap` → Gestionnaire des tâches → **Exécuter une nouvelle tâche** ;
-2. tape `powershell -File C:\dev\WacUI\tools\restore-taskbar.ps1` (le script est créé par Claude Code dès la phase 0) ;
+2. tape `powershell -ExecutionPolicy Bypass -File C:\dev\WacUI\tools\restore-taskbar.ps1` (le script est créé par Claude Code dès la phase 0) ;
 3. en dernier recours, relance `explorer.exe` depuis le même menu, ou restaure le snapshot.
 
 Bonne pratique : prends un snapshot à la fin de chaque phase validée.

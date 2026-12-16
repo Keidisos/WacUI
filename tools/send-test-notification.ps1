@@ -17,7 +17,7 @@
     Text of the notifications.
 
 .EXAMPLE
-    powershell -File tools/send-test-notification.ps1 -Count 3
+    powershell -ExecutionPolicy Bypass -File tools/send-test-notification.ps1 -Count 3
 #>
 param(
     [int]$Count = 1,

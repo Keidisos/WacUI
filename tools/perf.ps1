@@ -15,8 +15,8 @@
     Seconds between two samples (default 1).
 
 .EXAMPLE
-    powershell -File tools/perf.ps1
-    powershell -File tools/perf.ps1 -Seconds 60
+    powershell -ExecutionPolicy Bypass -File tools/perf.ps1
+    powershell -ExecutionPolicy Bypass -File tools/perf.ps1 -Seconds 60
 #>
 [CmdletBinding()]
 param(

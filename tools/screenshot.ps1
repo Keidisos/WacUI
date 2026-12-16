@@ -11,8 +11,8 @@
     Output file. Defaults to .\artifacts\screen.png (relative to the current directory).
 
 .EXAMPLE
-    powershell -File tools/screenshot.ps1
-    powershell -File tools/screenshot.ps1 artifacts\topbar.png
+    powershell -ExecutionPolicy Bypass -File tools/screenshot.ps1
+    powershell -ExecutionPolicy Bypass -File tools/screenshot.ps1 artifacts\topbar.png
 #>
 [CmdletBinding()]
 param(
