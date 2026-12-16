@@ -152,33 +152,33 @@ public sealed class NotificationService(ILogger<NotificationService> logger) : I
         }
     }
 
-    public void Remove(uint id)
+    public void Remove(uint id) => Remove([id]);
+
+    /// <summary>
+    /// One by one: ClearNotifications fails for an unpackaged app (0x80070490, "element not
+    /// found", like NotificationChanged), RemoveNotification works.
+    /// </summary>
+    public void Clear() => Remove(Items.Select(i => i.Id).ToList());
+
+    private void Remove(IReadOnlyCollection<uint> ids)
     {
-        try
+        var removed = new HashSet<uint>();
+        foreach (var id in ids)
         {
-            _listener?.RemoveNotification(id);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Could not remove notification {Id}", id);
-        }
-
-        Items = Items.Where(i => i.Id != id).ToList();
-        Changed?.Invoke(this, EventArgs.Empty);
-    }
-
-    public void Clear()
-    {
-        try
-        {
-            _listener?.ClearNotifications();
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Could not clear the notifications");
+            try
+            {
+                _listener?.RemoveNotification(id);
+                removed.Add(id);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Could not remove notification {Id}", id);
+            }
         }
 
-        Items = [];
+        // Only what Windows really removed leaves the list.
+        Items = Items.Where(i => !removed.Contains(i.Id)).ToList();
+        logger.LogDebug("Notifications removed: {Removed} of {Asked}", removed.Count, ids.Count);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
