@@ -13,7 +13,7 @@
 | 5c | Centre de notifications | ✅ (PR #10) |
 | 5d | Disposition de la TopBar (3 zones, glisser-déposer) | ✅ (PR #11) |
 | 5e | Menu Alimentation séparé du menu W | ✅ (PR #12) |
-| 5f | Centre de contrôle | 🔄 en cours |
+| 5f | Centre de contrôle | ✅ (PR #13) |
 | 5g | Dock : aperçu des fenêtres au survol | ⏳ |
 | 5h | Dock : badges (notifications, progression) | ⏳ |
 | 5i | Dock : piles (Téléchargements) | ⏳ |
