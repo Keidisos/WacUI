@@ -10,6 +10,26 @@ namespace WacUI.Interop;
 /// <summary>Receives one Shell_NotifyIcon call (a SHELLTRAYDATA block). Returns false if it was not taken.</summary>
 public delegate bool TrayDataHandler(ReadOnlySpan<byte> data);
 
+/// <summary>What an application told its taskbar button through ITaskbarList3.</summary>
+public enum TaskbarListKind
+{
+    /// <summary>SetProgressValue: <see cref="TaskbarListMessage.Value"/> is the progress, 0 to <see cref="TaskbarListMessage.ProgressMax"/>.</summary>
+    ProgressValue,
+
+    /// <summary>SetProgressState: <see cref="TaskbarListMessage.Value"/> is a TBPFLAG.</summary>
+    ProgressState,
+
+    /// <summary>SetOverlayIcon: <see cref="TaskbarListMessage.Value"/> is a copy of the icon (0: removed), which the receiver destroys.</summary>
+    OverlayIcon,
+}
+
+/// <param name="Window">The window whose taskbar button it is.</param>
+public readonly record struct TaskbarListMessage(TaskbarListKind Kind, nint Window, nint Value)
+{
+    /// <summary>The progress values sent by ITaskbarList3 are scaled to 0..65535.</summary>
+    public const int ProgressMax = 0xFFFF;
+}
+
 /// <summary>
 /// Hosts the notification area, the way alternative taskbars do (undocumented): a hidden
 /// window of class Shell_TrayWnd placed above Explorer's, so Shell_NotifyIcon, which sends its
@@ -17,10 +37,27 @@ public delegate bool TrayDataHandler(ReadOnlySpan<byte> data);
 /// passed on to Explorer's taskbar, which therefore keeps all its icons: when WacUI stops (or
 /// crashes), its window disappears and Explorer simply receives the messages again.
 /// The window runs on its own thread, so a busy UI never delays the applications.
+/// <para>
+/// The same goes for taskbar buttons (undocumented too, as alternative taskbars do): an
+/// application's ITaskbarList3 sends its calls to the window named by the TaskbandHWND property
+/// of the first Shell_TrayWnd. WacUI's window names a small window of its own, which reads the
+/// progress and overlay icons and passes every call on to Explorer's taskband. Explorer's
+/// windows are never changed.
+/// </para>
 /// </summary>
 public sealed unsafe class NotifyAreaHost : IDisposable
 {
     public const string WindowClass = "Shell_TrayWnd";
+
+    private const string TaskbandClass = "WacUI.Taskband";
+    private const string TaskbandProperty = "TaskbandHWND";
+
+    // ITaskbarList3 messages (WM_USER + n) sent to the taskband.
+    private const uint FirstTaskbandMessage = 50;
+    private const uint LastTaskbandMessage = 90;
+    private const uint SetProgressValueMessage = 64;
+    private const uint SetProgressStateMessage = 65;
+    private const uint SetOverlayIconMessage = 79;
 
     // Marks WacUI's window so that the taskbar code (and a second WacUI) never takes it for Explorer's.
     private const string MarkerProperty = "WacUI.NotifyAreaHost";
@@ -43,23 +80,28 @@ public sealed unsafe class NotifyAreaHost : IDisposable
     private const uint ForwardTimeoutMs = 4000;
 
     private static readonly HWND HwndTopmost = new(-1);
+    private static readonly HWND HwndMessage = new(-3);
     private static readonly WNDPROC s_wndProc = StaticWndProc;
     private static NotifyAreaHost? s_instance;
 
     private readonly TrayDataHandler _onTrayData;
     private readonly Action<string, Exception?> _log;
+    private readonly Action<TaskbarListMessage>? _onTaskbarList;
     private readonly object _anchorGate = new();
     private PixelRect? _iconAnchor;
     private Thread? _thread;
     private HWND _hwnd;
+    private HWND _taskband;
     private bool _onTop = true;
 
     /// <param name="onTrayData">Called on the host thread for every Shell_NotifyIcon call.</param>
     /// <param name="log">Diagnostics, called on the host thread.</param>
-    public NotifyAreaHost(TrayDataHandler onTrayData, Action<string, Exception?> log)
+    /// <param name="onTaskbarList">Called on the host thread for taskbar button progress and overlay icons; null: not read.</param>
+    public NotifyAreaHost(TrayDataHandler onTrayData, Action<string, Exception?> log, Action<TaskbarListMessage>? onTaskbarList = null)
     {
         _onTrayData = onTrayData;
         _log = log;
+        _onTaskbarList = onTaskbarList;
     }
 
     /// <summary>Every 2 seconds, on the host thread.</summary>
@@ -272,6 +314,11 @@ public sealed unsafe class NotifyAreaHost : IDisposable
                 // Applications running at a lower integrity level may still send their icons.
                 PInvoke.ChangeWindowMessageFilterEx(hwnd, PInvoke.WM_COPYDATA, WINDOW_MESSAGE_FILTER_ACTION.MSGFLT_ALLOW);
                 PInvoke.ChangeWindowMessageFilterEx(hwnd, TaskbarWindows.TaskbarCreatedMessage, WINDOW_MESSAGE_FILTER_ACTION.MSGFLT_ALLOW);
+                if (_onTaskbarList is not null)
+                {
+                    CreateTaskband(instance);
+                }
+
                 BringToTop();
                 PInvoke.SetTimer(hwnd, CheckTimer, CheckIntervalMs, null);
             }
@@ -292,13 +339,106 @@ public sealed unsafe class NotifyAreaHost : IDisposable
 
             _hwnd = HWND.Null;
             PInvoke.UnregisterClass(className, instance);
+            fixed (char* taskbandClass = TaskbandClass)
+            {
+                PInvoke.UnregisterClass(taskbandClass, instance);
+            }
         }
+    }
+
+    /// <summary>
+    /// The window that receives the applications' ITaskbarList3 calls (message-only, same thread),
+    /// named by the TaskbandHWND property of WacUI's Shell_TrayWnd. Without it, they reach Explorer.
+    /// </summary>
+    private void CreateTaskband(HINSTANCE instance)
+    {
+        fixed (char* className = TaskbandClass)
+        fixed (char* title = string.Empty)
+        fixed (char* property = TaskbandProperty)
+        {
+            var windowClass = new WNDCLASSEXW
+            {
+                cbSize = (uint)Marshal.SizeOf<WNDCLASSEXW>(),
+                lpfnWndProc = s_wndProc,
+                hInstance = instance,
+                lpszClassName = className,
+            };
+            if (PInvoke.RegisterClassEx(in windowClass) == 0)
+            {
+                _log("Taskbar buttons: RegisterClassEx failed, progress and overlay icons not read", new Win32Exception(Marshal.GetLastWin32Error()));
+                return;
+            }
+
+            var taskband = PInvoke.CreateWindowEx(0, className, title, 0, 0, 0, 0, 0, HwndMessage, HMENU.Null, instance, null);
+            if (taskband.IsNull)
+            {
+                _log("Taskbar buttons: CreateWindowEx failed, progress and overlay icons not read", new Win32Exception(Marshal.GetLastWin32Error()));
+                return;
+            }
+
+            _taskband = taskband;
+            for (var n = FirstTaskbandMessage; n <= LastTaskbandMessage; n++)
+            {
+                PInvoke.ChangeWindowMessageFilterEx(taskband, WM_USER + n, WINDOW_MESSAGE_FILTER_ACTION.MSGFLT_ALLOW);
+            }
+
+            PInvoke.SetProp(_hwnd, property, new HANDLE(taskband.Value));
+        }
+    }
+
+    /// <summary>Explorer's taskband (the TaskbandHWND of its Shell_TrayWnd), or null.</summary>
+    private static HWND FindExplorerTaskband()
+    {
+        var explorer = new HWND(FindExplorerTray());
+        if (explorer.IsNull)
+        {
+            return HWND.Null;
+        }
+
+        fixed (char* property = TaskbandProperty)
+        {
+            return new HWND(PInvoke.GetProp(explorer, property).Value);
+        }
+    }
+
+    private LRESULT TaskbandProc(HWND hwnd, uint msg, WPARAM wParam, LPARAM lParam)
+    {
+        if (msg is < WM_USER or >= WM_APP)
+        {
+            return PInvoke.DefWindowProc(hwnd, msg, wParam, lParam);
+        }
+
+        // Explorer's taskbar gets every call too, so it is up to date when WacUI stops. The
+        // overlay icon is still valid: the application waits for this call to return.
+        var result = new LRESULT(0);
+        var explorer = FindExplorerTaskband();
+        if (!explorer.IsNull && PInvoke.SendMessageTimeout(explorer, msg, wParam, lParam,
+                SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_ABORTIFHUNG, ForwardTimeoutMs, out var answer).Value != 0)
+        {
+            result = new LRESULT((nint)answer);
+        }
+
+        var window = (nint)wParam.Value;
+        switch (msg - WM_USER)
+        {
+            case SetProgressValueMessage:
+                _onTaskbarList!(new TaskbarListMessage(TaskbarListKind.ProgressValue, window, lParam.Value));
+                break;
+            case SetProgressStateMessage:
+                _onTaskbarList!(new TaskbarListMessage(TaskbarListKind.ProgressState, window, lParam.Value));
+                break;
+            case SetOverlayIconMessage:
+                _onTaskbarList!(new TaskbarListMessage(TaskbarListKind.OverlayIcon, window, CopyIcon(lParam.Value)));
+                break;
+        }
+
+        return result;
     }
 
     private static LRESULT StaticWndProc(HWND hwnd, uint msg, WPARAM wParam, LPARAM lParam)
     {
         var host = s_instance;
-        if (host is null || hwnd != host._hwnd)
+        if (host is null || (hwnd != host._hwnd && hwnd != host._taskband))
         {
             // Messages sent while the window is being created, before _hwnd is known.
             return PInvoke.DefWindowProc(hwnd, msg, wParam, lParam);
@@ -306,7 +446,9 @@ public sealed unsafe class NotifyAreaHost : IDisposable
 
         try
         {
-            return host.WndProc(hwnd, msg, wParam, lParam);
+            return hwnd == host._taskband
+                ? host.TaskbandProc(hwnd, msg, wParam, lParam)
+                : host.WndProc(hwnd, msg, wParam, lParam);
         }
         catch (Exception ex)
         {
@@ -337,8 +479,17 @@ public sealed unsafe class NotifyAreaHost : IDisposable
             case WM_DESTROY:
                 PInvoke.KillTimer(hwnd, CheckTimer);
                 fixed (char* marker = MarkerProperty)
+                fixed (char* taskband = TaskbandProperty)
                 {
                     PInvoke.RemoveProp(hwnd, marker);
+                    PInvoke.RemoveProp(hwnd, taskband);
+                }
+
+                if (!_taskband.IsNull)
+                {
+                    var window = _taskband;
+                    _taskband = HWND.Null;
+                    PInvoke.DestroyWindow(window);
                 }
 
                 PInvoke.PostQuitMessage(0);

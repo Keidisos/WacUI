@@ -171,3 +171,4 @@ DwmUnregisterThumbnail
 DwmUpdateThumbnailProperties
 DwmQueryThumbnailSourceSize
 DWM_THUMBNAIL_PROPERTIES
+SHGetKnownFolderPath
