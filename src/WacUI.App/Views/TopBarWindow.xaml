@@ -28,15 +28,14 @@
         <conv:VisibilityConverter x:Key="Visible" />
     </Window.Resources>
 
+    <!--
+        Three zones (left, centre of the screen, right). The items below are only their first
+        place: TopBarArranger puts them where the user dragged them (topbar.json), with the
+        notification-area icons pinned to the bar.
+    -->
     <Grid x:Name="Root" Background="{DynamicResource Bar.Background}">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-
-        <!-- Left: WacUI menu + active application -->
-        <StackPanel Grid.Column="0" Margin="8,0,0,0" Orientation="Horizontal">
+        <Border x:Name="LeftZoneFrame" Margin="8,0,0,0" HorizontalAlignment="Left" CornerRadius="6">
+        <StackPanel x:Name="LeftZone" Orientation="Horizontal">
             <ToggleButton x:Name="LogoButton"
                           Padding="10,0"
                           AutomationProperties.Name="Menu WacUI"
@@ -54,17 +53,25 @@
                       StrokeThickness="2" />
             </ToggleButton>
 
-            <TextBlock Margin="8,0,0,0"
+            <TextBlock x:Name="AppNameText"
+                       Margin="8,0,0,0"
                        AutomationProperties.AutomationId="ActiveAppName"
+                       Background="Transparent"
                        FontWeight="SemiBold"
                        Style="{StaticResource BarText}"
                        Text="{Binding ActiveAppName}"
                        TextTrimming="CharacterEllipsis"
                        MaxWidth="420" />
         </StackPanel>
+        </Border>
+
+        <Border x:Name="CenterZoneFrame" HorizontalAlignment="Center" CornerRadius="6">
+            <StackPanel x:Name="CenterZone" Orientation="Horizontal" />
+        </Border>
 
         <!-- Right: hidden icons (notification area), Bluetooth, network, sound, battery, clock -->
-        <StackPanel x:Name="StatusItems" Grid.Column="2" Margin="0,0,8,0" Orientation="Horizontal">
+        <Border x:Name="RightZoneFrame" Margin="0,0,8,0" HorizontalAlignment="Right" CornerRadius="6">
+        <StackPanel x:Name="RightZone" Orientation="Horizontal">
             <ToggleButton x:Name="TrayButton"
                           Padding="7,0"
                           AutomationProperties.Name="Afficher les icônes cachées"
@@ -228,6 +235,17 @@
                 </Grid>
             </ToggleButton>
         </StackPanel>
+        </Border>
+
+        <!-- While dragging an item: where it will go. -->
+        <Canvas x:Name="DragLayer" IsHitTestVisible="False">
+            <Border x:Name="DropCaret"
+                    Width="2"
+                    Height="18"
+                    Background="{DynamicResource Accent}"
+                    CornerRadius="1"
+                    Visibility="Collapsed" />
+        </Canvas>
 
         <!-- WacUI menu -->
         <Popup x:Name="MenuPopup"
@@ -330,12 +348,13 @@
                                         BorderBrush="Transparent"
                                         BorderThickness="1"
                                         CornerRadius="8"
+                                        LostMouseCapture="OnTrayIconLostCapture"
                                         MouseDown="OnTrayIconMouseDown"
                                         MouseMove="OnTrayIconMouseMove"
                                         MouseUp="OnTrayIconMouseUp"
                                         ToolTip="{Binding Tip}"
                                         ToolTipService.IsEnabled="{Binding HasTip}"
-                                        Visibility="{Binding IsVisible, Converter={StaticResource Visible}}">
+                                        Visibility="{Binding IsInList, Converter={StaticResource Visible}}">
                                     <Image Width="16"
                                            Height="16"
                                            RenderOptions.BitmapScalingMode="HighQuality"

@@ -28,6 +28,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly AutoStartService _autoStart;
     private readonly AppLifetime _lifetime;
     private readonly AppPaths _paths;
+    private readonly TopBarLayoutService _topBarLayout;
     private readonly ILogger<SettingsViewModel> _logger;
     private readonly DispatcherTimer _applyTimer;
     private bool _loading;
@@ -106,12 +107,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         AutoStartService autoStart,
         AppLifetime lifetime,
         AppPaths paths,
+        TopBarLayoutService topBarLayout,
         ILogger<SettingsViewModel> logger)
     {
         _service = service;
         _autoStart = autoStart;
         _lifetime = lifetime;
         _paths = paths;
+        _topBarLayout = topBarLayout;
         _logger = logger;
         _applyTimer = new DispatcherTimer { Interval = ApplyDelay };
         _applyTimer.Tick += (_, _) =>
@@ -302,6 +305,13 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenLogs() => OpenInShell(_paths.LogsDirectory, select: false);
+
+    [RelayCommand]
+    private void ResetTopBarLayout()
+    {
+        _topBarLayout.Reset();
+        StatusText = "Disposition de la barre de menus rétablie.";
+    }
 
     [RelayCommand]
     private void ResetDefaults()

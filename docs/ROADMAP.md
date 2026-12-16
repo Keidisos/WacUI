@@ -11,6 +11,7 @@
 | 5 | Réglages et finitions | ✅ terminée (PR #7, #8) |
 | 5b | Effet verre (Acrylic de Windows) | ✅ (PR #9) |
 | 5c | Centre de notifications | ✅ (PR #10) |
+| 5d | Disposition de la TopBar (3 zones, glisser-déposer) | 🔄 en cours |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
@@ -191,6 +192,15 @@ Demande de l'utilisateur : un accès aux notifications Windows depuis la TopBar.
 - Activer ou désactiver : aucune API documentée (« Ne pas déranger » passe par `FocusSessionManager`, réservé aux apps autorisées par Microsoft). Testé avec l'accord de l'utilisateur : la valeur `HKCU\…\PushNotifications\ToastEnabled` à 0 n'a aucun effet immédiat (la bannière apparaît quand même ; l'app Paramètres prévient Windows par un mécanisme interne non documenté, WNF), valeur supprimée ensuite. Choix : une ligne en haut du panneau ouvre Paramètres › Notifications.
 - Bannières : Windows affiche lui-même la bannière d'une nouvelle notification (en bas à droite, même barre des tâches masquée) ; WacUI n'en ajoute pas. Sa position n'est pas réglable (aucun paramètre dans Windows 11) et, sur cette version de Windows, la bannière n'est pas une fenêtre séparée qu'on pourrait déplacer (dessinée par le processus ShellHost) : elle reste en bas à droite, choix validé. « Tout effacer » supprime une à une (`ClearNotifications` échoue sans identité de package).
 - Debug : `--open-notifications` ; `tools/send-test-notification.ps1 [-Count 3]` envoie des notifications de test (au nom de Windows PowerShell).
+
+## Phase 5d — Disposition de la TopBar
+Demande de l'utilisateur : réorganiser les éléments de la TopBar par glisser-déposer, en trois zones (gauche, centre, droite), et pouvoir sortir une icône de la liste « En arrière-plan » (chevron) pour la poser dans la barre.
+
+**Réalisé**
+- `TopBarLayout` (Core, testé) : trois listes d'identifiants (menu W, nom de l'application, chevron, Bluetooth, réseau, son, batterie, horloge, cloche, et icônes épinglées `tray:<GUID ou exe/id>`). Normalisation : doublons et inconnus retirés, élément intégré manquant remis près de son voisin par défaut. Enregistrée à part dans `%LOCALAPPDATA%\WacUI\topbar.json` (écriture atomique), même disposition sur tous les écrans.
+- Glisser-déposer direct, comme dans le Dock : appui puis déplacement de 5 px ; un simple clic ouvre toujours le menu. Pendant le glissement, les trois zones s'éclairent et un trait de la couleur d'accent montre l'emplacement ; la zone centrale est centrée sur l'écran.
+- Icônes d'arrière-plan : glisser une icône de la liste du chevron vers la barre l'y épingle (mêmes clics que dans la liste) ; la tirer vers le bas hors de la barre la remet dans la liste. Une icône épinglée est masquée tant que son application ne tourne pas (sa place est gardée). Le chevron disparaît quand la liste est vide.
+- Réglages › Barre de menus : bouton « Rétablir » pour revenir à la disposition par défaut.
 
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.

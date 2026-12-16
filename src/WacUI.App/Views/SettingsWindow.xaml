@@ -275,6 +275,19 @@
                                                       IsChecked="{Binding NotificationArea}"
                                                       Style="{StaticResource Switch}" />
                                     </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <StackPanel Margin="0,8,110,8" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource RowLabel}" Text="Disposition des éléments" />
+                                            <TextBlock Style="{StaticResource RowHint}"
+                                                       Text="Faites glisser un élément de la barre pour le déplacer à gauche, au centre ou à droite. Glissez une icône de la liste de la flèche dans la barre pour l'y épingler, et vers le bas pour l'en retirer." />
+                                        </StackPanel>
+                                        <Button HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Command="{Binding ResetTopBarLayoutCommand}"
+                                                Content="Rétablir"
+                                                Style="{StaticResource DialogButton}" />
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
