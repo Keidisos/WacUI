@@ -39,7 +39,8 @@ public static unsafe class ShellItems
         }
     }
 
-    public static ShellImage? TryGetImage(string parsingName, int sizePx)
+    /// <param name="thumbnail">A document's thumbnail (picture, PDF page…) when it has one, else its icon.</param>
+    public static ShellImage? TryGetImage(string parsingName, int sizePx, bool thumbnail = false)
     {
         IShellItemImageFactory? factory = null;
         HBITMAP bitmap = default;
@@ -51,8 +52,9 @@ public static unsafe class ShellItems
                 return null;
             }
 
-            // Icon only (no document thumbnail), as large as asked: no blurry upscaled 32 px icons.
-            factory.GetImage(new SIZE(sizePx, sizePx), SIIGBF.SIIGBF_BIGGERSIZEOK | SIIGBF.SIIGBF_ICONONLY, &bitmap);
+            // As large as asked (no blurry upscaled 32 px icons); icon only unless a thumbnail is wanted.
+            var flags = thumbnail ? SIIGBF.SIIGBF_BIGGERSIZEOK : SIIGBF.SIIGBF_BIGGERSIZEOK | SIIGBF.SIIGBF_ICONONLY;
+            factory.GetImage(new SIZE(sizePx, sizePx), flags, &bitmap);
             return bitmap.IsNull ? null : ReadPixels(bitmap);
         }
         catch (Exception ex) when (ex is COMException or InvalidCastException or ArgumentException)

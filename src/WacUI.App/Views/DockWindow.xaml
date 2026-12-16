@@ -174,6 +174,99 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!--
+            Stack: its newest items piled up (the newest on top, the two before slightly turned
+            under it), or the folder's icon (Display = Folder, or an empty folder). Bounces when
+            a file arrives in it.
+        -->
+        <DataTemplate DataType="{x:Type vm:DockStackItemViewModel}">
+            <Grid x:Name="Root" AutomationProperties.Name="{Binding Name}" Background="Transparent">
+                <Grid x:Name="Icon">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="Bounce" />
+                    </Grid.RenderTransform>
+                    <ContentControl Content="{Binding}"
+                                    ContentTemplate="{StaticResource IconContent}"
+                                    Focusable="False"
+                                    Visibility="{Binding ShowsLayers, Converter={StaticResource Visible}, ConverterParameter=Invert}" />
+                    <Grid Visibility="{Binding ShowsLayers, Converter={StaticResource Visible}}">
+                        <Grid.Effect>
+                            <DropShadowEffect BlurRadius="4" Opacity="0.35" ShadowDepth="1.5" Direction="270" />
+                        </Grid.Effect>
+                        <Image RenderOptions.BitmapScalingMode="HighQuality"
+                               RenderTransformOrigin="0.5,0.6"
+                               Source="{Binding BottomLayer}"
+                               Stretch="Uniform">
+                            <Image.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform ScaleX="0.8" ScaleY="0.8" />
+                                    <RotateTransform Angle="-9" />
+                                    <TranslateTransform X="-2" Y="-3" />
+                                </TransformGroup>
+                            </Image.RenderTransform>
+                        </Image>
+                        <Image RenderOptions.BitmapScalingMode="HighQuality"
+                               RenderTransformOrigin="0.5,0.6"
+                               Source="{Binding MiddleLayer}"
+                               Stretch="Uniform">
+                            <Image.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform ScaleX="0.84" ScaleY="0.84" />
+                                    <RotateTransform Angle="7" />
+                                    <TranslateTransform X="2" Y="-1.5" />
+                                </TransformGroup>
+                            </Image.RenderTransform>
+                        </Image>
+                        <Image RenderOptions.BitmapScalingMode="HighQuality"
+                               RenderTransformOrigin="0.5,0.5"
+                               Source="{Binding TopLayer}"
+                               Stretch="Uniform">
+                            <Image.RenderTransform>
+                                <ScaleTransform ScaleX="0.88" ScaleY="0.88" />
+                            </Image.RenderTransform>
+                        </Image>
+                    </Grid>
+                </Grid>
+            </Grid>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="Root" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Icon" Property="Opacity" Value="0.92" />
+                </Trigger>
+                <!-- A file arrived in it (a download finished): two bounces. -->
+                <DataTrigger Binding="{Binding IsAttention}" Value="True">
+                    <DataTrigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard FillBehavior="Stop">
+                                <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Bounce" Storyboard.TargetProperty="Y">
+                                    <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0" />
+                                    <EasingDoubleKeyFrame KeyTime="0:0:0.28" Value="-20">
+                                        <EasingDoubleKeyFrame.EasingFunction>
+                                            <QuadraticEase EasingMode="EaseOut" />
+                                        </EasingDoubleKeyFrame.EasingFunction>
+                                    </EasingDoubleKeyFrame>
+                                    <EasingDoubleKeyFrame KeyTime="0:0:0.56" Value="0">
+                                        <EasingDoubleKeyFrame.EasingFunction>
+                                            <QuadraticEase EasingMode="EaseIn" />
+                                        </EasingDoubleKeyFrame.EasingFunction>
+                                    </EasingDoubleKeyFrame>
+                                    <EasingDoubleKeyFrame KeyTime="0:0:0.82" Value="-12">
+                                        <EasingDoubleKeyFrame.EasingFunction>
+                                            <QuadraticEase EasingMode="EaseOut" />
+                                        </EasingDoubleKeyFrame.EasingFunction>
+                                    </EasingDoubleKeyFrame>
+                                    <EasingDoubleKeyFrame KeyTime="0:0:1.08" Value="0">
+                                        <EasingDoubleKeyFrame.EasingFunction>
+                                            <QuadraticEase EasingMode="EaseIn" />
+                                        </EasingDoubleKeyFrame.EasingFunction>
+                                    </EasingDoubleKeyFrame>
+                                </DoubleAnimationUsingKeyFrames>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.EnterActions>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type vm:DockTrashItemViewModel}">
             <Grid AutomationProperties.Name="{Binding Name}" Background="Transparent">
                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource IconContent}" Focusable="False" />

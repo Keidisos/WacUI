@@ -59,6 +59,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     private readonly ILogger<DockWindow> _logger;
     private readonly GlassSurface _glass;
     private readonly DockPreview _preview;
+    private readonly DockStackPopup _stacks;
     private nint _hwnd;
     private AppBar? _appBar;
     private AutoHideController? _autoHide;
@@ -88,7 +89,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     private readonly System.Windows.Threading.DispatcherTimer _attentionTimer = new() { Interval = DockAppItemViewModel.AttentionDuration + TimeSpan.FromMilliseconds(400) };
     private bool _attention;
 
-    public DockWindow(DockViewModel vm, AppSettings settings, OverlapWatcher overlap, LaunchpadWindow launchpad, BarTarget target, ILogger<DockWindow> logger)
+    public DockWindow(DockViewModel vm, AppSettings settings, OverlapWatcher overlap, LaunchpadWindow launchpad, BarTarget target, ShellIconProvider icons, ILogger<DockWindow> logger)
     {
         InitializeComponent();
         _vm = vm;
@@ -107,6 +108,13 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         _preview = new DockPreview(Root, () => _settings.WindowPreviews, () => _monitor.Width / _scale, logger);
         _preview.Opened += (_, _) => HideLabel();
         _preview.Closed += (_, _) => _autoHide?.Evaluate();
+        _stacks = new DockStackPopup(Root, icons, () => _scale, vm.OpenStackEntry, logger);
+        _stacks.Opened += (_, _) =>
+        {
+            HideLabel();
+            _preview.Close(suppress: true);
+        };
+        _stacks.Closed += (_, _) => _autoHide?.Evaluate();
 
         ItemsHost.PreviewMouseLeftButtonDown += OnItemMouseDown;
         ItemsHost.PreviewMouseMove += OnItemMouseMove;
@@ -122,6 +130,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
 
         _vm.Items.CollectionChanged += OnItemsChanged;
         _vm.AttentionRequested += OnAttentionRequested;
+        _vm.StackRefreshed += OnStackRefreshed;
         _attentionTimer.Tick += (_, _) =>
         {
             _attentionTimer.Stop();
@@ -185,6 +194,36 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         _autoHide?.Start();
         _readyAt = DateTime.UtcNow;
 #if DEBUG
+        // Debug: opens the first stack (--open-stack[=fan|grid|list]), its own view unless one
+        // is named, or its menu (--open-stack=menu).
+        if (_target?.IsPrimary == true
+            && Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--open-stack", StringComparison.OrdinalIgnoreCase)) is { } openStack)
+        {
+            var option = openStack.Contains('=') ? openStack[(openStack.IndexOf('=') + 1)..] : string.Empty;
+            StackView? view = Enum.TryParse<StackView>(option, true, out var named) ? named : null;
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                var stack = _vm.Stacks.FirstOrDefault();
+                if (stack is null || ItemsHost.ItemContainerGenerator.ContainerFromItem(stack) is not FrameworkElement container)
+                {
+                    return;
+                }
+
+                if (option.Equals("menu", StringComparison.OrdinalIgnoreCase))
+                {
+                    OpenMenu(stack, container);
+                }
+                else
+                {
+                    _stacks.Toggle(stack, AnchorOf(container), view);
+                }
+            };
+            timer.Start();
+        }
+
+
         // Debug: shows the window previews of a running app (--open-preview[=part of its name]).
         if (_target?.IsPrimary == true
             && Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--open-preview", StringComparison.OrdinalIgnoreCase)) is { } openPreview)
@@ -380,9 +419,11 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     private void OnClosed(object? sender, EventArgs e)
     {
         _preview.Close();
+        _stacks.Close();
         _glass.Dispose();
         _vm.Items.CollectionChanged -= OnItemsChanged;
         _vm.AttentionRequested -= OnAttentionRequested;
+        _vm.StackRefreshed -= OnStackRefreshed;
         _attentionTimer.Stop();
         _vm.ReleaseIconPixels(this);
         _autoHide?.Stop();
@@ -400,7 +441,10 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
 
     PixelRect IAutoHideSurface.EdgeZone => new(_shown.Left, _monitor.Bottom - Math.Max(2, Px(RevealEdgeDip)), _shown.Right, _monitor.Bottom);
 
-    bool IAutoHideSurface.IsBusy => _dragged is not null || _menuOpen || _preview.IsOpen || _attention;
+    bool IAutoHideSurface.IsBusy => _dragged is not null || _menuOpen || _preview.IsOpen || _stacks.IsOpen || _attention;
+
+    // A stack's folder changed: its contents follow if it is open.
+    private void OnStackRefreshed(object? sender, DockStackItemViewModel stack) => _stacks.Refresh(stack);
 
     // A notification came from an app of this Dock: show the Dock while it bounces.
     private void OnAttentionRequested(object? sender, DockAppItemViewModel app)
@@ -446,22 +490,21 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     /// <summary>Window previews of the running app under the pointer, above the magnified icons.</summary>
     private void UpdatePreview(DependencyObject? source)
     {
-        if (_menuOpen || _pressed is not null)
+        if (_menuOpen || _pressed is not null || _stacks.IsOpen)
         {
             return;
         }
 
         var (item, container) = ItemAt(source);
-        var anchor = default(Point);
-        if (container is not null)
-        {
-            var center = container.TranslatePoint(new Point(container.ActualWidth / 2, 0), Root).X;
-            var shelfTop = Shelf.TranslatePoint(new Point(0, 0), Root).Y;
-            // The card ends just above the magnified icons.
-            anchor = new Point(center, shelfTop - (_vm.MagnifiedSize - _vm.IconSize));
-        }
+        _preview.Hover(item, container is null ? default : AnchorOf(container));
+    }
 
-        _preview.Hover(item, anchor);
+    /// <summary>Where a card about an item ends: centred on it, just above the magnified icons.</summary>
+    private Point AnchorOf(FrameworkElement container)
+    {
+        var center = container.TranslatePoint(new Point(container.ActualWidth / 2, 0), Root).X;
+        var shelfTop = Shelf.TranslatePoint(new Point(0, 0), Root).Y;
+        return new Point(center, shelfTop - (_vm.MagnifiedSize - _vm.IconSize));
     }
 
     private void Magnify(double to)
@@ -489,7 +532,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     private void UpdateLabel(DependencyObject? source)
     {
         var (item, container) = ItemAt(source);
-        if (item is null or DockSeparatorViewModel || container is null || _preview.IsOpen)
+        if (item is null or DockSeparatorViewModel || container is null || _preview.IsOpen || _stacks.IsOpen)
         {
             HideLabel();
             return;
@@ -536,7 +579,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     private void OnItemMouseUp(object sender, MouseButtonEventArgs e)
     {
         var pressed = _pressed;
-        var item = ItemAt(ItemsHost.InputHitTest(e.GetPosition(ItemsHost)) as DependencyObject).Item;
+        var (item, container) = ItemAt(ItemsHost.InputHitTest(e.GetPosition(ItemsHost)) as DependencyObject);
         _pressed = null;
         ItemsHost.ReleaseMouseCapture();
         if (item is null || !ReferenceEquals(item, pressed))
@@ -553,6 +596,9 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
             case DockTrashItemViewModel:
                 _vm.OpenTrash();
                 break;
+            case DockStackItemViewModel stack when container is not null:
+                _stacks.Toggle(stack, AnchorOf(container));
+                break;
             case DockLaunchpadItemViewModel:
                 if (_target is not null)
                 {
@@ -565,20 +611,30 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     private void OnItemRightClick(object sender, MouseButtonEventArgs e)
     {
         var (item, container) = ItemAt(e.OriginalSource as DependencyObject);
+        if (item is not null && container is not null && OpenMenu(item, container))
+        {
+            e.Handled = true;
+        }
+    }
+
+    private bool OpenMenu(DockItemViewModel item, FrameworkElement container)
+    {
         var menu = item switch
         {
             DockAppItemViewModel app => AppMenu(app),
             DockTrashItemViewModel trash => TrashMenu(trash),
+            DockStackItemViewModel stack => StackMenu(stack),
             _ => null,
         };
 
-        if (menu is null || container is null)
+        if (menu is null)
         {
-            return;
+            return false;
         }
 
         HideLabel();
         _preview.Close(suppress: true);
+        _stacks.Close();
         menu.PlacementTarget = container;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
         menu.VerticalOffset = -6;
@@ -606,8 +662,8 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         menu.Opened += (_, _) => Motion.Appear(menu, Motion.Slide); // rises from the Dock
         _menuOpen = true;
         menu.IsOpen = true;
-        e.Handled = true;
-        _logger.LogDebug("Dock menu opened for {Name} (Dock activated: {Activated})", item!.Name, activated);
+        _logger.LogDebug("Dock menu opened for {Name} (Dock activated: {Activated})", item.Name, activated);
+        return true;
     }
 
     private ContextMenu AppMenu(DockAppItemViewModel app)
@@ -640,6 +696,41 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         var empty = ShellMenus.Entry("Vider la corbeille…", () => _vm.EmptyTrash(_hwnd));
         empty.IsEnabled = !trash.IsEmpty;
         menu.Items.Add(empty);
+        return menu;
+    }
+
+    /// <summary>A stack's options, flat with titled groups as on macOS: sort, display, view.</summary>
+    private ContextMenu StackMenu(DockStackItemViewModel stack)
+    {
+        var current = stack.Stack;
+        var menu = ShellMenus.Create(stack.Name);
+        void Group<T>(string title, T selected, Func<T, DockStack> apply, params (T Value, string Label)[] options)
+            where T : struct, Enum
+        {
+            menu.Items.Add(ShellMenus.Section(title));
+            foreach (var (value, label) in options)
+            {
+                menu.Items.Add(ShellMenus.Check(label, value.Equals(selected), () => _vm.UpdateStack(stack, apply(value))));
+            }
+
+            menu.Items.Add(new Separator());
+        }
+
+        Group("Trier par", current.Sort, sort => stack.Stack with { Sort = sort },
+            (StackSort.DateAdded, "Date d'ajout"),
+            (StackSort.DateModified, "Date de modification"),
+            (StackSort.Name, "Nom"),
+            (StackSort.Kind, "Type"));
+        Group("Afficher comme", current.Display, display => stack.Stack with { Display = display },
+            (StackDisplay.Stack, "Pile"),
+            (StackDisplay.Folder, "Dossier"));
+        Group("Présentation", current.View, view => stack.Stack with { View = view },
+            (StackView.Automatic, "Automatique"),
+            (StackView.Fan, "Éventail"),
+            (StackView.Grid, "Grille"),
+            (StackView.List, "Liste"));
+        menu.Items.Add(ShellMenus.IndentedEntry($"Ouvrir « {stack.Name} »", () => _vm.OpenStackFolder(stack)));
+        menu.Items.Add(ShellMenus.IndentedEntry("Retirer du Dock", () => _vm.RemoveStack(stack)));
         return menu;
     }
 
@@ -753,15 +844,39 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
             return;
         }
 
-        if (ItemAt(e.OriginalSource as DependencyObject).Item is DockTrashItemViewModel)
+        var target = ItemAt(e.OriginalSource as DependencyObject).Item;
+        if (target is DockTrashItemViewModel)
         {
             e.Effects = DragDropEffects.Move;
+        }
+        else if (target is DockStackItemViewModel stack)
+        {
+            e.Effects = StackDropEffect(stack, files, e.KeyStates);
         }
         else if (files.Any(IsPinnable))
         {
             e.Effects = DragDropEffects.Link;
             ShowDropMarker(Math.Clamp(slot - _vm.FirstPinSlot, 0, _vm.PinCount) + _vm.FirstPinSlot);
         }
+        else if (files.Any(Directory.Exists))
+        {
+            // A folder becomes a stack.
+            e.Effects = DragDropEffects.Link;
+        }
+    }
+
+    /// <summary>Files dropped on a stack are moved or copied into its folder, as File Explorer would.</summary>
+    private static DragDropEffects StackDropEffect(DockStackItemViewModel stack, string[] files, DragDropKeyStates keys)
+    {
+        var folder = stack.Stack.Path;
+        if (!Directory.Exists(folder) || files.Length == 0)
+        {
+            return DragDropEffects.None;
+        }
+
+        return DockStacks.DropMoves(files[0], folder, keys.HasFlag(DragDropKeyStates.ControlKey), keys.HasFlag(DragDropKeyStates.ShiftKey))
+            ? DragDropEffects.Move
+            : DragDropEffects.Copy;
     }
 
     private void OnDragLeave(object sender, DragEventArgs e) => DropMarker.Visibility = Visibility.Collapsed;
@@ -781,10 +896,29 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
             return;
         }
 
-        if (ItemAt(e.OriginalSource as DependencyObject).Item is DockTrashItemViewModel)
+        var target = ItemAt(e.OriginalSource as DependencyObject).Item;
+        if (target is DockTrashItemViewModel)
         {
             _vm.Recycle(files);
             return;
+        }
+
+        if (target is DockStackItemViewModel stack)
+        {
+            if (StackDropEffect(stack, files, e.KeyStates) != DragDropEffects.None)
+            {
+                // After the drop returns: the app the files come from is not held during the copy.
+                var ctrl = e.KeyStates.HasFlag(DragDropKeyStates.ControlKey);
+                var shift = e.KeyStates.HasFlag(DragDropKeyStates.ShiftKey);
+                Dispatcher.BeginInvoke(() => _vm.DropIntoStack(stack, files, ctrl, shift));
+            }
+
+            return;
+        }
+
+        foreach (var folder in files.Where(Directory.Exists))
+        {
+            _vm.AddStack(folder);
         }
 
         var index = Math.Clamp(Panel.SlotAt(e.GetPosition(Panel).X) - _vm.FirstPinSlot, 0, _vm.PinCount);

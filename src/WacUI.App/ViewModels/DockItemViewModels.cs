@@ -17,6 +17,34 @@ public abstract partial class DockItemViewModel : ObservableObject
     public string Initial => string.IsNullOrEmpty(Name) ? "?" : Name[..1].ToUpperInvariant();
 
     partial void OnNameChanged(string value) => OnPropertyChanged(nameof(Initial));
+
+    /// <summary>Bouncing to draw attention (a notification came from the app, a download finished in a stack).</summary>
+    [ObservableProperty]
+    private bool _isAttention;
+
+    private System.Windows.Threading.DispatcherTimer? _attentionTimer;
+
+    /// <summary>Length of the attention bounce (two bounces after the Dock has slid in).</summary>
+    public static readonly TimeSpan AttentionDuration = TimeSpan.FromMilliseconds(1700);
+
+    /// <summary>Plays the attention bounce (again if it is still playing). UI thread.</summary>
+    public void Attract()
+    {
+        IsAttention = false;
+        IsAttention = true;
+        if (_attentionTimer is null)
+        {
+            _attentionTimer = new System.Windows.Threading.DispatcherTimer { Interval = AttentionDuration };
+            _attentionTimer.Tick += (_, _) =>
+            {
+                _attentionTimer.Stop();
+                IsAttention = false;
+            };
+        }
+
+        _attentionTimer.Stop();
+        _attentionTimer.Start();
+    }
 }
 
 public sealed partial class DockAppItemViewModel : DockItemViewModel
@@ -48,35 +76,7 @@ public sealed partial class DockAppItemViewModel : DockItemViewModel
     [ObservableProperty]
     private ImageSource? _overlay;
 
-    /// <summary>Bouncing to draw attention (a notification just came from it).</summary>
-    [ObservableProperty]
-    private bool _isAttention;
-
-    private System.Windows.Threading.DispatcherTimer? _attentionTimer;
-
     public bool HasBadge => Badge.Length > 0;
-
-    /// <summary>Plays the attention bounce (again if it is still playing). UI thread.</summary>
-    public void Attract()
-    {
-        IsAttention = false;
-        IsAttention = true;
-        if (_attentionTimer is null)
-        {
-            _attentionTimer = new System.Windows.Threading.DispatcherTimer { Interval = AttentionDuration };
-            _attentionTimer.Tick += (_, _) =>
-            {
-                _attentionTimer.Stop();
-                IsAttention = false;
-            };
-        }
-
-        _attentionTimer.Stop();
-        _attentionTimer.Start();
-    }
-
-    /// <summary>Length of the attention bounce (two bounces after the Dock has slid in).</summary>
-    public static readonly TimeSpan AttentionDuration = TimeSpan.FromMilliseconds(1700);
 
     public DockAppItemViewModel(DockApp app)
     {
@@ -124,6 +124,53 @@ public sealed partial class DockTrashItemViewModel : DockItemViewModel
     public DockTrashItemViewModel()
     {
         Name = "Corbeille";
+    }
+}
+
+/// <summary>
+/// A folder kept in the Dock (a "stack"), right of the separator: its newest items piled up,
+/// or the folder's icon, and its contents shown above it on a click.
+/// </summary>
+public sealed partial class DockStackItemViewModel : DockItemViewModel
+{
+    /// <summary>Its options as saved (path, sort, display, view).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsLayers))]
+    private DockStack _stack;
+
+    /// <summary>The folder's contents, sorted (the first <see cref="DockStacks.MaxEntries"/>).</summary>
+    [ObservableProperty]
+    private StackContents _contents = StackContents.Missing;
+
+    /// <summary>Thumbnails of its first items, the first one on top (Display = Stack).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsLayers))]
+    private IReadOnlyList<ImageSource> _layers = [];
+
+    public DockStackItemViewModel(DockStack stack)
+    {
+        _stack = stack;
+        Name = System.IO.Path.GetFileName(stack.Path.TrimEnd('\\', '/')) is { Length: > 0 } name ? name : stack.Path;
+    }
+
+    /// <summary>Piled-up items rather than the folder icon (an empty folder shows its icon).</summary>
+    public bool ShowsLayers => Stack.Display == StackDisplay.Stack && Layers.Count > 0;
+
+    /// <summary>Counts the reads of its folder: only the latest one is shown.</summary>
+    internal int Version { get; set; }
+
+    /// <summary>The newest item, on top of the pile.</summary>
+    public ImageSource? TopLayer => Layers.Count > 0 ? Layers[0] : null;
+
+    public ImageSource? MiddleLayer => Layers.Count > 1 ? Layers[1] : null;
+
+    public ImageSource? BottomLayer => Layers.Count > 2 ? Layers[2] : null;
+
+    partial void OnLayersChanged(IReadOnlyList<ImageSource> value)
+    {
+        OnPropertyChanged(nameof(TopLayer));
+        OnPropertyChanged(nameof(MiddleLayer));
+        OnPropertyChanged(nameof(BottomLayer));
     }
 }
 

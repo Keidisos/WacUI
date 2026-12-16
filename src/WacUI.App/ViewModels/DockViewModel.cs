@@ -12,7 +12,7 @@ using WacUI.Services;
 
 namespace WacUI.ViewModels;
 
-/// <summary>Dock content and actions: pinned and running apps, separator, Recycle Bin.</summary>
+/// <summary>Dock content and actions: pinned and running apps, separator, stacks, Recycle Bin.</summary>
 public sealed partial class DockViewModel : ObservableObject
 {
     private static readonly TimeSpan BounceTimeout = TimeSpan.FromSeconds(6);
@@ -126,6 +126,7 @@ public sealed partial class DockViewModel : ObservableObject
         _running.Start();
         _recycleBin.Start();
         UpdateTrash(_recycleBin.IsEmpty);
+        StartStacks();
         Rebuild();
     }
 
@@ -161,6 +162,11 @@ public sealed partial class DockViewModel : ObservableObject
             vm.Icon = await _icons.GetIconAsync(vm.IconCandidates);
         }
         UpdateTrash(Trash.IsEmpty);
+        foreach (var stack in _stackItems)
+        {
+            _icons.Invalidate(stack.Stack.Path);
+            _ = RefreshStackAsync(stack, icon: true);
+        }
     }
 
     // ----- Actions -----
@@ -403,6 +409,7 @@ public sealed partial class DockViewModel : ObservableObject
         }
 
         desired.Add(_separator);
+        desired.AddRange(_stackItems);
         desired.Add(Trash);
         Sync(desired);
         _buttons.Prune();
