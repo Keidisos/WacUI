@@ -156,3 +156,11 @@ WM_COPYDATA
 CreateProcess
 CloseHandle
 STARTUPINFOW
+
+// Brightness of external monitors (DDC/CI, Monitor Configuration API)
+GetNumberOfPhysicalMonitorsFromHMONITOR
+GetPhysicalMonitorsFromHMONITOR
+DestroyPhysicalMonitors
+GetMonitorBrightness
+SetMonitorBrightness
+PHYSICAL_MONITOR
