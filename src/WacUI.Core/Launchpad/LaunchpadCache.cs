@@ -7,7 +7,21 @@ namespace WacUI.Core.Launchpad;
 /// <summary>An app of the cached catalog.</summary>
 /// <param name="Icon">PNG file name in the cache folder; null when the shell gave no icon.</param>
 /// <param name="IconStamp">When the icon was extracted (UTC ticks): a new value means a new image.</param>
-public sealed record LaunchpadCacheEntry(string Name, string Id, string? Icon = null, long IconStamp = 0)
+/// <param name="Target">What a classic app's shortcut starts (program, console…); null for Store apps.</param>
+/// <param name="Arguments">Arguments of that shortcut.</param>
+/// <param name="Link">The Start menu shortcut (.lnk) of a classic app, when one was found.</param>
+/// <param name="Package">Package family name of a Store app.</param>
+/// <param name="Removable">A Store app the user can uninstall (not a part of Windows).</param>
+public sealed record LaunchpadCacheEntry(
+    string Name,
+    string Id,
+    string? Icon = null,
+    long IconStamp = 0,
+    string? Target = null,
+    string? Arguments = null,
+    string? Link = null,
+    string? Package = null,
+    bool Removable = false)
 {
     public LaunchpadApp App => new(Name, Id);
 }
@@ -18,7 +32,7 @@ public sealed record LaunchpadCacheEntry(string Name, string Id, string? Icon = 
 /// </summary>
 public sealed record LaunchpadCacheFile(int Version, int IconPixels, DateTime CreatedUtc, IReadOnlyList<LaunchpadCacheEntry> Apps)
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2; // 2: app details for the context menu
 }
 
 public static class LaunchpadCache
