@@ -120,6 +120,28 @@
             </Button>
         </Grid>
 
+        <!-- On/off: Windows has no documented API to switch notifications or "Do not disturb",
+             so this opens the Settings page that holds both switches. -->
+        <Button Margin="0,0,0,4"
+                AutomationProperties.Name="Activer ou désactiver les notifications"
+                Command="{Binding OpenSettingsCommand}"
+                Style="{StaticResource PanelRow}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="26" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource PanelGlyph}" Text="&#xE7ED;" />
+                <StackPanel Grid.Column="1" Margin="0,4">
+                    <TextBlock Text="Activer ou désactiver les notifications" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Text="Ne pas déranger, bannières, sons…" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" FontSize="10" Foreground="{DynamicResource Popup.Secondary}" Style="{StaticResource PanelGlyph}" Text="&#xE76C;" />
+            </Grid>
+        </Button>
+        <Border Margin="10,0,10,2" Style="{StaticResource MenuSeparator}" />
+
         <!-- Nothing to show (or no access). -->
         <StackPanel Margin="10,18,10,18"
                     HorizontalAlignment="Center"
@@ -143,14 +165,12 @@
 
         <!-- Wheel scrolling, no scroll bar (like the Launchpad). -->
         <ScrollViewer MaxHeight="460"
-                      Margin="6,2,6,0"
+                      Margin="6,4,6,0"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Hidden"
                       Visibility="{Binding IsEmpty, Converter={StaticResource Visible}, ConverterParameter=Invert}">
             <ItemsControl AutomationProperties.AutomationId="NotificationsList" Focusable="False" ItemsSource="{Binding Groups}" />
         </ScrollViewer>
 
-        <Border Style="{StaticResource MenuSeparator}" />
-        <Button Command="{Binding OpenSettingsCommand}" Content="Paramètres de notification…" Style="{StaticResource MenuEntry}" />
     </StackPanel>
 </UserControl>
