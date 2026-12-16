@@ -4,6 +4,7 @@ using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.System.Com;
 using Windows.Win32.UI.Shell;
+using Windows.Win32.UI.Shell.Common;
 
 namespace WacUI.Interop;
 
@@ -214,7 +215,7 @@ public static unsafe class ShellItems
                     var id = GetName(item, SIGDN.SIGDN_PARENTRELATIVEPARSING);
                     if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(id))
                     {
-                        result.Add(new ShellAppEntry(name, id));
+                        result.Add(new ShellAppEntry(name, id, GetString(item, PInvoke.PKEY_Link_TargetParsingPath), GetString(item, PInvoke.PKEY_Link_Arguments)));
                     }
                 }
                 finally
@@ -254,6 +255,58 @@ public static unsafe class ShellItems
         finally
         {
             PInvoke.CoTaskMemFree(name.Value);
+        }
+    }
+
+    /// <summary>A string property of a shell item, or null when it has none.</summary>
+    private static string? GetString(IShellItem item, PROPERTYKEY key)
+    {
+        if (item is not IShellItem2 item2)
+        {
+            return null;
+        }
+
+        try
+        {
+            PWSTR value;
+            item2.GetString(&key, &value);
+            try
+            {
+                return NullIfEmpty(value.ToString());
+            }
+            finally
+            {
+                PInvoke.CoTaskMemFree(value.Value);
+            }
+        }
+        catch (COMException)
+        {
+            return null; // property not set
+        }
+    }
+
+    /// <summary>
+    /// Opens the folder of <paramref name="path"/> in File Explorer with the file selected
+    /// (SHOpenFolderAndSelectItems): an Explorer window already showing it is reused.
+    /// </summary>
+    public static bool SelectInExplorer(string path)
+    {
+        ITEMIDLIST* pidl = null;
+        try
+        {
+            if (PInvoke.SHParseDisplayName(path, null, out pidl, 0, out _).Failed || pidl == null)
+            {
+                return false;
+            }
+
+            return PInvoke.SHOpenFolderAndSelectItems(in *pidl, 0, null, 0).Succeeded;
+        }
+        finally
+        {
+            if (pidl != null)
+            {
+                PInvoke.CoTaskMemFree(pidl);
+            }
         }
     }
 
@@ -312,4 +365,6 @@ public static unsafe class ShellItems
 }
 
 /// <summary>An entry of the Start menu's "All apps" (shell:AppsFolder).</summary>
-public sealed record ShellAppEntry(string Name, string Id);
+/// <param name="Target">What a classic app's shortcut starts (System.Link.TargetParsingPath); null for Store apps.</param>
+/// <param name="Arguments">The shortcut's arguments (System.Link.Arguments).</param>
+public sealed record ShellAppEntry(string Name, string Id, string? Target = null, string? Arguments = null);
