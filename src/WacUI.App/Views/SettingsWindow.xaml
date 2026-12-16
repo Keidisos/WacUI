@@ -445,6 +445,15 @@
                                         <TextBlock Style="{StaticResource RowLabel}" Text="Afficher sur tous les écrans" />
                                         <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Dock sur tous les écrans" IsChecked="{Binding DockAllMonitors}" Style="{StaticResource Switch}" />
                                     </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <StackPanel Margin="0,8,60,8" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource RowLabel}" Text="Aperçu des fenêtres au survol" />
+                                            <TextBlock Style="{StaticResource RowHint}"
+                                                       Text="Laisser le pointeur sur une app ouverte affiche ses fenêtres en miniature." />
+                                        </StackPanel>
+                                        <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Aperçu des fenêtres au survol" IsChecked="{Binding DockWindowPreviews}" Style="{StaticResource Switch}" />
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

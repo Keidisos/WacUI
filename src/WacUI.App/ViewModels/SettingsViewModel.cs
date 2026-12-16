@@ -122,6 +122,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _dockAllMonitors;
 
+    [ObservableProperty]
+    private bool _dockWindowPreviews;
+
     // ----- Window -----
 
     [ObservableProperty]
@@ -268,6 +271,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             DockMagnifiedSize = settings.Dock.MagnifiedSize;
             DockAutoHide = settings.Dock.AutoHide;
             DockAllMonitors = settings.Dock.AllMonitors;
+            DockWindowPreviews = settings.Dock.WindowPreviews;
         }
         finally
         {
@@ -290,6 +294,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.Dock.MagnifiedSize = Math.Max(DockMagnifiedSize, DockIconSize);
         settings.Dock.AutoHide = DockAutoHide;
         settings.Dock.AllMonitors = DockAllMonitors;
+        settings.Dock.WindowPreviews = DockWindowPreviews;
         return settings;
     }
 

@@ -35,6 +35,28 @@ public class SettingsChangesTests
     }
 
     [Fact]
+    public void Compare_DockPreviewsAlone_DoesNotRebuildTheDocks()
+    {
+        var before = new AppSettings();
+        var after = SettingsChanges.Clone(before);
+        after.Dock.WindowPreviews = false;
+
+        Assert.Equal(SettingsChange.DockPreviews, SettingsChanges.Compare(before, after));
+    }
+
+    [Fact]
+    public void CopyInto_CopiesDockPreviews()
+    {
+        var target = new AppSettings();
+        var source = SettingsChanges.Clone(target);
+        source.Dock.WindowPreviews = false;
+
+        SettingsChanges.CopyInto(source, target);
+
+        Assert.False(target.Dock.WindowPreviews);
+    }
+
+    [Fact]
     public void Compare_Taskbar()
     {
         var before = new AppSettings();

@@ -72,6 +72,9 @@ public sealed class DockSettings
 
     /// <summary>A Dock on every monitor (default). When false, only on the primary monitor.</summary>
     public bool AllMonitors { get; set; } = true;
+
+    /// <summary>Show live previews of an app's windows while the pointer rests on its icon.</summary>
+    public bool WindowPreviews { get; set; } = true;
 }
 
 public sealed class TaskbarSettings
