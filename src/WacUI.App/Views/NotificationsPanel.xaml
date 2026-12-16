@@ -1,0 +1,176 @@
+<UserControl x:Class="WacUI.Views.NotificationsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:conv="clr-namespace:WacUI.Converters"
+             xmlns:vm="clr-namespace:WacUI.ViewModels"
+             x:Name="Root"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:NotificationsViewModel}"
+             Width="340">
+    <UserControl.Resources>
+        <conv:VisibilityConverter x:Key="Visible" />
+
+        <!-- One notification: the whole card opens the app; the cross (on hover) removes it. -->
+        <DataTemplate DataType="{x:Type vm:NotificationItemViewModel}">
+            <Button Margin="0,0,0,6"
+                    AutomationProperties.Name="{Binding Title}"
+                    Command="{Binding DataContext.OpenCommand, ElementName=Root}"
+                    CommandParameter="{Binding}"
+                    Focusable="False">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Padding="12,9,10,10"
+                                Background="{DynamicResource Popup.Hover}"
+                                BorderBrush="{DynamicResource Popup.Separator}"
+                                BorderThickness="1"
+                                CornerRadius="10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock MaxHeight="48"
+                                               Margin="0,2,0,0"
+                                               Style="{StaticResource SecondaryText}"
+                                               Text="{Binding Body}"
+                                               TextTrimming="WordEllipsis"
+                                               Visibility="{Binding HasBody, Converter={StaticResource Visible}}" />
+                                </StackPanel>
+                                <Grid Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Top">
+                                    <TextBlock x:Name="Time"
+                                               HorizontalAlignment="Right"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource Popup.Secondary}"
+                                               Text="{Binding Time}" />
+                                    <Button x:Name="Close"
+                                            Width="22"
+                                            Height="20"
+                                            Margin="0,-3,-5,0"
+                                            HorizontalAlignment="Right"
+                                            AutomationProperties.Name="Effacer"
+                                            Command="{Binding DataContext.DismissCommand, ElementName=Root}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource IconButton}"
+                                            ToolTip="Effacer"
+                                            Visibility="Hidden">
+                                        <TextBlock FontFamily="{StaticResource IconFont}" FontSize="9" Text="&#xE711;" />
+                                    </Button>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Popup.Control}" />
+                                <Setter TargetName="Time" Property="Visibility" Value="Hidden" />
+                                <Setter TargetName="Close" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+        </DataTemplate>
+
+        <!-- The notifications of one app, under its icon and name. -->
+        <DataTemplate DataType="{x:Type vm:NotificationGroupViewModel}">
+            <StackPanel Margin="0,4,0,4">
+                <Grid Margin="2,0,0,6">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Width="16"
+                               Height="16"
+                               Margin="0,0,8,0"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               Source="{Binding Icon}" />
+                        <TextBlock VerticalAlignment="Center"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Popup.Secondary}"
+                                   Text="{Binding AppName}" />
+                    </StackPanel>
+                    <Button Width="22"
+                            Height="20"
+                            HorizontalAlignment="Right"
+                            AutomationProperties.Name="Effacer les notifications de l'application"
+                            Command="{Binding DataContext.DismissGroupCommand, ElementName=Root}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource IconButton}"
+                            ToolTip="Effacer les notifications de l'application">
+                        <TextBlock FontFamily="{StaticResource IconFont}" FontSize="9" Foreground="{DynamicResource Popup.Secondary}" Text="&#xE711;" />
+                    </Button>
+                </Grid>
+                <ItemsControl Focusable="False" ItemsSource="{Binding Items}" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <Grid Margin="10,6,6,4">
+            <TextBlock Style="{StaticResource PanelTitle}" Text="Notifications" />
+            <Button Width="Auto"
+                    HorizontalAlignment="Right"
+                    AutomationProperties.Name="Tout effacer"
+                    Command="{Binding ClearAllCommand}"
+                    Style="{StaticResource IconButton}"
+                    Visibility="{Binding IsEmpty, Converter={StaticResource Visible}, ConverterParameter=Invert}">
+                <TextBlock Margin="8,0" FontSize="12" Foreground="{DynamicResource Popup.Secondary}" Text="Tout effacer" />
+            </Button>
+        </Grid>
+
+        <!-- On/off: Windows has no documented API to switch notifications or "Do not disturb",
+             so this opens the Settings page that holds both switches. -->
+        <Button Margin="0,0,0,4"
+                AutomationProperties.Name="Activer ou désactiver les notifications"
+                Command="{Binding OpenSettingsCommand}"
+                Style="{StaticResource PanelRow}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="26" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource PanelGlyph}" Text="&#xE7ED;" />
+                <StackPanel Grid.Column="1" Margin="0,4">
+                    <TextBlock Text="Activer ou désactiver les notifications" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Text="Ne pas déranger, bannières, sons…" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" FontSize="10" Foreground="{DynamicResource Popup.Secondary}" Style="{StaticResource PanelGlyph}" Text="&#xE76C;" />
+            </Grid>
+        </Button>
+        <Border Margin="10,0,10,2" Style="{StaticResource MenuSeparator}" />
+
+        <!-- Nothing to show (or no access). -->
+        <StackPanel Margin="10,18,10,18"
+                    HorizontalAlignment="Center"
+                    Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}">
+            <TextBlock HorizontalAlignment="Center"
+                       FontFamily="{StaticResource IconFont}"
+                       FontSize="26"
+                       Foreground="{DynamicResource Popup.Secondary}"
+                       Text="&#xE7ED;" />
+            <TextBlock Margin="0,8,0,0"
+                       HorizontalAlignment="Center"
+                       AutomationProperties.AutomationId="NotificationsEmpty"
+                       Style="{StaticResource SecondaryText}"
+                       Text="Aucune notification" />
+            <TextBlock Margin="0,6,0,0"
+                       Style="{StaticResource SecondaryText}"
+                       Text="WacUI n'a pas accès aux notifications : autorisez-le dans Paramètres › Confidentialité et sécurité › Notifications."
+                       TextAlignment="Center"
+                       Visibility="{Binding IsDenied, Converter={StaticResource Visible}}" />
+        </StackPanel>
+
+        <!-- Wheel scrolling, no scroll bar (like the Launchpad). -->
+        <ScrollViewer MaxHeight="460"
+                      Margin="6,4,6,0"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Hidden"
+                      Visibility="{Binding IsEmpty, Converter={StaticResource Visible}, ConverterParameter=Invert}">
+            <ItemsControl AutomationProperties.AutomationId="NotificationsList" Focusable="False" ItemsSource="{Binding Groups}" />
+        </ScrollViewer>
+
+    </StackPanel>
+</UserControl>

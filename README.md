@@ -2,10 +2,10 @@
 
 A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visually replace the Windows taskbar. WacUI runs on top of Explorer (it never replaces it), needs no administrator rights, and always restores the Windows taskbar when it exits or crashes.
 
-> **Status:** early development, phases 0 to 5 done (settings, performance, animations) and glass look; notification center in progress. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** early development, phases 0 to 5 done (settings, performance, animations) glass look and notification center. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Planned features
-- **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, icons of the apps running in the background (notification area), Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup.
+- **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, icons of the apps running in the background (notification area), Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup, notification center (the Windows notifications grouped by app, with a dot for new ones).
 - **Dock**: pinned apps (imported from the taskbar), running apps with indicators, Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
 - Glass look: the Windows 11 Acrylic material blurs what is behind the top bar, its menus, the Dock and the Launchpad, with a light rim. It follows the light/dark theme and the "Transparency effects" setting, and falls back to near-opaque surfaces when that setting is off.
 - Light/dark theme and accent colour, per-monitor DPI, a menu bar and a Dock on every monitor.
@@ -27,24 +27,25 @@ docs/                   roadmap and setup guide
 
 ## Development
 ```powershell
-dotnet build -c Debug                              # build
-dotnet test                                        # unit tests
-powershell -File tools/run-dev.ps1                 # build, stop the previous instance, start WacUI in the background
-powershell -File tools/run-dev.ps1 -Stop           # stop WacUI (clean exit, taskbar restored)
-powershell -File tools/screenshot.ps1 [path]       # full-screen PNG, default .\artifacts\screen.png
-powershell -File tools/perf.ps1 [-Seconds 30]      # CPU, memory, handles and GDI/USER objects of WacUI (average and peak)
+dotnet build -c Debug                                                      # build
+dotnet test                                                                # unit tests
+powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1                 # build, stop the previous instance, start WacUI in the background
+powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -Stop           # stop WacUI (clean exit, taskbar restored)
+powershell -ExecutionPolicy Bypass -File tools/screenshot.ps1 [path]       # full-screen PNG, default .\artifacts\screen.png
+powershell -ExecutionPolicy Bypass -File tools/perf.ps1 [-Seconds 30]      # CPU, memory, handles and GDI/USER objects of WacUI (average and peak)
+powershell -ExecutionPolicy Bypass -File tools/send-test-notification.ps1 -Count 3   # test notifications for the notification center
 ```
 
 Logs are written to `%LOCALAPPDATA%\WacUI\logs` (one file per day, 7 days kept).
 
 Pass `--dry-run-session` to log the lock / sleep / restart / shut down / sign out commands of the WacUI menu instead of executing them:
 ```powershell
-powershell -File tools/run-dev.ps1 -AppArgs '--dry-run-session'
+powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -AppArgs '--dry-run-session'
 ```
 
 Pass `--fake-providers` to simulate a battery, Wi-Fi networks and Bluetooth (handy in a VM that has none). Sound and power mode stay real. Secured fake networks accept the password `wacui1234`:
 ```powershell
-powershell -File tools/run-dev.ps1 -AppArgs '--fake-providers'
+powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -AppArgs '--fake-providers'
 ```
 
 ### Undocumented Windows APIs
@@ -95,7 +96,7 @@ The Dock content lives in `%LOCALAPPDATA%\WacUI\dock.json`. It is filled once fr
 
 Debug builds accept `--simulate-crash=ui` or `--simulate-crash=thread` to check that the crash handlers log the error and restore the taskbar:
 ```powershell
-powershell -File tools/run-dev.ps1 -AppArgs '--simulate-crash=ui'
+powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -AppArgs '--simulate-crash=ui'
 ```
 
 ## Emergency: taskbar missing or WacUI frozen

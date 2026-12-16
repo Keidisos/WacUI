@@ -206,6 +206,27 @@
                            Style="{StaticResource BarText}"
                            Text="{Binding ClockText}" />
             </ToggleButton>
+
+            <!-- Notifications: a dot marks the ones arrived since the panel was last opened. -->
+            <ToggleButton x:Name="NotificationsButton"
+                          Padding="8,0"
+                          AutomationProperties.Name="Notifications"
+                          IsChecked="{Binding Notifications.IsOpen, Mode=TwoWay}"
+                          IsHitTestVisible="{Binding IsOpen, ElementName=NotificationsPopup, Converter={StaticResource Not}}"
+                          Style="{StaticResource BarToggle}"
+                          ToolTip="{Binding Notifications.Tooltip}">
+                <Grid>
+                    <TextBlock AutomationProperties.AutomationId="NotificationsGlyph" FontSize="14" Style="{StaticResource BarGlyph}" Text="&#xEA8F;" />
+                    <Ellipse Width="7"
+                             Height="7"
+                             Margin="0,-1,-3,0"
+                             HorizontalAlignment="Right"
+                             VerticalAlignment="Top"
+                             AutomationProperties.AutomationId="NotificationsDot"
+                             Fill="{DynamicResource Accent}"
+                             Visibility="{Binding Notifications.HasUnseen, Converter={StaticResource Visible}}" />
+                </Grid>
+            </ToggleButton>
         </StackPanel>
 
         <!-- WacUI menu -->
@@ -398,6 +419,20 @@
                VerticalOffset="6">
             <Border Padding="10,8,10,10" Style="{StaticResource PopupCard}">
                 <views:CalendarView DataContext="{Binding Calendar}" />
+            </Border>
+        </Popup>
+
+        <!-- Notifications -->
+        <Popup x:Name="NotificationsPopup"
+               AllowsTransparency="True"
+               HorizontalOffset="-12"
+               IsOpen="{Binding Notifications.IsOpen, Mode=TwoWay}"
+               Placement="Bottom"
+               PlacementTarget="{Binding ElementName=NotificationsButton}"
+               StaysOpen="False"
+               VerticalOffset="6">
+            <Border Style="{StaticResource PopupCard}">
+                <views:NotificationsPanel DataContext="{Binding Notifications}" />
             </Border>
         </Popup>
     </Grid>

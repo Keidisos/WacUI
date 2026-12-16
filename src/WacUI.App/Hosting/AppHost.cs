@@ -9,6 +9,7 @@ using WacUI.Core.Clock;
 using WacUI.Core.Dock;
 using WacUI.Core.Lifetime;
 using WacUI.Core.Network;
+using WacUI.Core.Notifications;
 using WacUI.Core.Power;
 using WacUI.Core.Session;
 using WacUI.Core.Settings;
@@ -80,6 +81,7 @@ internal static class AppHost
         services.AddSingleton<DialogService>();
         services.AddSingleton<SettingsLauncher>();
         services.AddSingleton<NotificationAreaService>();
+        services.AddSingleton<INotificationService, NotificationService>();
         services.AddSingleton<AppLifetime>();
         services.AddSingleton<AutoStartService>();
         services.AddSingleton<SettingsService>();
@@ -109,6 +111,7 @@ internal static class AppHost
         services.AddScoped<BluetoothViewModel>();
         services.AddScoped<SoundViewModel>();
         services.AddScoped<BatteryViewModel>();
+        services.AddScoped<NotificationsViewModel>();
         services.AddScoped<TopBarViewModel>();
         services.AddScoped<TopBarWindow>();
         services.AddSingleton<DockViewModel>();

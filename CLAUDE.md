@@ -68,9 +68,10 @@ docs/
 - Commandes utiles :
   - Build : `dotnet build -c Debug`
   - Tests : `dotnet test`
-  - Lancer : `powershell -File tools/run-dev.ps1` — arrêter : `powershell -File tools/run-dev.ps1 -Stop`
-  - Capture d'écran : `powershell -File tools/screenshot.ps1`
-  - Secours : `powershell -File tools/restore-taskbar.ps1`
+  - Lancer : `powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1` — arrêter : `powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -Stop`
+  - Capture d'écran : `powershell -ExecutionPolicy Bypass -File tools/screenshot.ps1`
+  - Secours : `powershell -ExecutionPolicy Bypass -File tools/restore-taskbar.ps1`
   - Installeur : `dotnet publish …` puis `& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\WacUI.iss` (installation utilisateur sur la VM ; sinon `C:\Program Files (x86)\Inno Setup 6\ISCC.exe`)
-  - Menu sans risque (verrouiller, veille, redémarrer… seulement journalisés) : `powershell -File tools/run-dev.ps1 -AppArgs '--dry-run-session'`
-  - Crash simulé (Debug uniquement) : `powershell -File tools/run-dev.ps1 -AppArgs '--simulate-crash=ui'` (ou `thread`)
+  - Menu sans risque (verrouiller, veille, redémarrer… seulement journalisés) : `powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -AppArgs '--dry-run-session'`
+  - Crash simulé (Debug uniquement) : `powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -AppArgs '--simulate-crash=ui'` (ou `thread`)
+  - Notifications de test : `powershell -ExecutionPolicy Bypass -File tools/send-test-notification.ps1 -Count 3`
