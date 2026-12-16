@@ -2,7 +2,7 @@
 
 A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visually replace the Windows taskbar. WacUI runs on top of Explorer (it never replaces it), needs no administrator rights, and always restores the Windows taskbar when it exits or crashes.
 
-> **Status:** early development, phases 0 to 5 done (settings, performance, animations) glass look and notification center. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** early development, phases 0 to 5 done (settings, performance, animations) glass look, notification center and a rearrangeable menu bar. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Planned features
 - **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, icons of the apps running in the background (notification area), Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup, notification center (the Windows notifications grouped by app, with a dot for new ones).
@@ -89,6 +89,8 @@ While WacUI runs, the Windows taskbar is hidden: its "automatically hide" settin
 The **Launchpad** button, on the left of the Dock, opens a panel above the Dock, like the Windows 11 Start menu, with every Start menu app, Store apps included. Type to search (accents are ignored), press Enter to open the first result, and press Esc or click anywhere else to close it. The app list and icons are prepared by a short-lived helper process (`WacUI.exe --catalog`) and cached in `%LOCALAPPDATA%\WacUI\cache\launchpad`: the panel opens at once from the cache, which is refreshed in the background. Extracting Store app icons loads a large part of the Windows XAML stack, which would otherwise stay in WacUI's memory.
 
 The **chevron** on the right of the top bar lists the icons of the apps running in the background, like the arrow of the Windows taskbar. Click, double-click and right-click work as on the taskbar.
+
+The menu bar has three zones: left, centre (centred on the screen) and right. Drag any item (press, then move) to reorder it or move it to another zone; a plain click still opens its menu. Drag an icon out of the chevron list into the bar to pin it there, and drag it down out of the bar to send it back to the list. The layout is saved in `%LOCALAPPDATA%\WacUI\topbar.json`; Settings › Menu bar › "Rétablir" restores the default one.
 
 Overlap mode (the default): each bar stays on screen while no window overlaps it, slides away when one does (a maximised window, or one dragged over it), and comes back while the pointer rests on its screen edge: the top edge for the menu bar, the bottom edge under the Dock. The two bars work independently.
 
