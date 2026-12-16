@@ -40,6 +40,35 @@ public sealed class DockStoreTests : IDisposable
     }
 
     [Fact]
+    public void Stacks_RoundTripWithReadableOptions()
+    {
+        var layout = new DockLayout { Stacks = [new DockStack(@"C:\Users\me\Downloads", StackSort.Name, StackDisplay.Folder, StackView.List)] };
+
+        Store.Save(layout);
+        var json = File.ReadAllText(Path.Combine(_dir, "dock.json"));
+        var loaded = Store.Load();
+
+        Assert.Equal(layout.Stacks, loaded.Stacks);
+        Assert.Contains("\"Folder\"", json);
+        Assert.Contains("\"List\"", json);
+    }
+
+    [Fact]
+    public void Stacks_NullInAnOlderFile_EmptyStaysEmpty_BlankPathsDropped()
+    {
+        var path = Path.Combine(_dir, "dock.json");
+        File.WriteAllText(path, """{ "Pinned": [] }""");
+        Assert.Null(Store.Load().Stacks);
+
+        File.WriteAllText(path, """{ "Stacks": [] }""");
+        Assert.Empty(Store.Load().Stacks!);
+
+        File.WriteAllText(path, """{ "Stacks": [ { "Path": "" }, { "Path": "C:\\D" } ] }""");
+        var stack = Assert.Single(Store.Load().Stacks!);
+        Assert.Equal(StackSort.DateAdded, stack.Sort);
+    }
+
+    [Fact]
     public void Load_InvalidJsonKeepsACopyAndResets()
     {
         File.WriteAllText(Path.Combine(_dir, "dock.json"), "{ not json");
