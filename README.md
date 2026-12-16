@@ -43,7 +43,7 @@ Pass `--dry-run-session` to log the lock / sleep / restart / shut down / sign ou
 powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -AppArgs '--dry-run-session'
 ```
 
-Pass `--fake-providers` to simulate a battery, Wi-Fi networks and Bluetooth (handy in a VM that has none). Sound and power mode stay real. Secured fake networks accept the password `wacui1234`:
+Pass `--fake-providers` to simulate a battery, Wi-Fi networks, Bluetooth, display brightness and a media player (handy in a VM that has none). Sound and power mode stay real. Secured fake networks accept the password `wacui1234`:
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -AppArgs '--fake-providers'
 ```

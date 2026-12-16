@@ -225,7 +225,7 @@ Demande de l'utilisateur : un centre de contrôle façon macOS, qui **remplace**
 - Masquer un élément : le tirer vers le bas hors de la barre (sauf le menu W) ; Réglages › Barre de menus › « Éléments affichés dans la barre » pour le réafficher. `topbar.json` passe en version 2 (zone `Hidden`) ; une disposition plus ancienne est migrée : Wi-Fi, Bluetooth et son masqués, centre de contrôle ajouté.
 - APIs documentées : luminosité par WMI (`WmiMonitorBrightness`, écran intégré d'un portable, suivi des touches de luminosité) et DDC/CI (Monitor Configuration API, écrans externes compatibles), en arrière-plan ; absente dans la VM (curseur masqué), **à tester sur le PC principal**. Média en cours : `GlobalSystemMediaTransportControlsSessionManager` (sans polling ; testé avec le Lecteur multimédia). Nouveau paquet : `System.Management` (Microsoft) pour WMI.
 - « Ne pas déranger » : pas d'API pour les autres apps (voir phase 5c), la tuile ouvre son interrupteur dans Paramètres › Notifications. Ouvrir une page des Paramètres depuis un panneau ferme désormais les menus de la barre.
-- Debug : `--open-control`.
+- Debug : `--open-control` ; `--fake-providers` simule aussi la luminosité et un lecteur « À l'écoute » (3 morceaux avec pochette, lecture/pause, précédent/suivant), en plus de la batterie, du Wi-Fi et du Bluetooth.
 
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.

@@ -58,7 +58,8 @@ internal static class AppHost
         services.AddSingleton<IThemeService>(sp => sp.GetRequiredService<ThemeService>());
         services.AddSingleton<AppNameResolver>();
 
-        // System indicators (phase 2); --fake-providers swaps in simulated battery and radios.
+        // System indicators (phase 2); --fake-providers swaps in simulated battery,
+        // radios, brightness and media.
         services.AddSingleton<IAudioService, AudioService>();
         services.AddSingleton<IPowerModeService, PowerModeService>();
         if (dev.FakeProviders)
@@ -68,6 +69,8 @@ internal static class AppHost
             services.AddSingleton<IWifiService>(sp => sp.GetRequiredService<FakeWifiService>());
             services.AddSingleton<INetworkService, FakeNetworkService>();
             services.AddSingleton<IBluetoothService, FakeBluetoothService>();
+            services.AddSingleton<IBrightnessService, FakeBrightnessService>();
+            services.AddSingleton<IMediaService, FakeMediaService>();
         }
         else
         {
@@ -75,6 +78,8 @@ internal static class AppHost
             services.AddSingleton<IWifiService, WifiService>();
             services.AddSingleton<INetworkService, NetworkService>();
             services.AddSingleton<IBluetoothService, BluetoothService>();
+            services.AddSingleton<IBrightnessService, BrightnessService>();
+            services.AddSingleton<IMediaService, MediaService>();
         }
 
         // App services
@@ -85,8 +90,6 @@ internal static class AppHost
         services.AddSingleton<SettingsLauncher>();
         services.AddSingleton<NotificationAreaService>();
         services.AddSingleton<INotificationService, NotificationService>();
-        services.AddSingleton<IBrightnessService, BrightnessService>();
-        services.AddSingleton<IMediaService, MediaService>();
         services.AddSingleton<AppLifetime>();
         services.AddSingleton<AutoStartService>();
         services.AddSingleton<SettingsService>();
