@@ -50,6 +50,7 @@ public sealed partial class NetworkViewModel : ObservableObject, IDisposable
     private readonly Action _unsubscribe;
     private bool _applying;
     private int _scanGeneration;
+    private bool _active;
 
     [ObservableProperty]
     private bool _isOpen;
@@ -120,9 +121,16 @@ public sealed partial class NetworkViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(EthernetStatus));
     }
 
-    partial void OnIsOpenChanged(bool value)
+    partial void OnIsOpenChanged(bool value) => SetActive(value);
+
+    /// <summary>
+    /// The panel is shown (its own popup, or the Wi-Fi page of the control centre): refresh and scan;
+    /// hidden: fold the password entries.
+    /// </summary>
+    public void SetActive(bool active)
     {
-        if (value)
+        _active = active;
+        if (active)
         {
             _network.RequestRefresh();
             _ = ScanAsync();
@@ -202,7 +210,7 @@ public sealed partial class NetworkViewModel : ObservableObject, IDisposable
     private async Task SetWifiAsync(bool enabled)
     {
         await _wifi.SetEnabledAsync(enabled);
-        if (IsOpen)
+        if (_active)
         {
             await ScanAsync();
         }

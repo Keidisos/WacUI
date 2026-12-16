@@ -280,7 +280,7 @@
                                         <StackPanel Margin="0,8,110,8" VerticalAlignment="Center">
                                             <TextBlock Style="{StaticResource RowLabel}" Text="Disposition des éléments" />
                                             <TextBlock Style="{StaticResource RowHint}"
-                                                       Text="Faites glisser un élément de la barre pour le déplacer à gauche, au centre ou à droite. Glissez une icône de la liste de la flèche dans la barre pour l'y épingler, et vers le bas pour l'en retirer." />
+                                                       Text="Faites glisser un élément de la barre pour le déplacer à gauche, au centre ou à droite. Glissez une icône de la liste de la flèche dans la barre pour l'y épingler. Tirez un élément vers le bas, hors de la barre, pour le masquer." />
                                         </StackPanel>
                                         <Button HorizontalAlignment="Right"
                                                 VerticalAlignment="Center"
@@ -289,6 +289,31 @@
                                                 Style="{StaticResource DialogButton}" />
                                     </Grid>
                                 </StackPanel>
+                            </Border>
+
+                            <TextBlock Style="{StaticResource GroupTitle}" Text="Éléments affichés dans la barre" />
+                            <Border Style="{StaticResource Group}">
+                                <ItemsControl ItemsSource="{Binding TopBarItemToggles}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <Border x:Name="Separator" Style="{StaticResource RowSeparator}" />
+                                                <Grid Style="{StaticResource Row}">
+                                                    <TextBlock Style="{StaticResource RowLabel}" Text="{Binding Label}" />
+                                                    <ToggleButton HorizontalAlignment="Right"
+                                                                  AutomationProperties.Name="{Binding Label}"
+                                                                  IsChecked="{Binding IsShown}"
+                                                                  Style="{StaticResource Switch}" />
+                                                </Grid>
+                                            </StackPanel>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}">
+                                                    <Setter TargetName="Separator" Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </Border>
                         </StackPanel>
 

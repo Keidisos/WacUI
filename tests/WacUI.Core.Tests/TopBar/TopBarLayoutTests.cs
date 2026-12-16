@@ -16,7 +16,8 @@ public sealed class TopBarLayoutTests : IDisposable
     [Fact]
     public void Default_has_every_built_in_item_once()
     {
-        var all = TopBarItems.Default().All.ToList();
+        var layout = TopBarItems.Default();
+        var all = layout.All.Concat(layout.Hidden).ToList();
 
         Assert.Equal(TopBarItems.BuiltIn.OrderBy(i => i), all.OrderBy(i => i));
     }
@@ -68,6 +69,71 @@ public sealed class TopBarLayoutTests : IDisposable
 
         Assert.Equal(TopBarItems.Power, result.Right[^1]);
         Assert.Equal([TopBarItems.Clock], result.Center);
+    }
+
+    [Fact]
+    public void A_version_1_layout_hands_bluetooth_network_and_sound_to_the_control_center()
+    {
+        var layout = new TopBarLayout
+        {
+            Version = 1,
+            Left = [TopBarItems.Menu, TopBarItems.Clock],
+            Center = [TopBarItems.AppName],
+            Right = [TopBarItems.Tray, TopBarItems.Bluetooth, TopBarItems.Network, TopBarItems.Sound, TopBarItems.Battery, TopBarItems.Notifications, TopBarItems.Power],
+        };
+
+        var result = TopBarLayouts.Normalize(layout);
+
+        Assert.Equal(TopBarItems.LayoutVersion, result.Version);
+        Assert.Equal([TopBarItems.Tray, TopBarItems.Battery, TopBarItems.ControlCenter, TopBarItems.Notifications, TopBarItems.Power], result.Right);
+        Assert.Equal([TopBarItems.Bluetooth, TopBarItems.Network, TopBarItems.Sound], result.Hidden);
+        Assert.Equal([TopBarItems.Menu, TopBarItems.Clock], result.Left);
+    }
+
+    [Fact]
+    public void A_current_layout_keeps_the_icons_the_user_shows_again()
+    {
+        var shown = TopBarLayouts.Show(TopBarItems.Default(), TopBarItems.Network);
+
+        var result = TopBarLayouts.Normalize(shown);
+
+        Assert.Contains(TopBarItems.Network, result.Right);
+        Assert.DoesNotContain(TopBarItems.Network, result.Hidden);
+    }
+
+    [Fact]
+    public void Show_puts_the_item_before_the_control_center()
+    {
+        var result = TopBarLayouts.Show(TopBarItems.Default(), TopBarItems.Sound);
+
+        var right = result.Right;
+        Assert.Equal(right.IndexOf(TopBarItems.ControlCenter) - 1, right.IndexOf(TopBarItems.Sound));
+    }
+
+    [Fact]
+    public void Hide_moves_an_item_off_the_bar_but_never_the_menu()
+    {
+        var hidden = TopBarLayouts.Hide(TopBarItems.Default(), TopBarItems.Clock);
+        var menu = TopBarLayouts.Hide(TopBarItems.Default(), TopBarItems.Menu);
+
+        Assert.DoesNotContain(TopBarItems.Clock, hidden.All);
+        Assert.Equal(TopBarItems.Clock, hidden.Hidden[^1]);
+        Assert.Contains(TopBarItems.Menu, menu.Left);
+    }
+
+    [Fact]
+    public void Normalize_brings_back_a_hidden_menu_and_drops_hidden_pins()
+    {
+        var layout = new TopBarLayout
+        {
+            Version = TopBarItems.LayoutVersion,
+            Hidden = [TopBarItems.Menu, TopBarItems.TrayPin("abc")],
+        };
+
+        var result = TopBarLayouts.Normalize(layout);
+
+        Assert.Contains(TopBarItems.Menu, result.Left);
+        Assert.DoesNotContain(TopBarItems.TrayPin("abc"), result.Hidden);
     }
 
     [Fact]

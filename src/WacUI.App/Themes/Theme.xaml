@@ -21,6 +21,9 @@
     <SolidColorBrush x:Key="Popup.Separator" Color="#1F000000" />
     <SolidColorBrush x:Key="Popup.Hover" Color="#14000000" />
     <SolidColorBrush x:Key="Popup.Control" Color="#24000000" />
+    <SolidColorBrush x:Key="Tile.Background" Color="#73FFFFFF" />
+    <SolidColorBrush x:Key="Tile.Border" Color="#1A000000" />
+    <SolidColorBrush x:Key="Toggle.Off" Color="#1F000000" />
     <SolidColorBrush x:Key="Dock.Background" Color="#B3F6F6F6" />
     <SolidColorBrush x:Key="Launchpad.Background" Color="#E0F4F4F4" />
     <SolidColorBrush x:Key="Window.Background" Color="#FFF3F3F3" />
@@ -398,6 +401,7 @@
     </Style>
 
     <Style x:Key="VolumeSlider" TargetType="Slider">
+        <Setter Property="themes:SliderDrag.IsEnabled" Value="True" />
         <Setter Property="Minimum" Value="0" />
         <Setter Property="Maximum" Value="100" />
         <Setter Property="SmallChange" Value="2" />
@@ -468,6 +472,79 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Control centre: a card (tile) on the popup. -->
+    <Style x:Key="Tile" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Tile.Background}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Tile.Border}" />
+        <Setter Property="BorderThickness" Value="0.5" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="8" />
+    </Style>
+
+    <!-- Control centre: round on/off button with a glyph (Wi-Fi, Bluetooth), accent when on. -->
+    <Style x:Key="CircleToggle" TargetType="ToggleButton">
+        <Setter Property="Width" Value="30" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Foreground" Value="{DynamicResource Popup.Foreground}" />
+        <Setter Property="Background" Value="{DynamicResource Toggle.Off}" />
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid>
+                        <Ellipse x:Name="Disc" Fill="{TemplateBinding Background}" />
+                        <Ellipse x:Name="Hover" Fill="{DynamicResource Popup.Hover}" Visibility="Collapsed" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Disc" Property="Fill" Value="{DynamicResource Accent}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Accent.Foreground}" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Hover" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Control centre: the clickable part of a tile (opens its page), rounded hover. -->
+    <Style x:Key="TileButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource Popup.Foreground}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="8"
+                            TextElement.Foreground="{TemplateBinding Foreground}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Popup.Hover}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

@@ -48,7 +48,7 @@ public partial class App : Application
         }
         if (_host.Services.GetRequiredService<DevOptions>().FakeProviders)
         {
-            _logger.LogWarning("--fake-providers: battery, Wi-Fi and Bluetooth are simulated");
+            _logger.LogWarning("--fake-providers: battery, Wi-Fi, Bluetooth, brightness and media are simulated");
         }
 
         _host.Services.GetRequiredService<ThemeManager>().Initialize();

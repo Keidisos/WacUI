@@ -56,6 +56,8 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         BatteryViewModel battery,
         NotificationAreaService tray,
         NotificationsViewModel notifications,
+        ControlCenterViewModel controlCenter,
+        SettingsLauncher settingsLauncher,
         ILogger<TopBarViewModel> logger)
     {
         _clock = clock;
@@ -72,6 +74,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         Battery = battery;
         Tray = tray;
         Notifications = notifications;
+        ControlCenter = controlCenter;
 
         // One drop-down at a time, as in the macOS menu bar.
         Bluetooth.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(BluetoothViewModel.IsOpen), Bluetooth.IsOpen, Bluetooth);
@@ -79,6 +82,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         Sound.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(SoundViewModel.IsOpen), Sound.IsOpen, Sound);
         Battery.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(BatteryViewModel.IsOpen), Battery.IsOpen, Battery);
         Notifications.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(NotificationsViewModel.IsOpen), Notifications.IsOpen, Notifications);
+        ControlCenter.PropertyChanged += (_, e) => OnPanelChanged(e, nameof(ControlCenterViewModel.IsOpen), ControlCenter.IsOpen, ControlCenter);
 
         EventHandler<DateTimeOffset> onTick = (_, now) => OnUiThread(() => UpdateClock(now));
         EventHandler<string> onForeground = (_, name) => ActiveAppName = name;
@@ -96,12 +100,16 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         _foreground.Changed += onForeground;
         _foreground.WindowActivated += onActivated;
         Tray.PropertyChanged += onTrayChanged;
+        // A link to Windows Settings in any panel: the panel has done its job.
+        EventHandler onSettingsOpened = (_, _) => OnUiThread(CloseAllPopups);
+        settingsLauncher.Opened += onSettingsOpened;
         _unsubscribe = () =>
         {
             _clock.Tick -= onTick;
             _foreground.Changed -= onForeground;
             _foreground.WindowActivated -= onActivated;
             Tray.PropertyChanged -= onTrayChanged;
+            settingsLauncher.Opened -= onSettingsOpened;
         };
     }
 
@@ -120,6 +128,8 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
 
     public NotificationsViewModel Notifications { get; }
 
+    public ControlCenterViewModel ControlCenter { get; }
+
     /// <summary>Call on the UI thread once the window exists.</summary>
     public void Start()
     {
@@ -130,6 +140,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         _ = Network.InitializeAsync();
         _ = Bluetooth.InitializeAsync();
         _ = Notifications.InitializeAsync();
+        _ = ControlCenter.InitializeAsync();
     }
 
     partial void OnIsTrayOpenChanged(bool value)
@@ -197,6 +208,11 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         {
             Notifications.IsOpen = false;
         }
+
+        if (keep != ControlCenter)
+        {
+            ControlCenter.IsOpen = false;
+        }
     }
 
     public void CloseAllPopups()
@@ -210,6 +226,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         Battery.IsOpen = false;
         IsTrayOpen = false;
         Notifications.IsOpen = false;
+        ControlCenter.IsOpen = false;
     }
 
     partial void OnIsCalendarOpenChanged(bool value)

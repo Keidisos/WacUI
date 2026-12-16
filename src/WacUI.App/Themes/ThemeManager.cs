@@ -84,6 +84,10 @@ public sealed class ThemeManager
         Set(resources, "Popup.Separator", dark ? 0x26FFFFFFu : 0x1F000000u);
         Set(resources, "Popup.Hover", dark ? 0x1FFFFFFFu : 0x14000000u);
         Set(resources, "Popup.Control", dark ? 0x33FFFFFFu : 0x24000000u);
+        // Control centre tiles: a lighter card on the popup, as on macOS.
+        Set(resources, "Tile.Background", dark ? 0x17FFFFFFu : 0x73FFFFFFu);
+        Set(resources, "Tile.Border", dark ? 0x1FFFFFFFu : 0x1A000000u);
+        Set(resources, "Toggle.Off", dark ? 0x2EFFFFFFu : 0x1F000000u);
 
         // Windows with a lot of text (settings): opaque, for reading.
         Set(resources, "Window.Background", dark ? 0xFF242424u : 0xFFF3F3F3u);
