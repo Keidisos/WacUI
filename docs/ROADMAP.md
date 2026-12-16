@@ -17,7 +17,7 @@
 | 5g | Dock : aperçu des fenêtres au survol | ✅ (PR #14) |
 | 5h | Dock : badges (notifications, progression) | ✅ (PR #15) |
 | 5i | Launchpad : menu contextuel (clic droit) | ✅ (PR #16) |
-| 5j | Dock : piles (Téléchargements) | ⏳ |
+| 5j | Dock : piles (Téléchargements) | 🔄 |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
@@ -263,6 +263,19 @@ Demande de l'utilisateur : retrouver le clic droit du menu Démarrer sur les ic�
 - Désinstaller : app du Store → confirmation WacUI puis `PackageManager.RemovePackageAsync` (documenté, pour l'utilisateur courant, sans droits admin) ; en cas de refus, le message de Windows est affiché. App classique → Paramètres › Applications installées. Masqué pour les composants de Windows (paquets signés « System », programmes du dossier Windows).
 - Le processus d'aide du catalogue enregistre ces détails (cible et arguments via `System.Link.*`, raccourci du menu Démarrer retrouvé par AUMID ou par cible, famille de paquet, désinstallable). Catalogue en version 2 : les icônes sont ré-extraites une fois.
 - Non retenu : « Paramètres de l'app » (`ms-settings:appsfeatures-app?<PFN>`, documenté) ouvre seulement la liste des applications sur ce Windows. Limite : quelques apps du Store protégées par Windows (Sécurité Windows) ne sont repérables par aucune API documentée ; « Désinstaller » y aboutit au message de refus de Windows.
+
+## Phase 5j — Dock : piles
+Demande de l'utilisateur : des piles comme sur macOS, en commençant par Téléchargements. Les choix de détail suivent macOS.
+
+**Réalisé**
+- Pile « Téléchargements » ajoutée une fois par défaut, entre le séparateur et la Corbeille (dossier connu `FOLDERID_Downloads`). Persistance dans `dock.json` (clé `Stacks` : chemin, tri, affichage, présentation).
+- Icône : les trois éléments les plus récents empilés (vignettes du Shell), ou l'icône du dossier (« Afficher comme › Dossier », ou dossier vide).
+- Clic : éventail (jusqu'à 10 éléments, en arc vers la droite, avec « Ouvrir dans l'Explorateur » en haut), grille ou liste (carte en verre). « Automatique » choisit l'éventail jusqu'à 10 éléments, la grille au-delà. Dans la grille et la liste, un sous-dossier s'ouvre sur place (bouton retour) ; dans l'éventail, il s'ouvre dans l'Explorateur. Au plus 120 éléments affichés, puis « N autres éléments dans l'Explorateur ».
+- Glisser un élément hors de la pile : copie ou déplacement comme depuis l'Explorateur.
+- Clic droit (menu à plat avec sections, comme macOS) : Trier par (date d'ajout, date de modification, nom, type), Afficher comme (pile, dossier), Présentation (automatique, éventail, grille, liste), Ouvrir « … », Retirer du Dock.
+- Déposer un dossier sur le Dock → nouvelle pile. Déposer des fichiers sur une pile → déplacés (même lecteur) ou copiés (autre lecteur) dans son dossier ; Ctrl copie, Maj déplace. Les boîtes de dialogue de Windows gèrent la progression, les conflits et les erreurs.
+- Suivi du dossier (`FileSystemWatcher`, noms seulement, regroupé sur 400 ms) : quand un fichier arrive (téléchargement terminé, hors `.crdownload`, `.part`, fichiers cachés…), la pile rebondit, sans faire apparaître un Dock masqué.
+- Debug : `--open-stack[=fan|grid|list|menu]`.
 
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.
