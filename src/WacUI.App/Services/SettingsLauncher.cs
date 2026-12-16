@@ -13,6 +13,8 @@ public sealed class SettingsLauncher(ILogger<SettingsLauncher> logger)
     public const string Bluetooth = "ms-settings:bluetooth";
     public const string LocationPrivacy = "ms-settings:privacy-location";
     public const string Power = "ms-settings:powersleep";
+    public const string Notifications = "ms-settings:notifications";
+    public const string NotificationsPrivacy = "ms-settings:privacy-notifications";
 
     public void Open(string uri)
     {
