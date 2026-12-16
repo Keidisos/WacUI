@@ -19,6 +19,8 @@ public static class SliderDrag
 
     public static void SetIsEnabled(DependencyObject element, bool value) => element.SetValue(IsEnabledProperty, value);
 
+    private static readonly MouseButtonEventHandler Handler = OnPreviewMouseLeftButtonDown;
+
     private static void OnIsEnabledChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not Slider slider)
@@ -26,17 +28,21 @@ public static class SliderDrag
             return;
         }
 
-        slider.PreviewMouseLeftButtonDown -= OnPreviewMouseLeftButtonDown;
+        slider.RemoveHandler(UIElement.PreviewMouseLeftButtonDownEvent, Handler);
         if ((bool)e.NewValue)
         {
-            slider.PreviewMouseLeftButtonDown += OnPreviewMouseLeftButtonDown;
+            // handledEventsToo: with IsMoveToPointEnabled, the slider itself handles the press on its
+            // track first (it moves the value there and marks the event handled).
+            slider.AddHandler(UIElement.PreviewMouseLeftButtonDownEvent, Handler, handledEventsToo: true);
         }
     }
 
     private static void OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         var slider = (Slider)sender;
-        if (slider.Template?.FindName("PART_Track", slider) is not Track { Thumb: { } thumb } track || thumb.IsMouseOver)
+        // A press on the thumb itself already drags. (IsMouseOver is still the state before the
+        // press: the slider has not laid the thumb out at its new place yet.)
+        if (slider.Template?.FindName("PART_Track", slider) is not Track { Thumb: { } thumb } track || thumb.IsMouseOver || thumb.IsDragging)
         {
             return;
         }
