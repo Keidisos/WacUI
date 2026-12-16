@@ -454,6 +454,15 @@
                                         </StackPanel>
                                         <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Aperçu des fenêtres au survol" IsChecked="{Binding DockWindowPreviews}" Style="{StaticResource Switch}" />
                                     </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <StackPanel Margin="0,8,60,8" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource RowLabel}" Text="Pastilles sur les icônes" />
+                                            <TextBlock Style="{StaticResource RowHint}"
+                                                       Text="Nombre de notifications, progression (téléchargement, copie…) et icône d’état que les apps affichent sur la barre des tâches. La progression demande la zone de notification de la barre de menus." />
+                                        </StackPanel>
+                                        <ToggleButton HorizontalAlignment="Right" AutomationProperties.Name="Pastilles sur les icônes du Dock" IsChecked="{Binding DockBadges}" Style="{StaticResource Switch}" />
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

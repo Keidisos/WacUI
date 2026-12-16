@@ -35,13 +35,16 @@ public class SettingsChangesTests
     }
 
     [Fact]
-    public void Compare_DockPreviewsAlone_DoesNotRebuildTheDocks()
+    public void Compare_LiveDockOptions_DoNotRebuildTheDocks()
     {
         var before = new AppSettings();
         var after = SettingsChanges.Clone(before);
         after.Dock.WindowPreviews = false;
+        var badges = SettingsChanges.Clone(before);
+        badges.Dock.Badges = false;
 
-        Assert.Equal(SettingsChange.DockPreviews, SettingsChanges.Compare(before, after));
+        Assert.Equal(SettingsChange.DockLive, SettingsChanges.Compare(before, after));
+        Assert.Equal(SettingsChange.DockLive, SettingsChanges.Compare(before, badges));
     }
 
     [Fact]

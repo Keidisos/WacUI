@@ -125,6 +125,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _dockWindowPreviews;
 
+    [ObservableProperty]
+    private bool _dockBadges;
+
     // ----- Window -----
 
     [ObservableProperty]
@@ -272,6 +275,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             DockAutoHide = settings.Dock.AutoHide;
             DockAllMonitors = settings.Dock.AllMonitors;
             DockWindowPreviews = settings.Dock.WindowPreviews;
+            DockBadges = settings.Dock.Badges;
         }
         finally
         {
@@ -295,6 +299,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.Dock.AutoHide = DockAutoHide;
         settings.Dock.AllMonitors = DockAllMonitors;
         settings.Dock.WindowPreviews = DockWindowPreviews;
+        settings.Dock.Badges = DockBadges;
         return settings;
     }
 
