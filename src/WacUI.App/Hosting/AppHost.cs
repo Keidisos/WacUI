@@ -89,6 +89,7 @@ internal static class AppHost
         services.AddSingleton<DialogService>();
         services.AddSingleton<SettingsLauncher>();
         services.AddSingleton<TaskbarButtonsService>();
+        services.AddSingleton<ToastWatcher>();
         services.AddSingleton<NotificationAreaService>();
         services.AddSingleton<INotificationService, NotificationService>();
         services.AddSingleton<IDoNotDisturbService, DoNotDisturbService>();

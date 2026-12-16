@@ -25,6 +25,9 @@ public sealed partial class DockViewModel : ObservableObject
     private readonly AppNameResolver _names;
     private readonly INotificationService _notifications;
     private readonly TaskbarButtonsService _buttons;
+    private readonly ToastWatcher _toasts;
+    private readonly IDoNotDisturbService _doNotDisturb;
+    private HashSet<uint>? _knownNotifications;
     private readonly Dictionary<Guid, string?> _knownFolders = [];
     private readonly ILogger<DockViewModel> _logger;
     private readonly DockSeparatorViewModel _separator = new();
@@ -41,6 +44,8 @@ public sealed partial class DockViewModel : ObservableObject
         AppNameResolver names,
         INotificationService notifications,
         TaskbarButtonsService buttons,
+        ToastWatcher toasts,
+        IDoNotDisturbService doNotDisturb,
         ILogger<DockViewModel> logger)
     {
         _store = store;
@@ -51,6 +56,8 @@ public sealed partial class DockViewModel : ObservableObject
         _names = names;
         _notifications = notifications;
         _buttons = buttons;
+        _toasts = toasts;
+        _doNotDisturb = doNotDisturb;
         _logger = logger;
         Settings = settings.Dock;
         ClampSizes();
@@ -112,8 +119,9 @@ public sealed partial class DockViewModel : ObservableObject
         _running.Changed += (_, _) => Rebuild();
         _buttons.Changed += (_, _) => UpdateBadges();
         var dispatcher = Dispatcher.CurrentDispatcher;
-        _notifications.Changed += (_, _) => dispatcher.BeginInvoke(UpdateBadges);
+        _notifications.Changed += (_, _) => dispatcher.BeginInvoke(OnNotificationsChanged);
         _ = _notifications.StartAsync();
+        _toasts.Start();
         _recycleBin.Changed += (_, empty) => UpdateTrash(empty);
         _running.Start();
         _recycleBin.Start();
@@ -388,6 +396,38 @@ public sealed partial class DockViewModel : ObservableObject
             app.Badge = on ? NotificationBadges.Text(NotificationBadges.CountFor(app.Key, sources)) : string.Empty;
             app.Progress = on ? _buttons.ProgressFor(windows) : default;
             app.Overlay = on ? _buttons.OverlayFor(windows) : null;
+        }
+    }
+
+    /// <summary>An app of the Dock just got a notification: its Docks show and it bounces. UI thread.</summary>
+    public event EventHandler<DockAppItemViewModel>? AttentionRequested;
+
+    // New notifications (not the ones already there at start-up) make their app bounce, unless
+    // Do Not Disturb hides the toasts.
+    private void OnNotificationsChanged()
+    {
+        UpdateBadges();
+        var items = _notifications.Items;
+        var known = _knownNotifications;
+        _knownNotifications = items.Select(n => n.Id).ToHashSet();
+        if (known is null || !Settings.Badges || _doNotDisturb.IsOn)
+        {
+            return;
+        }
+
+        var sources = items.Where(n => !known.Contains(n.Id))
+            .Select(n => NotificationBadges.KeyFor(n.AppId, KnownFolder))
+            .ToList();
+        if (sources.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var app in Apps.Where(a => NotificationBadges.CountFor(a.Key, sources) > 0).ToList())
+        {
+            _logger.LogInformation("New notification from {Name}: it bounces in the Dock", app.Name);
+            app.Attract();
+            AttentionRequested?.Invoke(this, app);
         }
     }
 

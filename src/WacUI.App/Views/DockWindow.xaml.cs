@@ -84,6 +84,10 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     private bool _droppedInside;
     private bool _menuOpen;
 
+    // Shown while an app bounces for a notification (overlap mode).
+    private readonly System.Windows.Threading.DispatcherTimer _attentionTimer = new() { Interval = DockAppItemViewModel.AttentionDuration + TimeSpan.FromMilliseconds(400) };
+    private bool _attention;
+
     public DockWindow(DockViewModel vm, AppSettings settings, OverlapWatcher overlap, LaunchpadWindow launchpad, BarTarget target, ILogger<DockWindow> logger)
     {
         InitializeComponent();
@@ -117,6 +121,13 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         Root.Drop += OnDrop;
 
         _vm.Items.CollectionChanged += OnItemsChanged;
+        _vm.AttentionRequested += OnAttentionRequested;
+        _attentionTimer.Tick += (_, _) =>
+        {
+            _attentionTimer.Stop();
+            _attention = false;
+            _autoHide?.Evaluate();
+        };
     }
 
     /// <inheritdoc />
@@ -371,6 +382,8 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         _preview.Close();
         _glass.Dispose();
         _vm.Items.CollectionChanged -= OnItemsChanged;
+        _vm.AttentionRequested -= OnAttentionRequested;
+        _attentionTimer.Stop();
         _vm.ReleaseIconPixels(this);
         _autoHide?.Stop();
         _appBar?.Unregister();
@@ -387,7 +400,16 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
 
     PixelRect IAutoHideSurface.EdgeZone => new(_shown.Left, _monitor.Bottom - Math.Max(2, Px(RevealEdgeDip)), _shown.Right, _monitor.Bottom);
 
-    bool IAutoHideSurface.IsBusy => _dragged is not null || _menuOpen || _preview.IsOpen;
+    bool IAutoHideSurface.IsBusy => _dragged is not null || _menuOpen || _preview.IsOpen || _attention;
+
+    // A notification came from an app of this Dock: show the Dock while it bounces.
+    private void OnAttentionRequested(object? sender, DockAppItemViewModel app)
+    {
+        _attention = true;
+        _attentionTimer.Stop();
+        _attentionTimer.Start();
+        _autoHide?.Evaluate();
+    }
 
     void IAutoHideSurface.ApplyHideProgress(double progress) =>
         ShellWindowStyles.PlaceTopmost(_hwnd, _shown.Offset(0, (int)Math.Round(progress * (_monitor.Bottom - _shown.Top))));

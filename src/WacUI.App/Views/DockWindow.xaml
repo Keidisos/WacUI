@@ -58,6 +58,7 @@
                          Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" />
                 <!-- Progress of its taskbar button (downloads, copies...), across the bottom of the icon. -->
                 <ProgressBar x:Name="Progress"
+                             RenderTransform="{Binding RenderTransform, ElementName=Icon}"
                              Height="6"
                              Margin="5,0,5,4"
                              VerticalAlignment="Bottom"
@@ -69,6 +70,7 @@
                 <!-- Overlay icon of its taskbar button (status, unread count...), bottom right. -->
                 <Image Width="18"
                        Height="18"
+                       RenderTransform="{Binding RenderTransform, ElementName=Icon}"
                        Margin="0,0,-3,-1"
                        HorizontalAlignment="Right"
                        VerticalAlignment="Bottom"
@@ -78,6 +80,7 @@
                 <!-- Notifications waiting in the notification center, top right. -->
                 <Border MinWidth="18"
                         Height="18"
+                        RenderTransform="{Binding RenderTransform, ElementName=Icon}"
                         Margin="0,-4,-5,0"
                         Padding="5,0"
                         HorizontalAlignment="Right"
@@ -127,6 +130,38 @@
                 <Trigger SourceName="Root" Property="IsMouseOver" Value="True">
                     <Setter TargetName="Icon" Property="Opacity" Value="0.92" />
                 </Trigger>
+                <!-- A notification just came from it: two bounces, once the Dock has slid in. -->
+                <DataTrigger Binding="{Binding IsAttention}" Value="True">
+                    <DataTrigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard BeginTime="0:0:0.2" FillBehavior="Stop">
+                                <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Bounce" Storyboard.TargetProperty="Y">
+                                    <EasingDoubleKeyFrame KeyTime="0:0:0" Value="0" />
+                                    <EasingDoubleKeyFrame KeyTime="0:0:0.28" Value="-20">
+                                        <EasingDoubleKeyFrame.EasingFunction>
+                                            <QuadraticEase EasingMode="EaseOut" />
+                                        </EasingDoubleKeyFrame.EasingFunction>
+                                    </EasingDoubleKeyFrame>
+                                    <EasingDoubleKeyFrame KeyTime="0:0:0.56" Value="0">
+                                        <EasingDoubleKeyFrame.EasingFunction>
+                                            <QuadraticEase EasingMode="EaseIn" />
+                                        </EasingDoubleKeyFrame.EasingFunction>
+                                    </EasingDoubleKeyFrame>
+                                    <EasingDoubleKeyFrame KeyTime="0:0:0.82" Value="-12">
+                                        <EasingDoubleKeyFrame.EasingFunction>
+                                            <QuadraticEase EasingMode="EaseOut" />
+                                        </EasingDoubleKeyFrame.EasingFunction>
+                                    </EasingDoubleKeyFrame>
+                                    <EasingDoubleKeyFrame KeyTime="0:0:1.08" Value="0">
+                                        <EasingDoubleKeyFrame.EasingFunction>
+                                            <QuadraticEase EasingMode="EaseIn" />
+                                        </EasingDoubleKeyFrame.EasingFunction>
+                                    </EasingDoubleKeyFrame>
+                                </DoubleAnimationUsingKeyFrames>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.EnterActions>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Progress.State}" Value="Error">
                     <Setter TargetName="Progress" Property="Foreground" Value="{DynamicResource Battery.Low}" />
                 </DataTrigger>

@@ -48,7 +48,35 @@ public sealed partial class DockAppItemViewModel : DockItemViewModel
     [ObservableProperty]
     private ImageSource? _overlay;
 
+    /// <summary>Bouncing to draw attention (a notification just came from it).</summary>
+    [ObservableProperty]
+    private bool _isAttention;
+
+    private System.Windows.Threading.DispatcherTimer? _attentionTimer;
+
     public bool HasBadge => Badge.Length > 0;
+
+    /// <summary>Plays the attention bounce (again if it is still playing). UI thread.</summary>
+    public void Attract()
+    {
+        IsAttention = false;
+        IsAttention = true;
+        if (_attentionTimer is null)
+        {
+            _attentionTimer = new System.Windows.Threading.DispatcherTimer { Interval = AttentionDuration };
+            _attentionTimer.Tick += (_, _) =>
+            {
+                _attentionTimer.Stop();
+                IsAttention = false;
+            };
+        }
+
+        _attentionTimer.Stop();
+        _attentionTimer.Start();
+    }
+
+    /// <summary>Length of the attention bounce (two bounces after the Dock has slid in).</summary>
+    public static readonly TimeSpan AttentionDuration = TimeSpan.FromMilliseconds(1700);
 
     public DockAppItemViewModel(DockApp app)
     {

@@ -94,6 +94,9 @@ public sealed class WindowEventsHook : IDisposable
     /// <summary>The mouse cursor moved (only with layout tracking). Read its position with <see cref="WindowInfo.GetCursorPosition"/>.</summary>
     public event Action? CursorMoved;
 
+    /// <summary>A window (top-level or not) was uncloaked: shown by the shell (toasts, flyouts, virtual desktops).</summary>
+    public event Action<nint>? Uncloaked;
+
     private HWINEVENTHOOK Add(uint min, uint max)
     {
         var hook = PInvoke.SetWinEventHook(min, max, HMODULE.Null, _callback, 0, 0,
@@ -122,6 +125,11 @@ public sealed class WindowEventsHook : IDisposable
         if (hwnd.IsNull || idObject != OBJID_WINDOW || idChild != CHILDID_SELF)
         {
             return;
+        }
+
+        if (@event == PInvoke.EVENT_OBJECT_UNCLOAKED)
+        {
+            Uncloaked?.Invoke(hwnd);
         }
 
         var kind = @event switch
