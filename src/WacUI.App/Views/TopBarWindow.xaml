@@ -234,6 +234,17 @@
                              Visibility="{Binding Notifications.HasUnseen, Converter={StaticResource Visible}}" />
                 </Grid>
             </ToggleButton>
+
+            <!-- Session: sleep, restart, shut down, lock, sign out (out of the W menu, movable). -->
+            <ToggleButton x:Name="PowerButton"
+                          Padding="8,0"
+                          AutomationProperties.Name="Alimentation"
+                          IsChecked="{Binding IsPowerOpen, Mode=TwoWay}"
+                          IsHitTestVisible="{Binding IsOpen, ElementName=PowerPopup, Converter={StaticResource Not}}"
+                          Style="{StaticResource BarToggle}"
+                          ToolTip="Alimentation et session">
+                <TextBlock AutomationProperties.AutomationId="PowerGlyph" FontSize="14" Style="{StaticResource BarGlyph}" Text="&#xE7E8;" />
+            </ToggleButton>
         </StackPanel>
         </Border>
 
@@ -268,6 +279,29 @@
                             Style="{StaticResource MenuEntry}"
                             themes:MenuIcon.Glyph="&#xE713;" />
                     <Border Style="{StaticResource MenuSeparator}" />
+                    <Button Command="{Binding RestartWacUICommand}"
+                            Content="Redémarrer WacUI"
+                            Style="{StaticResource MenuEntry}"
+                            themes:MenuIcon.Glyph="&#xE72C;" />
+                    <Button Command="{Binding QuitCommand}"
+                            Content="Quitter WacUI"
+                            Style="{StaticResource MenuEntry}"
+                            themes:MenuIcon.Glyph="&#xE711;" />
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- Power and session menu -->
+        <Popup x:Name="PowerPopup"
+               AllowsTransparency="True"
+               HorizontalOffset="-12"
+               IsOpen="{Binding IsPowerOpen, Mode=TwoWay}"
+               Placement="Bottom"
+               PlacementTarget="{Binding ElementName=PowerButton}"
+               StaysOpen="False"
+               VerticalOffset="6">
+            <Border MinWidth="230" Style="{StaticResource PopupCard}">
+                <StackPanel>
                     <Button Command="{Binding RunSessionActionCommand}"
                             CommandParameter="{x:Static session:SessionAction.Sleep}"
                             Content="Suspendre l'activité"
@@ -306,15 +340,6 @@
                             Content="Se déconnecter…"
                             Style="{StaticResource MenuEntry}"
                             themes:MenuIcon.Glyph="&#xF3B1;" />
-                    <Border Style="{StaticResource MenuSeparator}" />
-                    <Button Command="{Binding RestartWacUICommand}"
-                            Content="Redémarrer WacUI"
-                            Style="{StaticResource MenuEntry}"
-                            themes:MenuIcon.Glyph="&#xE72C;" />
-                    <Button Command="{Binding QuitCommand}"
-                            Content="Quitter WacUI"
-                            Style="{StaticResource MenuEntry}"
-                            themes:MenuIcon.Glyph="&#xE711;" />
                 </StackPanel>
             </Border>
         </Popup>

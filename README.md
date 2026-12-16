@@ -5,7 +5,7 @@ A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visua
 > **Status:** early development, phases 0 to 5 done (settings, performance, animations) glass look, notification center and a rearrangeable menu bar. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Planned features
-- **Top bar**: WacUI menu (about, settings, lock, sleep, restart, shut down, sign out), active application name, icons of the apps running in the background (notification area), Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup, notification center (the Windows notifications grouped by app, with a dot for new ones).
+- **Top bar**: WacUI menu (about, settings, restart or quit WacUI), power menu (sleep, restart, shut down, lock, sign out), active application name, icons of the apps running in the background (notification area), Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup, notification center (the Windows notifications grouped by app, with a dot for new ones).
 - **Dock**: pinned apps (imported from the taskbar), running apps with indicators, Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
 - Glass look: the Windows 11 Acrylic material blurs what is behind the top bar, its menus, the Dock and the Launchpad, with a light rim. It follows the light/dark theme and the "Transparency effects" setting, and falls back to near-opaque surfaces when that setting is off.
 - Light/dark theme and accent colour, per-monitor DPI, a menu bar and a Dock on every monitor.

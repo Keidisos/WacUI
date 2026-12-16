@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 
 namespace WacUI.Core.TopBar;
@@ -29,6 +30,7 @@ public sealed class TopBarLayout
         _ => Right,
     };
 
+    [JsonIgnore]
     public IEnumerable<string> All => Left.Concat(Center).Concat(Right);
 
     public TopBarLayout Clone() => new() { Left = [.. Left], Center = [.. Center], Right = [.. Right] };
@@ -48,17 +50,18 @@ public static class TopBarItems
     public const string Battery = "battery";
     public const string Clock = "clock";
     public const string Notifications = "notifications";
+    public const string Power = "power";
 
     private const string TrayPinPrefix = "tray:";
 
     public static IReadOnlyList<string> BuiltIn { get; } =
-        [Menu, AppName, Tray, Bluetooth, Network, Sound, Battery, Clock, Notifications];
+        [Menu, AppName, Tray, Bluetooth, Network, Sound, Battery, Clock, Notifications, Power];
 
     /// <summary>The macOS arrangement: menu and app on the left, status items on the right.</summary>
     public static TopBarLayout Default() => new()
     {
         Left = [Menu, AppName],
-        Right = [Tray, Bluetooth, Network, Sound, Battery, Clock, Notifications],
+        Right = [Tray, Bluetooth, Network, Sound, Battery, Clock, Notifications, Power],
     };
 
     public static bool IsTrayPin(string id) => id.StartsWith(TrayPinPrefix, StringComparison.Ordinal) && id.Length > TrayPinPrefix.Length;

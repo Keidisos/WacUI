@@ -50,7 +50,24 @@ public sealed class TopBarLayoutTests : IDisposable
 
         var result = TopBarLayouts.Normalize(layout);
 
-        Assert.Equal(TopBarItems.Notifications, result.Right[^1]);
+        Assert.Equal([TopBarItems.Clock, TopBarItems.Notifications, TopBarItems.Power], result.Right[^3..]);
+    }
+
+    [Fact]
+    public void Normalize_adds_an_item_new_to_an_older_saved_layout()
+    {
+        // A layout saved before the power button existed, the clock moved to the centre.
+        var layout = new TopBarLayout
+        {
+            Left = [TopBarItems.Menu, TopBarItems.AppName],
+            Center = [TopBarItems.Clock],
+            Right = [TopBarItems.Tray, TopBarItems.Bluetooth, TopBarItems.Network, TopBarItems.Sound, TopBarItems.Battery, TopBarItems.Notifications],
+        };
+
+        var result = TopBarLayouts.Normalize(layout);
+
+        Assert.Equal(TopBarItems.Power, result.Right[^1]);
+        Assert.Equal([TopBarItems.Clock], result.Center);
     }
 
     [Fact]
@@ -103,6 +120,17 @@ public sealed class TopBarLayoutTests : IDisposable
 
         Assert.Equal(guid.ToString("D"), TopBarItems.TrayKey(guid, "App.exe", 3));
         Assert.Equal("app.exe/3", TopBarItems.TrayKey(null, "App.exe", 3));
+    }
+
+    [Fact]
+    public void Store_writes_only_the_three_zones()
+    {
+        Store.Save(TopBarItems.Default());
+
+        var json = File.ReadAllText(Path.Combine(_dir, "topbar.json"));
+
+        Assert.DoesNotContain("\"All\"", json);
+        Assert.Contains("\"Right\"", json);
     }
 
     [Fact]
