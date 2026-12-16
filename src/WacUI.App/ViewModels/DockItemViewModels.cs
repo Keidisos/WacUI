@@ -45,7 +45,9 @@ public sealed partial class DockAppItemViewModel : DockItemViewModel
 
     public PinnedApp? Pin { get; private set; }
 
-    public RunningApp? Running { get; private set; }
+    /// <summary>Its windows, when running (a new value each time they change).</summary>
+    [ObservableProperty]
+    private RunningApp? _running;
 
     /// <summary>Parsing names to try, in order, for the icon.</summary>
     public string?[] IconCandidates { get; private set; } = [];
