@@ -108,7 +108,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         _preview = new DockPreview(Root, () => _settings.WindowPreviews, () => _monitor.Width / _scale, logger);
         _preview.Opened += (_, _) => HideLabel();
         _preview.Closed += (_, _) => _autoHide?.Evaluate();
-        _stacks = new DockStackPopup(Root, icons, () => _scale, vm.OpenStackEntry, logger);
+        _stacks = new DockStackPopup(Root, icons, () => _scale, vm, () => _hwnd, logger);
         _stacks.Opened += (_, _) =>
         {
             HideLabel();
@@ -195,7 +195,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         _readyAt = DateTime.UtcNow;
 #if DEBUG
         // Debug: opens the first stack (--open-stack[=fan|grid|list]), its own view unless one
-        // is named, or its menu (--open-stack=menu).
+        // is named, its menu (--open-stack=menu), or the menu of its first items (=items[N]).
         if (_target?.IsPrimary == true
             && Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--open-stack", StringComparison.OrdinalIgnoreCase)) is { } openStack)
         {
@@ -214,6 +214,13 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
                 if (option.Equals("menu", StringComparison.OrdinalIgnoreCase))
                 {
                     OpenMenu(stack, container);
+                }
+                else if (option.StartsWith("items", StringComparison.OrdinalIgnoreCase))
+                {
+                    // --open-stack=items[N]: a grid with its first N items (2) selected and their menu.
+                    _stacks.Toggle(stack, AnchorOf(container), StackView.Grid);
+                    var count = int.TryParse(option[5..], out var n) ? n : 2;
+                    Dispatcher.BeginInvoke(() => _stacks.DebugMenuForFirst(count), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 }
                 else
                 {

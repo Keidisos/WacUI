@@ -548,10 +548,11 @@
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Width" Value="92" />
         <Setter Property="Height" Value="108" />
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Margin="2" Background="Transparent" CornerRadius="7">
+                    <Border x:Name="Bd" Margin="2" Background="{TemplateBinding Background}" CornerRadius="7">
                         <ContentPresenter x:Name="Content" Margin="4,8,4,4" RenderTransformOrigin="0.5,0.5">
                             <ContentPresenter.RenderTransform>
                                 <ScaleTransform />

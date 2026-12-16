@@ -179,3 +179,13 @@ PKEY_Link_TargetParsingPath
 PKEY_Link_Arguments
 SHOpenFolderAndSelectItems
 SHParseDisplayName
+// Dock stacks: items' context menu (WacUI menu + the shell's own), Open with, select in Explorer
+CreatePopupMenu
+DestroyMenu
+TrackPopupMenuEx
+SHCreateShellItemArrayFromIDLists
+IShellItemArray
+BHID_SFUIObject
+SHOpenWithDialog
+ILFindLastID
+SHBindToParent

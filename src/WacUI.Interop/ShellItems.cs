@@ -312,6 +312,58 @@ public static unsafe class ShellItems
         }
     }
 
+    /// <summary>
+    /// Opens <paramref name="folder"/> in File Explorer with <paramref name="paths"/> (items of
+    /// that folder) selected, reusing a window already showing it.
+    /// </summary>
+    public static bool SelectInExplorer(string folder, IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 1)
+        {
+            return SelectInExplorer(paths[0]);
+        }
+
+        ITEMIDLIST* folderPidl = null;
+        var items = new ITEMIDLIST*[paths.Count];
+        try
+        {
+            if (PInvoke.SHParseDisplayName(folder, null, out folderPidl, 0, out _).Failed || folderPidl == null)
+            {
+                return false;
+            }
+
+            var children = new List<nint>(paths.Count);
+            for (var i = 0; i < paths.Count; i++)
+            {
+                if (PInvoke.SHParseDisplayName(paths[i], null, out items[i], 0, out _).Succeeded && items[i] != null)
+                {
+                    // The last part of an item's full ID list names it inside its folder.
+                    children.Add((nint)PInvoke.ILFindLastID(in *items[i]));
+                }
+            }
+
+            fixed (nint* list = children.ToArray())
+            {
+                return PInvoke.SHOpenFolderAndSelectItems(in *folderPidl, (uint)children.Count, (ITEMIDLIST**)list, 0).Succeeded;
+            }
+        }
+        finally
+        {
+            if (folderPidl != null)
+            {
+                PInvoke.CoTaskMemFree(folderPidl);
+            }
+
+            foreach (var item in items)
+            {
+                if (item != null)
+                {
+                    PInvoke.CoTaskMemFree(item);
+                }
+            }
+        }
+    }
+
     private static object? CreateItem(string parsingName, Guid iid)
     {
         fixed (char* name = parsingName)
