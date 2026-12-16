@@ -39,6 +39,9 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isTrayOpen;
 
+    [ObservableProperty]
+    private bool _isPowerOpen;
+
     public TopBarViewModel(
         ClockService clock,
         AppSettings settings,
@@ -143,6 +146,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         {
             CloseAllExcept(this);
             IsCalendarOpen = false;
+            IsPowerOpen = false;
         }
     }
 
@@ -161,6 +165,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         {
             IsMenuOpen = false;
             IsCalendarOpen = false;
+            IsPowerOpen = false;
         }
 
         if (keep != Bluetooth)
@@ -198,6 +203,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
     {
         IsMenuOpen = false;
         IsCalendarOpen = false;
+        IsPowerOpen = false;
         Bluetooth.IsOpen = false;
         Network.IsOpen = false;
         Sound.IsOpen = false;
@@ -212,7 +218,18 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         {
             CloseAllExcept(this);
             IsMenuOpen = false;
+            IsPowerOpen = false;
             Calendar.ShowToday();
+        }
+    }
+
+    partial void OnIsPowerOpenChanged(bool value)
+    {
+        if (value)
+        {
+            CloseAllExcept(this);
+            IsMenuOpen = false;
+            IsCalendarOpen = false;
         }
     }
 
@@ -229,6 +246,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
     private void RunSessionAction(SessionAction action)
     {
         IsMenuOpen = false;
+        IsPowerOpen = false;
         if (SessionActionInfo.RequiresConfirmation(action) && !_dialogs.ConfirmSessionAction(action))
         {
             _logger.LogInformation("Session action {Action} cancelled by the user", action);
