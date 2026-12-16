@@ -60,6 +60,7 @@
         <DataTemplate DataType="{x:Type vm:LaunchpadItemViewModel}">
             <Button AutomationProperties.Name="{Binding Name}"
                     Click="OnTileClick"
+                    MouseRightButtonUp="OnTileRightClick"
                     Style="{StaticResource Tile}"
                     ToolTip="{Binding Name}">
                 <StackPanel Margin="0,12,0,0" HorizontalAlignment="Center">

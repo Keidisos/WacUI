@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using WacUI.Interop;
@@ -14,7 +15,8 @@ public partial class ConfirmDialog : Window
 {
     private readonly GlassSurface _glass;
 
-    public ConfirmDialog(string glyph, Color glyphColor, string title, string message, string confirmText)
+    /// <param name="withCancel">False for a plain notice: a single button, which also answers Esc.</param>
+    public ConfirmDialog(string glyph, Color glyphColor, string title, string message, string confirmText, bool withCancel = true)
     {
         InitializeComponent();
         Glyph.Text = glyph;
@@ -22,6 +24,13 @@ public partial class ConfirmDialog : Window
         TitleText.Text = title;
         MessageText.Text = message;
         ConfirmButton.Content = confirmText;
+        if (!withCancel)
+        {
+            CancelButton.Visibility = Visibility.Collapsed;
+            Grid.SetColumn(ConfirmButton, 0);
+            Grid.SetColumnSpan(ConfirmButton, 3);
+            ConfirmButton.IsCancel = true;
+        }
 
         _glass = Glass.Attach(Card, WindowCorners.Round);
         SourceInitialized += (_, _) => ShellWindowStyles.Apply(new System.Windows.Interop.WindowInteropHelper(this).Handle, noActivate: false);

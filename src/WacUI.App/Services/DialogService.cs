@@ -62,4 +62,19 @@ public sealed class DialogService(IServiceProvider services)
             confirm);
         return dialog.ShowDialog() == true;
     }
+
+    /// <summary>Asks before uninstalling a Store app (Launchpad menu). Returns true to proceed.</summary>
+    public bool ConfirmUninstall(string appName) =>
+        new ConfirmDialog(
+            "", // Delete
+            UninstallColor,
+            $"Désinstaller « {appName} » ?",
+            "L'application et ses données seront supprimées de votre compte.",
+            "Désinstaller").ShowDialog() == true;
+
+    /// <summary>A notice with a single OK button.</summary>
+    public void ShowError(string title, string message) =>
+        new ConfirmDialog("", UninstallColor, title, message, "OK", withCancel: false).ShowDialog(); // Error
+
+    private static readonly Color UninstallColor = Color.FromRgb(0xFF, 0x5F, 0x63);
 }
