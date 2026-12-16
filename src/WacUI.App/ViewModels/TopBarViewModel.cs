@@ -81,14 +81,24 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         EventHandler<string> onForeground = (_, name) => ActiveAppName = name;
         // An icon's app showing its window or menu closes the list, as on the taskbar.
         EventHandler onActivated = (_, _) => IsTrayOpen = false;
+        // The last icon pinned to the bar (or gone) leaves nothing to list.
+        System.ComponentModel.PropertyChangedEventHandler onTrayChanged = (_, e) =>
+        {
+            if (e.PropertyName == nameof(NotificationAreaService.HasIcons) && !Tray.HasIcons)
+            {
+                IsTrayOpen = false;
+            }
+        };
         _clock.Tick += onTick;
         _foreground.Changed += onForeground;
         _foreground.WindowActivated += onActivated;
+        Tray.PropertyChanged += onTrayChanged;
         _unsubscribe = () =>
         {
             _clock.Tick -= onTick;
             _foreground.Changed -= onForeground;
             _foreground.WindowActivated -= onActivated;
+            Tray.PropertyChanged -= onTrayChanged;
         };
     }
 

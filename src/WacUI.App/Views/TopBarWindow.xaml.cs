@@ -1,11 +1,14 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Microsoft.Extensions.Logging;
 using WacUI.Core.Settings;
 using WacUI.Core.Theme;
+using WacUI.Core.TopBar;
 using WacUI.Interop;
 using WacUI.Services;
 using WacUI.Themes;
@@ -51,6 +54,10 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
     private DateTime _readyAt = DateTime.MaxValue;
     private TrayIconViewModel? _pressedTrayIcon;
     private bool _pressedTrayDouble;
+    private readonly TopBarArranger _arranger;
+    private FrameworkElement? _trayDragCell;
+    private Point _trayPressPoint;
+    private bool _trayDragging;
 
     public TopBarWindow(
         TopBarViewModel viewModel,
@@ -59,6 +66,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
         OverlapWatcher overlap,
         TaskbarHider taskbar,
         BarTarget target,
+        TopBarLayoutService layouts,
         ILogger<TopBarWindow> logger)
     {
         InitializeComponent();
@@ -88,8 +96,32 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
         }
 
         MouseLeave += (_, _) => _autoHide?.Evaluate();
-        // The status items move when their width changes (clock, chevron shown or not).
-        StatusItems.SizeChanged += (_, _) => UpdateTrayAnchor();
+
+        _arranger = new TopBarArranger(
+            Root,
+            DropCaret,
+            [(TopBarZone.Left, LeftZoneFrame, LeftZone), (TopBarZone.Center, CenterZoneFrame, CenterZone), (TopBarZone.Right, RightZoneFrame, RightZone)],
+            new Dictionary<string, FrameworkElement>
+            {
+                [TopBarItems.Menu] = LogoButton,
+                [TopBarItems.AppName] = AppNameText,
+                [TopBarItems.Tray] = TrayButton,
+                [TopBarItems.Bluetooth] = BluetoothButton,
+                [TopBarItems.Network] = NetworkButton,
+                [TopBarItems.Sound] = SoundButton,
+                [TopBarItems.Battery] = BatteryButton,
+                [TopBarItems.Clock] = ClockButton,
+                [TopBarItems.Notifications] = NotificationsButton,
+            },
+            CreatePin,
+            layouts,
+            viewModel.Tray);
+        _arranger.Apply();
+
+        // The items move when a zone changes width (clock, chevron shown or not, rearranged).
+        LeftZone.SizeChanged += (_, _) => UpdateTrayAnchor();
+        CenterZone.SizeChanged += (_, _) => UpdateTrayAnchor();
+        RightZone.SizeChanged += (_, _) => UpdateTrayAnchor();
     }
 
     /// <summary>
@@ -114,7 +146,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
 
     PixelRect IAutoHideSurface.EdgeZone => new(_monitor.Left, _monitor.Top, _monitor.Right, _monitor.Top + RevealEdgePixels);
 
-    bool IAutoHideSurface.IsBusy => _popups.Any(p => p.IsOpen);
+    bool IAutoHideSurface.IsBusy => _popups.Any(p => p.IsOpen) || _arranger.IsDragging;
 
     void IAutoHideSurface.ApplyHideProgress(double progress) =>
         ShellWindowStyles.PlaceTopmost(_hwnd, ShownRect.Offset(0, -(int)Math.Round(progress * _thickness)));
@@ -324,7 +356,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
             return;
         }
 
-        FrameworkElement anchor = TrayButton.IsVisible ? TrayButton : StatusItems;
+        FrameworkElement anchor = TrayButton.IsVisible ? TrayButton : RightZone;
         var scale = _thickness / BarHeight;
         var origin = anchor.TranslatePoint(new Point(0, 0), Root);
         var left = ShownRect.Left + (int)Math.Round(origin.X * scale);
@@ -334,10 +366,14 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
 
     private void OnTrayIconMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: TrayIconViewModel icon })
+        if (sender is FrameworkElement { DataContext: TrayIconViewModel icon } element)
         {
             _pressedTrayIcon = icon;
             _pressedTrayDouble = e.ChangedButton == MouseButton.Left && e.ClickCount == 2;
+            // An icon of the chevron list may be dragged into the bar (those already in the
+            // bar are moved by the arranger).
+            _trayDragCell = e.ChangedButton == MouseButton.Left && element.Name == "Cell" ? element : null;
+            _trayPressPoint = e.GetPosition(element);
             e.Handled = true;
         }
     }
@@ -346,6 +382,21 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
     // list) as soon as it gets the first message.
     private void OnTrayIconMouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (_trayDragging && sender == _trayDragCell)
+        {
+            _trayDragging = false;
+            _trayDragCell = null;
+            ((FrameworkElement)sender).ReleaseMouseCapture();
+            if (_arranger.DropExternal())
+            {
+                _viewModel.IsTrayOpen = false;
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        _trayDragCell = null;
         if (sender is FrameworkElement { DataContext: TrayIconViewModel icon } element && icon == _pressedTrayIcon)
         {
             _viewModel.Tray.Click(icon, e.ChangedButton, _pressedTrayDouble, IconCenter(element));
@@ -357,10 +408,72 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
 
     private void OnTrayIconMouseMove(object sender, MouseEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: TrayIconViewModel icon } element)
+        if (sender is not FrameworkElement { DataContext: TrayIconViewModel icon } element)
         {
-            _viewModel.Tray.Hover(icon, IconCenter(element));
+            return;
         }
+
+        if (sender == _trayDragCell && e.LeftButton == MouseButtonState.Pressed)
+        {
+            var point = e.GetPosition(element);
+            if (!_trayDragging && (Math.Abs(point.X - _trayPressPoint.X) > 5 || Math.Abs(point.Y - _trayPressPoint.Y) > 5))
+            {
+                _trayDragging = true;
+                _pressedTrayIcon = null; // a drag, not a click for the app
+                element.CaptureMouse();
+                _arranger.BeginExternal(icon.PinId);
+            }
+
+            if (_trayDragging)
+            {
+                _arranger.TrackExternal(e.GetPosition(Root));
+                return;
+            }
+        }
+
+        _viewModel.Tray.Hover(icon, IconCenter(element));
+    }
+
+    private void OnTrayIconLostCapture(object sender, MouseEventArgs e)
+    {
+        if (_trayDragging && sender == _trayDragCell)
+        {
+            _trayDragging = false;
+            _trayDragCell = null;
+            _arranger.CancelExternal();
+        }
+    }
+
+    /// <summary>A notification-area icon pinned to the bar: same clicks as in the list.</summary>
+    private FrameworkElement CreatePin()
+    {
+        var image = new Image { Width = 16, Height = 16 };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        image.SetBinding(Image.SourceProperty, nameof(TrayIconViewModel.Image));
+
+        var pin = new Border
+        {
+            Height = 22,
+            Padding = new Thickness(7, 0, 7, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            CornerRadius = new CornerRadius(5),
+            Background = Brushes.Transparent,
+            Child = image,
+        };
+        pin.SetBinding(ToolTipProperty, nameof(TrayIconViewModel.Tip));
+        pin.SetBinding(ToolTipService.IsEnabledProperty, nameof(TrayIconViewModel.HasTip));
+        // Hidden while its app does not run (no icon to show); its place is kept.
+        pin.SetBinding(VisibilityProperty, new Binding(nameof(TrayIconViewModel.IsVisible))
+        {
+            Converter = (IValueConverter)Resources["Visible"],
+            FallbackValue = Visibility.Collapsed,
+        });
+        pin.MouseEnter += (_, _) => pin.SetResourceReference(Border.BackgroundProperty, "Bar.Hover");
+        pin.MouseLeave += (_, _) => pin.Background = Brushes.Transparent;
+        pin.MouseDown += OnTrayIconMouseDown;
+        pin.MouseUp += OnTrayIconMouseUp;
+        pin.MouseMove += OnTrayIconMouseMove;
+        return pin;
     }
 
     private static Point IconCenter(FrameworkElement element) =>
@@ -375,6 +488,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _arranger.Dispose();
         _glass.Dispose();
         _autoHide?.Stop();
         _appBar?.Unregister();

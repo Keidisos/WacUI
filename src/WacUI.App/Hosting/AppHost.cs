@@ -15,6 +15,7 @@ using WacUI.Core.Session;
 using WacUI.Core.Settings;
 using WacUI.Core.Taskbar;
 using WacUI.Core.Theme;
+using WacUI.Core.TopBar;
 using WacUI.Services;
 using WacUI.Themes;
 using WacUI.ViewModels;
@@ -97,6 +98,8 @@ internal static class AppHost
         services.AddSingleton<OverlapWatcher>();
         services.AddSingleton<TaskbarHider>();
         services.AddSingleton(sp => new DockStore(paths.DockFile, sp.GetRequiredService<ILogger<DockStore>>()));
+        services.AddSingleton(sp => new TopBarLayoutStore(paths.TopBarFile, sp.GetRequiredService<ILogger<TopBarLayoutStore>>()));
+        services.AddSingleton<TopBarLayoutService>();
         services.AddSingleton<RunningAppsService>();
         services.AddSingleton<ShellIconProvider>();
         services.AddSingleton<AppLauncher>();

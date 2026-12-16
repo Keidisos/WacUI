@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using WacUI.Core.Settings;
+using WacUI.Core.TopBar;
 using WacUI.Core.Tray;
 using WacUI.Interop;
 
@@ -36,6 +37,7 @@ public sealed partial class NotificationAreaService : ObservableObject, IDisposa
     private const uint NIN_SELECT = 0x0400;
 
     private readonly TopBarSettings _settings;
+    private readonly TopBarLayoutService _layout;
     private readonly ILogger<NotificationAreaService> _logger;
     private TrayIconStore _store = new();
     private readonly Dictionary<long, TrayIconViewModel> _bySerial = [];
@@ -47,9 +49,20 @@ public sealed partial class NotificationAreaService : ObservableObject, IDisposa
     [ObservableProperty]
     private bool _hasIcons;
 
-    public NotificationAreaService(AppSettings settings, ILogger<NotificationAreaService> logger)
+    public NotificationAreaService(AppSettings settings, TopBarLayoutService layout, ILogger<NotificationAreaService> logger)
     {
         _settings = settings.TopBar;
+        _layout = layout;
+        // Icons pinned to the bar leave the list behind the chevron.
+        layout.Changed += (_, _) =>
+        {
+            foreach (var icon in Icons)
+            {
+                icon.IsPinned = layout.IsPinned(icon.PinId);
+            }
+
+            UpdateHasIcons();
+        };
         _logger = logger;
     }
 
@@ -297,7 +310,8 @@ public sealed partial class NotificationAreaService : ObservableObject, IDisposa
             switch (change.Kind)
             {
                 case TrayChangeKind.Added:
-                    vm = new TrayIconViewModel(change.Icon);
+                    vm = new TrayIconViewModel(change.Icon, TopBarItems.TrayPin(TopBarItems.TrayKey(change.Icon.Guid, ProcessName(change.Icon.Hwnd), change.Icon.Id)));
+                    vm.IsPinned = _layout.IsPinned(vm.PinId);
                     _bySerial[change.Icon.Serial] = vm;
                     Icons.Add(vm);
                     break;
@@ -333,7 +347,10 @@ public sealed partial class NotificationAreaService : ObservableObject, IDisposa
         }
     }
 
-    private void UpdateHasIcons() => HasIcons = Icons.Any(i => i.IsVisible);
+    private void UpdateHasIcons() => HasIcons = Icons.Any(i => i.IsInList);
+
+    /// <summary>The running icon pinned to the bar as <paramref name="pinId"/>, if any.</summary>
+    public TrayIconViewModel? FindPinned(string pinId) => Icons.FirstOrDefault(i => i.PinId == pinId);
 
     private ImageSource? ToImage(nint icon)
     {
@@ -379,7 +396,7 @@ public sealed partial class NotificationAreaService : ObservableObject, IDisposa
 public sealed partial class TrayIconViewModel : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsVisible))]
+    [NotifyPropertyChangedFor(nameof(IsVisible), nameof(IsInList))]
     private ImageSource? _image;
 
     [ObservableProperty]
@@ -387,11 +404,17 @@ public sealed partial class TrayIconViewModel : ObservableObject
     private string _tip = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsVisible))]
+    [NotifyPropertyChangedFor(nameof(IsVisible), nameof(IsInList))]
     private bool _isHidden;
 
-    public TrayIconViewModel(TrayIcon icon)
+    /// <summary>Pinned to the top bar: shown there instead of in the list.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInList))]
+    private bool _isPinned;
+
+    public TrayIconViewModel(TrayIcon icon, string pinId)
     {
+        PinId = pinId;
         Icon = icon;
         Update(icon);
     }
@@ -404,6 +427,12 @@ public sealed partial class TrayIconViewModel : ObservableObject
 
     /// <summary>Shown in the list: not hidden by its app, with an image, not one of Explorer's system icons.</summary>
     public bool IsVisible => !IsHidden && Image is not null && !Icon.IsShellSystemIcon;
+
+    /// <summary>Shown in the list behind the chevron (visible and not pinned to the bar).</summary>
+    public bool IsInList => IsVisible && !IsPinned;
+
+    /// <summary>Id of this icon in the top bar layout (stable across restarts).</summary>
+    public string PinId { get; }
 
     public void Update(TrayIcon icon)
     {
