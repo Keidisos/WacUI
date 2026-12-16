@@ -75,6 +75,14 @@ public sealed class ShellIconProvider : IDisposable
             return true;
         });
 
+    /// <summary>
+    /// A file's thumbnail (or its icon) at <paramref name="pixels"/>, for stacks. Not cached: a
+    /// folder's contents change and can be many. Skipped once <paramref name="cancel"/> is set (the
+    /// stack closed before its turn came).
+    /// </summary>
+    public Task<ImageSource?> GetThumbnailAsync(string path, int pixels, CancellationToken cancel = default) =>
+        Enqueue<ImageSource?>(() => cancel.IsCancellationRequested ? null : ToBitmap(ShellItems.TryGetImage(path, pixels, thumbnail: true)));
+
     /// <summary>Forgets a cached icon (e.g. the Recycle Bin switching between empty and full).</summary>
     public void Invalidate(string parsingName) => _icons.TryRemove(parsingName, out _);
 
@@ -86,6 +94,16 @@ public sealed class ShellIconProvider : IDisposable
         if (image is null)
         {
             _logger.LogDebug("No icon for {Name}", parsingName);
+            return null;
+        }
+
+        return ToBitmap(image);
+    }
+
+    private static BitmapSource? ToBitmap(ShellImage? image)
+    {
+        if (image is null)
+        {
             return null;
         }
 

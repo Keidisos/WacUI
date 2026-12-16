@@ -27,6 +27,12 @@ public sealed class DockLayout
     public bool TaskbarImported { get; set; }
 
     public List<PinnedApp> Pinned { get; set; } = [];
+
+    /// <summary>
+    /// Folders right of the separator. Null in a dock.json from before stacks: the Downloads
+    /// stack is added once, and an emptied list stays empty.
+    /// </summary>
+    public List<DockStack>? Stacks { get; set; }
 }
 
 /// <summary>

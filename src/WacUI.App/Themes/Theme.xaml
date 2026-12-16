@@ -542,6 +542,52 @@
         </Setter>
     </Style>
 
+    <!-- Dock stacks: an item of a stack's grid (thumbnail above, name below), neutral hover. -->
+    <Style x:Key="StackTile" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource Popup.Foreground}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Width" Value="92" />
+        <Setter Property="Height" Value="108" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Margin="2" Background="Transparent" CornerRadius="7">
+                        <ContentPresenter x:Name="Content" Margin="4,8,4,4" RenderTransformOrigin="0.5,0.5">
+                            <ContentPresenter.RenderTransform>
+                                <ScaleTransform />
+                            </ContentPresenter.RenderTransform>
+                        </ContentPresenter>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Popup.Hover}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Content" Property="RenderTransform">
+                                <Setter.Value>
+                                    <ScaleTransform ScaleX="0.94" ScaleY="0.94" />
+                                </Setter.Value>
+                            </Setter>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Dock stacks: a row of a stack's fan, its name in a label left of its thumbnail. -->
+    <Style x:Key="FanRow" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource Popup.Foreground}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Control centre: a card (tile) on the popup. -->
     <Style x:Key="Tile" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource Tile.Background}" />

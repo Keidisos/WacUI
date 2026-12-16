@@ -6,7 +6,7 @@ A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visua
 
 ## Planned features
 - **Top bar**: WacUI menu (about, settings, restart or quit WacUI), power menu (sleep, restart, shut down, lock, sign out), active application name, icons of the apps running in the background (notification area), a control center (Wi-Fi/Ethernet, Bluetooth, do not disturb, power mode, display brightness, sound and output, now playing), battery, clock with a calendar popup, notification center (the Windows notifications grouped by app, with a dot for new ones).
-- **Dock**: pinned apps (imported from the taskbar), running apps with indicators, live window previews on hover, badges (notifications, progress, overlay icons), Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
+- **Dock**: pinned apps (imported from the taskbar), running apps with indicators, live window previews on hover, badges (notifications, progress, overlay icons), stacks (Downloads), Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
 - Glass look: the Windows 11 Acrylic material blurs what is behind the top bar, its menus, the Dock and the Launchpad, with a light rim. It follows the light/dark theme and the "Transparency effects" setting, and falls back to near-opaque surfaces when that setting is off.
 - Light/dark theme and accent colour, per-monitor DPI, a menu bar and a Dock on every monitor.
 
@@ -98,6 +98,8 @@ The menu bar has three zones: left, centre (centred on the screen) and right. Dr
 Overlap mode (the default): each bar stays on screen while no window overlaps it, slides away when one does (a maximised window, or one dragged over it), and comes back while the pointer rests on its screen edge: the top edge for the menu bar, the bottom edge under the Dock. The two bars work independently.
 
 The Dock content lives in `%LOCALAPPDATA%\WacUI\dock.json`. It is filled once from the apps pinned to the Windows taskbar, then managed from the Dock: drag icons to reorder them, drag one off the Dock to remove it, drop an `.exe` or `.lnk` on it to add one, or use the right-click menu. Running apps can be dragged into place too, which keeps them in the Dock.
+
+**Stacks** sit between the separator and the Recycle Bin: folders kept in the Dock, Downloads by default (the `Stacks` list of `dock.json`). A stack shows its newest items piled up, or the folder's icon. Click it to see its contents above the Dock: a fan of up to ten items, a grid or a list ("Automatic" picks the fan for ten items or fewer); in the grid and the list, a folder opens in place, with a back button. Click an item to open it, or drag it out to copy or move it as from File Explorer. Right-click the stack to sort it (date added, date modified, name, kind), show it as a stack or a folder, choose its view, open it in File Explorer or remove it. Drop a folder on the Dock to add a stack; drop files on a stack to move them into its folder (copied from another drive; Ctrl copies, Shift moves). When a file arrives in the folder (a finished download), the stack bounces.
 
 Rest the pointer on a running app to see live previews of its windows above its icon (DWM thumbnails, the ones the taskbar uses; minimised windows show their last picture). Click a preview to bring that window forward, or its × to close it. Settings › Dock › "Aperçu des fenêtres au survol" turns them off.
 

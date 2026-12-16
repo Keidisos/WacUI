@@ -31,6 +31,9 @@ public sealed class DockStore(string path, ILogger<DockStore> logger)
             layout.Pinned = layout.Pinned
                 .Where(p => !string.IsNullOrWhiteSpace(p.Name) && !string.IsNullOrWhiteSpace(p.LaunchPath))
                 .ToList();
+            layout.Stacks = layout.Stacks?
+                .Where(s => s is not null && !string.IsNullOrWhiteSpace(s.Path))
+                .ToList();
             return layout;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
