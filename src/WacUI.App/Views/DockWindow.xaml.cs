@@ -131,6 +131,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         _vm.Items.CollectionChanged += OnItemsChanged;
         _vm.AttentionRequested += OnAttentionRequested;
         _vm.StackRefreshed += OnStackRefreshed;
+        _vm.TrashChanged += OnTrashChanged;
         _attentionTimer.Tick += (_, _) =>
         {
             _attentionTimer.Stop();
@@ -199,21 +200,29 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         if (_target?.IsPrimary == true
             && Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--open-stack", StringComparison.OrdinalIgnoreCase)) is { } openStack)
         {
+            // --open-stack=trash... does the same with the Recycle Bin (trash, trashgrid, trashitems2...).
             var option = openStack.Contains('=') ? openStack[(openStack.IndexOf('=') + 1)..] : string.Empty;
+            var bin = option.StartsWith("trash", StringComparison.OrdinalIgnoreCase);
+            option = bin ? option[5..] : option;
             StackView? view = Enum.TryParse<StackView>(option, true, out var named) ? named : null;
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
-            timer.Tick += (_, _) =>
+            timer.Tick += async (_, _) =>
             {
                 timer.Stop();
-                var stack = _vm.Stacks.FirstOrDefault();
+                IDockStack? stack = bin ? _vm.Trash : _vm.Stacks.FirstOrDefault();
                 if (stack is null || ItemsHost.ItemContainerGenerator.ContainerFromItem(stack) is not FrameworkElement container)
                 {
                     return;
                 }
 
+                if (bin)
+                {
+                    await _vm.RefreshTrashAsync(force: true);
+                }
+
                 if (option.Equals("menu", StringComparison.OrdinalIgnoreCase))
                 {
-                    OpenMenu(stack, container);
+                    OpenMenu((DockItemViewModel)stack, container);
                 }
                 else if (option.StartsWith("items", StringComparison.OrdinalIgnoreCase))
                 {
@@ -431,6 +440,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         _vm.Items.CollectionChanged -= OnItemsChanged;
         _vm.AttentionRequested -= OnAttentionRequested;
         _vm.StackRefreshed -= OnStackRefreshed;
+        _vm.TrashChanged -= OnTrashChanged;
         _attentionTimer.Stop();
         _vm.ReleaseIconPixels(this);
         _autoHide?.Stop();
@@ -451,7 +461,16 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     bool IAutoHideSurface.IsBusy => _dragged is not null || _menuOpen || _preview.IsOpen || _stacks.IsOpen || _attention;
 
     // A stack's folder changed: its contents follow if it is open.
-    private void OnStackRefreshed(object? sender, DockStackItemViewModel stack) => _stacks.Refresh(stack);
+    private void OnStackRefreshed(object? sender, IDockStack stack) => _stacks.Refresh(stack);
+
+    // Items entered or left the Recycle Bin: read it again if it is open here.
+    private void OnTrashChanged(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(_stacks.Stack, _vm.Trash))
+        {
+            _ = _vm.RefreshTrashAsync();
+        }
+    }
 
     // A notification came from an app of this Dock: show the Dock while it bounces.
     private void OnAttentionRequested(object? sender, DockAppItemViewModel app)
@@ -600,8 +619,8 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
             case DockAppItemViewModel app:
                 _vm.Click(app);
                 break;
-            case DockTrashItemViewModel:
-                _vm.OpenTrash();
+            case DockTrashItemViewModel trash when container is not null:
+                _ = ToggleTrashAsync(trash, container);
                 break;
             case DockStackItemViewModel stack when container is not null:
                 _stacks.Toggle(stack, AnchorOf(container));
@@ -696,11 +715,44 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         return menu;
     }
 
+    /// <summary>
+    /// Opens the Recycle Bin's stack, or closes it. The bin is read first when items entered
+    /// or left it since the last time (Windows reports no item counts cheaply).
+    /// </summary>
+    private async Task ToggleTrashAsync(DockTrashItemViewModel trash, FrameworkElement container)
+    {
+        if (ReferenceEquals(_stacks.Stack, trash))
+        {
+            _stacks.Close();
+            return;
+        }
+
+        var anchor = AnchorOf(container);
+        await _vm.RefreshTrashAsync();
+        _stacks.Toggle(trash, anchor);
+    }
+
+    /// <summary>The Recycle Bin's options, like a stack's: sort, view, then open and empty.</summary>
     private ContextMenu TrashMenu(DockTrashItemViewModel trash)
     {
+        var current = trash.Stack;
         var menu = ShellMenus.Create(trash.Name);
-        menu.Items.Add(ShellMenus.Entry("Ouvrir", _vm.OpenTrash));
-        var empty = ShellMenus.Entry("Vider la corbeille…", () => _vm.EmptyTrash(_hwnd));
+        menu.Items.Add(ShellMenus.Section("Trier par"));
+        foreach (var (sort, label) in new[] { (StackSort.DateAdded, "Date de suppression"), (StackSort.Name, "Nom"), (StackSort.Kind, "Type") })
+        {
+            menu.Items.Add(ShellMenus.Check(label, current.Sort == sort, () => _vm.UpdateTrashStack(current with { Sort = sort })));
+        }
+
+        menu.Items.Add(new Separator());
+        menu.Items.Add(ShellMenus.Section("Présentation"));
+        foreach (var (view, label) in new[] { (StackView.Automatic, "Automatique"), (StackView.Fan, "Éventail"), (StackView.Grid, "Grille"), (StackView.List, "Liste") })
+        {
+            menu.Items.Add(ShellMenus.Check(label, current.View == view, () => _vm.UpdateTrashStack(current with { View = view })));
+        }
+
+        menu.Items.Add(new Separator());
+        menu.Items.Add(ShellMenus.IndentedEntry("Ouvrir la Corbeille", _vm.OpenTrash));
+        var empty = ShellMenus.IndentedEntry("Vider la corbeille…", () => _vm.EmptyTrash(_hwnd));
         empty.IsEnabled = !trash.IsEmpty;
         menu.Items.Add(empty);
         return menu;

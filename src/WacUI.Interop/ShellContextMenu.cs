@@ -45,9 +45,9 @@ public static unsafe class ShellContextMenu
     /// <param name="owner">Window that owns the menu and passes its messages to <see cref="TryHandleMessage"/>.</param>
     /// <param name="invokeOwner">Window that owns what the chosen entry opens (a dialog): one that outlives the menu.</param>
     /// <param name="extended">Shift held: the extended entries too ("Copy as path"…).</param>
-    public static ShellMenuOutcome Show(nint owner, nint invokeOwner, IReadOnlyList<string> paths, int x, int y, bool extended = false)
+    public static ShellMenuOutcome Show(nint owner, nint invokeOwner, ShellSelection items, int x, int y, bool extended = false)
     {
-        var menu = Create(paths);
+        var menu = GetUIObject(items, typeof(IContextMenu).GUID) as IContextMenu;
         if (menu is null)
         {
             return ShellMenuOutcome.Unavailable;
@@ -89,9 +89,9 @@ public static unsafe class ShellContextMenu
     }
 
     /// <summary>Runs a verb of the items' menu, as Explorer does ("properties" shows one dialog for them all).</summary>
-    public static bool InvokeVerb(nint owner, IReadOnlyList<string> paths, string verb)
+    public static bool InvokeVerb(nint owner, ShellSelection items, string verb)
     {
-        var menu = Create(paths);
+        var menu = GetUIObject(items, typeof(IContextMenu).GUID) as IContextMenu;
         if (menu is null)
         {
             return false;
@@ -179,33 +179,37 @@ public static unsafe class ShellContextMenu
     }
 
     /// <summary>
-    /// The items' context menu, as File Explorer gets it: from their folder (IShellFolder,
-    /// through SHBindToParent), for their names in it. They must share one folder.
+    /// The items' data object, as File Explorer drags them: dropped in a folder, files are
+    /// copied or moved, and Recycle Bin items are restored there. A
+    /// System.Runtime.InteropServices.ComTypes.IDataObject, or null.
     /// </summary>
-    private static IContextMenu? Create(IReadOnlyList<string> paths)
+    public static object? CreateDataObject(ShellSelection items) =>
+        GetUIObject(items, new Guid("0000010e-0000-0000-C000-000000000046"));
+
+    /// <summary>
+    /// An object of the items' folder about them (context menu, data object), as File Explorer
+    /// gets it: the folder (IShellFolder, through SHBindToParent), for their IDs in it. They
+    /// must share one folder.
+    /// </summary>
+    private static object? GetUIObject(ShellSelection items, Guid iid)
     {
-        if (paths.Count == 0)
+        var pidls = items.Allocate();
+        if (pidls is null)
         {
+            LastFailure = "parse";
             return null;
         }
 
-        var pidls = new ITEMIDLIST*[paths.Count];
-        var children = new ITEMIDLIST*[paths.Count];
+        var children = new ITEMIDLIST*[pidls.Length];
         IShellFolderNative? folder = null;
-        var stage = "parse";
+        var stage = "bind to parent";
         try
         {
-            for (var i = 0; i < paths.Count; i++)
+            for (var i = 0; i < pidls.Length; i++)
             {
-                if (PInvoke.SHParseDisplayName(paths[i], null, out pidls[i], 0, out _).Failed || pidls[i] == null)
-                {
-                    return null;
-                }
-
                 children[i] = PInvoke.ILFindLastID(in *pidls[i]);
             }
 
-            stage = "bind to parent";
             var folderIid = typeof(IShellFolderNative).GUID;
             if (PInvoke.SHBindToParent(pidls[0], &folderIid, out var parent, null).Failed)
             {
@@ -214,10 +218,9 @@ public static unsafe class ShellContextMenu
 
             folder = (IShellFolderNative)parent;
             stage = "GetUIObjectOf";
-            var menuIid = typeof(IContextMenu).GUID;
             fixed (ITEMIDLIST** list = children)
             {
-                var hr = folder.GetUIObjectOf(0, (uint)children.Length, list, &menuIid, null, out var handler);
+                var hr = folder.GetUIObjectOf(0, (uint)children.Length, list, &iid, null, out var handler);
                 if (hr < 0 || handler == 0)
                 {
                     LastFailure = $"GetUIObjectOf 0x{hr:X8}";
@@ -226,17 +229,17 @@ public static unsafe class ShellContextMenu
 
                 try
                 {
-                    return Marshal.GetObjectForIUnknown((nint)handler) as IContextMenu;
+                    return Marshal.GetObjectForIUnknown(handler);
                 }
                 finally
                 {
-                    Marshal.Release((nint)handler);
+                    Marshal.Release(handler);
                 }
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Any refusal from the shell or an extension: no menu, never a crash.
+            // Any refusal from the shell or an extension: nothing, never a crash.
             LastFailure = $"{stage}: {ex.GetType().Name} 0x{ex.HResult:X8}";
             return null;
         }
@@ -247,13 +250,7 @@ public static unsafe class ShellContextMenu
                 Marshal.ReleaseComObject(folder);
             }
 
-            foreach (var pidl in pidls)
-            {
-                if (pidl != null)
-                {
-                    PInvoke.CoTaskMemFree(pidl);
-                }
-            }
+            ShellSelection.Free(pidls);
         }
     }
 

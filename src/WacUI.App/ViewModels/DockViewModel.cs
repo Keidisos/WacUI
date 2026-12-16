@@ -123,6 +123,7 @@ public sealed partial class DockViewModel : ObservableObject
         _ = _notifications.StartAsync();
         _toasts.Start();
         _recycleBin.Changed += (_, empty) => UpdateTrash(empty);
+        StartTrashStack();
         _running.Start();
         _recycleBin.Start();
         UpdateTrash(_recycleBin.IsEmpty);

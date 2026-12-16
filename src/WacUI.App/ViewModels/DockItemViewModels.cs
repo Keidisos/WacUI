@@ -116,23 +116,55 @@ public sealed partial class DockAppItemViewModel : DockItemViewModel
 
 public sealed class DockSeparatorViewModel : DockItemViewModel;
 
-public sealed partial class DockTrashItemViewModel : DockItemViewModel
+/// <summary>What a stack's popup shows: a folder kept in the Dock, or the Recycle Bin.</summary>
+public interface IDockStack
 {
+    string Name { get; }
+
+    /// <summary>Its options (path, sort, display, view).</summary>
+    DockStack Stack { get; }
+
+    StackContents Contents { get; }
+
+    /// <summary>The Recycle Bin: its items are restored or deleted, not opened.</summary>
+    bool IsRecycleBin { get; }
+}
+
+/// <summary>The Recycle Bin, at the end of the Dock: a stack of the deleted items, as on macOS.</summary>
+public sealed partial class DockTrashItemViewModel : DockItemViewModel, IDockStack
+{
+    public const string FolderPath = "shell:RecycleBinFolder";
+
     [ObservableProperty]
     private bool _isEmpty = true;
+
+    /// <summary>How it opens (sort, view); the path is always the Recycle Bin's.</summary>
+    [ObservableProperty]
+    private DockStack _stack = new(FolderPath);
+
+    /// <summary>The deleted items, sorted (the first <see cref="DockStacks.MaxEntries"/>).</summary>
+    [ObservableProperty]
+    private StackContents _contents = new(true, [], 0);
 
     public DockTrashItemViewModel()
     {
         Name = "Corbeille";
     }
+
+    public bool IsRecycleBin => true;
+
+    /// <summary>Counts the reads of the bin: only the latest one is shown.</summary>
+    internal int Version { get; set; }
 }
 
 /// <summary>
 /// A folder kept in the Dock (a "stack"), right of the separator: its newest items piled up,
 /// or the folder's icon, and its contents shown above it on a click.
 /// </summary>
-public sealed partial class DockStackItemViewModel : DockItemViewModel
+public sealed partial class DockStackItemViewModel : DockItemViewModel, IDockStack
 {
+    public bool IsRecycleBin => false;
+
     /// <summary>Its options as saved (path, sort, display, view).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsLayers))]

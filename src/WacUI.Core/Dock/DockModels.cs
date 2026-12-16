@@ -33,6 +33,9 @@ public sealed class DockLayout
     /// stack is added once, and an emptied list stays empty.
     /// </summary>
     public List<DockStack>? Stacks { get; set; }
+
+    /// <summary>How the Recycle Bin opens (sort, view); null for the defaults.</summary>
+    public DockStack? Trash { get; set; }
 }
 
 /// <summary>

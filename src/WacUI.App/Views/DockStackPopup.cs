@@ -63,12 +63,12 @@ internal sealed class DockStackPopup
     private string? _selectionAnchor;
     private Brush? _selectionBrush;
 
-    private DockStackItemViewModel? _stack;
+    private IDockStack? _stack;
     private string _folder = string.Empty;
     private Point _anchor;
     private StackView? _viewOverride;
     private CancellationTokenSource? _loading;
-    private DockStackItemViewModel? _closedStack;
+    private IDockStack? _closedStack;
     private DateTime _closedAtUtc = DateTime.MinValue;
     private Point _pressPoint;
     private StackEntry? _pressed;
@@ -103,8 +103,11 @@ internal sealed class DockStackPopup
 
     public bool IsOpen => _cardPopup.IsOpen || _fanPopup.IsOpen;
 
+    /// <summary>Showing the Recycle Bin: a click selects, items are restored or deleted for good.</summary>
+    private bool InBin => _stack?.IsRecycleBin == true;
+
     /// <summary>The stack shown, while open.</summary>
-    public DockStackItemViewModel? Stack => IsOpen ? _stack : null;
+    public IDockStack? Stack => IsOpen ? _stack : null;
 
     public event EventHandler? Opened;
 
@@ -112,7 +115,7 @@ internal sealed class DockStackPopup
 
     /// <summary>Opens <paramref name="stack"/> above <paramref name="anchor"/> (top centre of its icon), or closes it.</summary>
     /// <param name="view">A presentation to use instead of the stack's own (debug).</param>
-    public void Toggle(DockStackItemViewModel stack, Point anchor, StackView? view = null)
+    public void Toggle(IDockStack stack, Point anchor, StackView? view = null)
     {
         if (IsOpen && ReferenceEquals(_stack, stack))
         {
@@ -145,7 +148,7 @@ internal sealed class DockStackPopup
     }
 
     /// <summary>The stack's folder changed: shows the new contents if it is the one open, at its top level.</summary>
-    public void Refresh(DockStackItemViewModel stack)
+    public void Refresh(IDockStack stack)
     {
         if (IsOpen && ReferenceEquals(_stack, stack) && _back.Count == 0 && _renaming is null)
         {
@@ -246,9 +249,19 @@ internal sealed class DockStackPopup
             header.Children.Add(back);
         }
 
-        var explorer = GlyphButton("", "Ouvrir dans l'Explorateur", () => OpenAndClose(_folder));
+        var explorer = GlyphButton("", InBin ? "Ouvrir la Corbeille" : "Ouvrir dans l'Explorateur", () => OpenAndClose(_folder));
         DockPanel.SetDock(explorer, Dock.Right);
         header.Children.Add(explorer);
+        if (InBin && contents.Total > 0)
+        {
+            var empty = GlyphButton("", "Vider la corbeille…", () =>
+            {
+                Close();
+                _vm.EmptyTrash(_owner());
+            });
+            DockPanel.SetDock(empty, Dock.Right);
+            header.Children.Add(empty);
+        }
         var title = new TextBlock
         {
             Text = _back.Count > 0 ? Path.GetFileName(_folder) : _stack!.Name,
@@ -280,7 +293,7 @@ internal sealed class DockStackPopup
         {
             var message = new TextBlock
             {
-                Text = contents.FolderExists ? "Ce dossier est vide." : "Ce dossier est introuvable.",
+                Text = InBin ? "La corbeille est vide." : contents.FolderExists ? "Ce dossier est vide." : "Ce dossier est introuvable.",
                 Margin = new Thickness(10, 6, 10, 10),
                 Width = ListWidth - 20,
             };
@@ -423,7 +436,8 @@ internal sealed class DockStackPopup
             else
             {
                 var hidden = contents.Total - entries.Count;
-                row = FanAction(hidden > 0 ? $"{hidden} autre{(hidden > 1 ? "s" : string.Empty)} dans l'Explorateur" : "Ouvrir dans l'Explorateur");
+                row = FanAction(hidden > 0 ? $"{hidden} autre{(hidden > 1 ? "s" : string.Empty)} dans l'Explorateur"
+                    : InBin ? "Ouvrir la Corbeille" : "Ouvrir dans l'Explorateur");
             }
 
             Canvas.SetLeft(row, originX + slot.X - iconCentre);
@@ -572,6 +586,10 @@ internal sealed class DockStackPopup
             {
                 SelectRange(entry);
             }
+            else if (InBin)
+            {
+                SelectOnly(entry); // deleted items do not open
+            }
             else
             {
                 ClearSelection();
@@ -700,6 +718,11 @@ internal sealed class DockStackPopup
             case Key.A when Keyboard.Modifiers == ModifierKeys.Control:
                 SelectAll();
                 break;
+            case Key.Delete when InBin && selection.Count > 0:
+                BinVerb(selection, "delete", "Delete for good");
+                break;
+            case Key.Enter or Key.F2 when InBin:
+                return;
             case Key.Enter when selection.Count > 0:
                 OpenAll(selection);
                 break;
@@ -725,13 +748,31 @@ internal sealed class DockStackPopup
     {
         _pressed = null;
         _dragging = true;
-        var paths = _selected.Contains(entry.Path) ? SelectedEntries().Select(e => e.Path).ToArray() : [entry.Path];
+        IReadOnlyList<StackEntry> entries = _selected.Contains(entry.Path) ? SelectedEntries() : [entry];
         SetStaysOpen(true);
         try
         {
-            var data = new DataObject(DataFormats.FileDrop, paths);
-            var effect = DragDrop.DoDragDrop(source, data, DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link);
-            _logger.LogInformation("{Count} stack item(s) dragged out ({Effect})", paths.Length, effect);
+            DataObject data;
+            var effects = DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link;
+            if (InBin)
+            {
+                // The bin's own data: dropped in a folder, the items are restored there.
+                if (ShellContextMenu.CreateDataObject(SelectionOf(entries)) is not { } shellData)
+                {
+                    _logger.LogWarning("No drag data for the Recycle Bin items: {Failure}", ShellContextMenu.LastFailure);
+                    return;
+                }
+
+                data = new DataObject(shellData);
+                effects = DragDropEffects.Move | DragDropEffects.Copy;
+            }
+            else
+            {
+                data = new DataObject(DataFormats.FileDrop, entries.Select(e => e.Path).ToArray());
+            }
+
+            var effect = DragDrop.DoDragDrop(source, data, effects);
+            _logger.LogInformation("{Count} stack item(s) dragged out ({Effect})", entries.Count, effect);
         }
         finally
         {
@@ -807,6 +848,71 @@ internal sealed class DockStackPopup
         var paths = selection.Select(e => e.Path).ToList();
         var single = selection.Count == 1 ? selection[0] : null;
         var menu = ShellMenus.Create(single?.Name ?? $"{selection.Count} éléments");
+        if (InBin)
+        {
+            BinMenu(menu, selection);
+        }
+        else
+        {
+            FilesMenu(menu, selection, paths, single);
+        }
+
+        menu.Items.Add(new Separator());
+        menu.Items.Add(ShellMenus.Entry("Propriétés", () =>
+        {
+            Close();
+            Safely("Properties", () => ShellContextMenu.InvokeVerb(_owner(), SelectionOf(selection), "properties"));
+        }));
+        menu.Items.Add(ShellMenus.Entry("Plus d'options", () =>
+            // Once this menu has closed.
+            target.Dispatcher.BeginInvoke(() => ShowShellMenu(selection), System.Windows.Threading.DispatcherPriority.Background)));
+
+        var acted = false;
+        foreach (var item in menu.Items.OfType<MenuItem>())
+        {
+            item.Click += (_, _) => acted = true;
+        }
+
+        menu.PlacementTarget = target;
+        menu.Placement = PlacementMode.MousePoint;
+        // Once the menu has let the mouse go.
+        menu.Closed += (_, _) => target.Dispatcher.BeginInvoke(() => AfterMenu(acted));
+        _menuOpen = true;
+        SetStaysOpen(true);
+        menu.IsOpen = true;
+        _logger.LogDebug("Stack item menu opened for {Count} item(s)", selection.Count);
+    }
+
+    /// <summary>Recycle Bin items: put back where they were deleted from, or deleted for good.</summary>
+    private void BinMenu(ContextMenu menu, IReadOnlyList<StackEntry> selection)
+    {
+        menu.Items.Add(ShellMenus.Entry("Restaurer", () => BinVerb(selection, "undelete", "Restore")));
+        menu.Items.Add(ShellMenus.Entry("Supprimer définitivement…", () => BinVerb(selection, "delete", "Delete for good")));
+    }
+
+    /// <summary>
+    /// Runs one of the Recycle Bin's own commands on items: Windows asks for confirmation
+    /// and reports conflicts. The bin's watcher then shows its new contents.
+    /// </summary>
+    private void BinVerb(IReadOnlyList<StackEntry> entries, string verb, string action)
+    {
+        if (verb != "undelete")
+        {
+            Close(); // its confirmation takes the foreground
+        }
+
+        _logger.LogInformation("{Action}: {Count} Recycle Bin item(s)", action, entries.Count);
+        Safely(action, () => ShellContextMenu.InvokeVerb(_owner(), SelectionOf(entries), verb));
+    }
+
+    /// <summary>The items for the shell: their paths, or their ID lists for Recycle Bin items.</summary>
+    private static ShellSelection SelectionOf(IReadOnlyList<StackEntry> entries) =>
+        entries.All(e => e.ShellId is not null)
+            ? ShellSelection.FromIds(entries.Select(e => e.ShellId!).ToList())
+            : ShellSelection.FromPaths(entries.Select(e => e.Path).ToList());
+
+    private void FilesMenu(ContextMenu menu, IReadOnlyList<StackEntry> selection, IReadOnlyList<string> paths, StackEntry? single)
+    {
         menu.Items.Add(ShellMenus.Entry(single is null ? $"Ouvrir les {selection.Count} éléments" : "Ouvrir", () => OpenAll(selection)));
         if (single is { IsFolder: false })
         {
@@ -831,30 +937,6 @@ internal sealed class DockStackPopup
         }
 
         menu.Items.Add(ShellMenus.Entry("Supprimer", () => Recycle(selection)));
-        menu.Items.Add(new Separator());
-        menu.Items.Add(ShellMenus.Entry("Propriétés", () =>
-        {
-            Close();
-            Safely("Properties", () => ShellContextMenu.InvokeVerb(_owner(), paths, "properties"));
-        }));
-        menu.Items.Add(ShellMenus.Entry("Plus d'options", () =>
-            // Once this menu has closed.
-            target.Dispatcher.BeginInvoke(() => ShowShellMenu(paths), System.Windows.Threading.DispatcherPriority.Background)));
-
-        var acted = false;
-        foreach (var item in menu.Items.OfType<MenuItem>())
-        {
-            item.Click += (_, _) => acted = true;
-        }
-
-        menu.PlacementTarget = target;
-        menu.Placement = PlacementMode.MousePoint;
-        // Once the menu has let the mouse go.
-        menu.Closed += (_, _) => target.Dispatcher.BeginInvoke(() => AfterMenu(acted));
-        _menuOpen = true;
-        SetStaysOpen(true);
-        menu.IsOpen = true;
-        _logger.LogDebug("Stack item menu opened for {Count} item(s)", selection.Count);
     }
 
     /// <summary>
@@ -908,7 +990,7 @@ internal sealed class DockStackPopup
     }
 
     /// <summary>File Explorer's own menu for the items ("More options"), at the pointer.</summary>
-    private void ShowShellMenu(IReadOnlyList<string> paths)
+    private void ShowShellMenu(IReadOnlyList<StackEntry> entries)
     {
         var host = _fanPopup.IsOpen ? (Visual)_fanHost : _card;
         if (!IsOpen || PresentationSource.FromVisual(host) is not HwndSource source)
@@ -935,7 +1017,7 @@ internal sealed class DockStackPopup
         var outcome = ShellMenuOutcome.Unavailable;
         try
         {
-            outcome = ShellContextMenu.Show(source.Handle, _owner(), paths, x, y, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+            outcome = ShellContextMenu.Show(source.Handle, _owner(), SelectionOf(entries), x, y, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -946,7 +1028,7 @@ internal sealed class DockStackPopup
             source.RemoveHook(hook);
         }
 
-        _logger.LogInformation("File Explorer menu for {Count} stack item(s): {Outcome} {Failure}", paths.Count, outcome, ShellContextMenu.LastFailure);
+        _logger.LogInformation("File Explorer menu for {Count} stack item(s): {Outcome} {Failure}", entries.Count, outcome, ShellContextMenu.LastFailure);
         if (outcome == ShellMenuOutcome.Chosen)
         {
             _menuOpen = false;

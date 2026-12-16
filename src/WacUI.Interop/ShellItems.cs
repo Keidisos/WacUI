@@ -247,6 +247,129 @@ public static unsafe class ShellItems
         return result;
     }
 
+    /// <summary>
+    /// The items of the Recycle Bin (all drives), as File Explorer lists them: original name,
+    /// date deleted, the file kept in $Recycle.Bin (for thumbnails) and the item's ID list (for
+    /// its menu, a restore). Call from an STA thread.
+    /// </summary>
+    public static IReadOnlyList<RecycledItem> EnumerateRecycleBin()
+    {
+        var result = new List<RecycledItem>();
+        IShellItem? bin = null;
+        IEnumShellItems? items = null;
+        // System.Recycle.DateDeleted (propkey.h).
+        var dateDeleted = new PROPERTYKEY { fmtid = new Guid("9B174B33-40FF-11D2-A27E-00C04FC30871"), pid = 3 };
+        try
+        {
+            bin = CreateItem(RecycleBin, typeof(IShellItem).GUID) as IShellItem;
+            if (bin is null)
+            {
+                return result;
+            }
+
+            bin.BindToHandler(null!, PInvoke.BHID_EnumItems, out items);
+            var buffer = new IShellItem[1];
+            while (true)
+            {
+                items.Next(buffer, out var fetched);
+                if (fetched == 0 || buffer[0] is not { } item)
+                {
+                    break;
+                }
+
+                ITEMIDLIST* pidl = null;
+                try
+                {
+                    var name = GetName(item, SIGDN.SIGDN_NORMALDISPLAY);
+                    string? file = null;
+                    try
+                    {
+                        file = GetName(item, SIGDN.SIGDN_FILESYSPATH);
+                    }
+                    catch (COMException)
+                    {
+                    }
+
+                    if (string.IsNullOrEmpty(name) || PInvoke.SHGetIDListFromObject(item, out pidl).Failed || pidl == null)
+                    {
+                        continue;
+                    }
+
+                    var isFolder = file is not null && Directory.Exists(file);
+                    // The bin names its items by their original path: keep the name only.
+                    if (Path.IsPathRooted(name) && Path.GetFileName(name.TrimEnd('\\')) is { Length: > 0 } leaf)
+                    {
+                        name = leaf;
+                    }
+
+                    // The display name follows "hide extensions"; the kept file has the real one.
+                    if (!isFolder && Path.GetExtension(file) is { Length: > 1 } extension
+                        && !name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+                    {
+                        name += extension;
+                    }
+
+                    var modified = file is null ? DateTime.MinValue : isFolder ? Directory.GetLastWriteTimeUtc(file) : File.GetLastWriteTimeUtc(file);
+                    var deleted = GetDate(item, dateDeleted) ?? modified;
+                    result.Add(new RecycledItem(name, file, isFolder, deleted, modified, ShellIds.Of(pidl)));
+                }
+                catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    // Skip the item.
+                }
+                finally
+                {
+                    if (pidl != null)
+                    {
+                        PInvoke.CoTaskMemFree(pidl);
+                    }
+
+                    Marshal.ReleaseComObject(item);
+                    buffer[0] = null!;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or ArgumentException)
+        {
+            // Return what was read so far.
+        }
+        finally
+        {
+            if (items is not null)
+            {
+                Marshal.ReleaseComObject(items);
+            }
+
+            if (bin is not null)
+            {
+                Marshal.ReleaseComObject(bin);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>A date property of a shell item (UTC), or null when it has none.</summary>
+    private static DateTime? GetDate(IShellItem item, PROPERTYKEY key)
+    {
+        if (item is not IShellItem2 item2)
+        {
+            return null;
+        }
+
+        try
+        {
+            System.Runtime.InteropServices.ComTypes.FILETIME time;
+            item2.GetFileTime(&key, &time);
+            var ticks = ((long)time.dwHighDateTime << 32) | (uint)time.dwLowDateTime;
+            return ticks > 0 ? DateTime.FromFileTimeUtc(ticks) : null;
+        }
+        catch (COMException)
+        {
+            return null;
+        }
+    }
+
     private static string? GetName(IShellItem item, SIGDN kind)
     {
         item.GetDisplayName(kind, out var name);
@@ -417,6 +540,12 @@ public static unsafe class ShellItems
         return new ShellImage(width, height, pixels);
     }
 }
+
+/// <summary>An item of the Recycle Bin.</summary>
+/// <param name="Name">Its original name.</param>
+/// <param name="File">The file or folder kept for it in $Recycle.Bin (thumbnails), if any.</param>
+/// <param name="Id">Its absolute ID list: its menu, a restore (<see cref="ShellSelection.FromIds"/>).</param>
+public sealed record RecycledItem(string Name, string? File, bool IsFolder, DateTime DeletedUtc, DateTime ModifiedUtc, byte[] Id);
 
 /// <summary>An entry of the Start menu's "All apps" (shell:AppsFolder).</summary>
 /// <param name="Target">What a classic app's shortcut starts (System.Link.TargetParsingPath); null for Store apps.</param>

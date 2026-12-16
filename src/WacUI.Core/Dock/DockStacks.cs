@@ -45,6 +45,12 @@ public sealed record DockStack(
 /// <summary>A file or folder shown in a stack.</summary>
 public sealed record StackEntry(string Path, string Name, bool IsFolder, DateTime CreatedUtc, DateTime ModifiedUtc)
 {
+    /// <summary>
+    /// The item's shell ID list, for items reached through the shell rather than by path:
+    /// Recycle Bin items, whose Path is the file the bin keeps and CreatedUtc the date deleted.
+    /// </summary>
+    public byte[]? ShellId { get; init; }
+
     public string Extension => IsFolder ? string.Empty : System.IO.Path.GetExtension(Name);
 }
 

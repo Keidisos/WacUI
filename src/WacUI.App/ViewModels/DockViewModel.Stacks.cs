@@ -26,7 +26,7 @@ public sealed partial class DockViewModel
     public IReadOnlyList<DockStackItemViewModel> Stacks => _stackItems;
 
     /// <summary>The contents of a stack were read again. UI thread.</summary>
-    public event EventHandler<DockStackItemViewModel>? StackRefreshed;
+    public event EventHandler<IDockStack>? StackRefreshed;
 
     private void StartStacks()
     {

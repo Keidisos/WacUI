@@ -189,3 +189,5 @@ BHID_SFUIObject
 SHOpenWithDialog
 ILFindLastID
 SHBindToParent
+SHGetIDListFromObject
+ILGetSize
