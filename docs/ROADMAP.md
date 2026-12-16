@@ -8,14 +8,15 @@
 | 3 | Dock | ✅ terminée (PR #4) |
 | 4 | Launchpad et intégration | ✅ terminée (PR #5) |
 | 4b | Zone de notification dans la TopBar | ✅ terminée (PR #6) |
-| 5 | Réglages et finitions | 🚧 en validation (Réglages : PR #7 ; performances et animations) |
+| 5 | Réglages et finitions | ✅ terminée (PR #7, #8) |
+| 5b | Effet verre (Acrylic de Windows) | ✅ (PR #9) |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
 - .NET SDK 8.0.428, GitHub CLI connecté (scopes `repo`, `workflow`).
 - Inno Setup 6.7.3 installé **en portée utilisateur** : `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe`.
 - Dépôt rendu **public** pour pouvoir protéger `main` : PR obligatoire et check CI « Build & test » requis sur une branche à jour, force-push interdit. Les commits utilisent l'adresse GitHub noreply (`git config user.email` local au dépôt).
-- VirtualBox, adaptateur graphique « VirtualBox Graphics Adapter (WDDM) » : DWM n'y rend ni la transparence Acrylic ni les coins arrondis (la barre des tâches Windows y est elle-même opaque). Les effets translucides se vérifient sur le PC principal.
+- VirtualBox, adaptateur graphique « VirtualBox Graphics Adapter (WDDM) » : sans accélération 3D, DWM n'y rend ni la transparence Acrylic ni les coins arrondis. Depuis l'effet verre, la VM tourne en **VBoxSVGA avec accélération 3D** (256 Mo) : Direct3D 11.1, coins arrondis et Acrylic flouté rendus par DWM. WPF dessine alors avec la carte graphique : ~63 Mo privés au repos au lieu de ~40 (mesuré à l'identique sur `main`, sans l'effet verre).
 - Un seul écran 1920×1080 à 96 DPI, pas de batterie. Batterie, Wi-Fi, multi-écrans et DPI élevé ne sont testables qu'en partie dans la VM (fournisseurs factices, réglage de mise à l'échelle, puis tests sur le PC principal).
 
 ## Processus pour chaque phase
@@ -160,6 +161,23 @@ Demande de l'utilisateur après la phase 4 : la petite flèche de la barre des t
   - après une ouverture du Launchpad : ~175 Mo / ~75 Mo privés, contre ~215 / ~99 avant, et 198 modules chargés au lieu de 232. Le reste (+35 Mo privés) est le coût unique de WPF pour cette fenêtre (rendu, saisie clavier TSF, accessibilité) : détruire la fenêtre ne rend que 2 Mo ;
   - lancer une application du Store depuis WacUI charge encore ~30 modules (~+10 Mo) une fois. Passer par `explorer.exe` les éviterait mais ajoute ~400 ms à chaque lancement : non retenu. Les icônes du Dock pour les applications du Store épinglées ou ouvertes sont toujours extraites dans WacUI.
 - **Animations** : les menus de la barre s'ouvrent en fondu avec un glissement de 8 px (170 ms), les menus du Dock montent depuis le Dock, les barres apparaissent en fondu, la fenêtre Réglages en fondu avec un léger zoom. Tout est désactivé si les animations de Windows le sont.
+
+## Phase 5b — Effet verre
+Demande de l'utilisateur : un vrai effet « verre » façon Apple sur le Dock, le Launchpad, la TopBar et ses menus. Choix validé : le flou de Windows (API documentée), pas un flou fait maison.
+
+**Réalisé**
+- Constat : les surfaces de WacUI sont des fenêtres WPF « layered », qui ne peuvent pas porter de backdrop DWM. Tests sur fenêtres Win32 brutes : DWM ne dessine l'Acrylic (`DWMWA_SYSTEMBACKDROP_TYPE` = `DWMSBT_TRANSIENTWINDOW`) que pour une fenêtre avec cadre, à l'état actif ; inactive, elle passe à sa couleur de repli. Une fenêtre `WS_POPUP` sans cadre n'a que le repli ; avec `WS_THICKFRAME` l'ombre est lourde ; avec `WS_BORDER`, flou et ombre légère. Les régions (`SetWindowRgn`) sont ignorées : les coins sont ceux de DWM (8 px).
+- `GlassBackdrop` (Interop) : fenêtre Win32 `WS_POPUP | WS_BORDER`, outil, non activable, transparente aux clics (`HTTRANSPARENT`), zone non cliente supprimée (`WM_NCCALCSIZE`), toujours dessinée active (`WM_NCACTIVATE`), Acrylic + mode sombre + coins DWM.
+- `GlassSurface` (App) : garde ce matériau exactement sous un élément d'une fenêtre WacUI ; suit la fenêtre (`WM_WINDOWPOSCHANGED` : déplacements, glissement du masquage automatique, ordre Z, affichage), la mise en page de l'élément, et chaque image pendant les animations d'ouverture.
+- Surfaces : TopBar (coins carrés), ses menus déroulants, l'étagère du Dock, ses menus contextuels, le panneau du Launchpad (masqué dès le début de sa fermeture). La fenêtre Réglages reste opaque pour la lecture.
+- Thème : avec le matériau, voile léger (dégradé « reflet » vers le haut) et liseré lumineux en dégradé (`Glass.Rim`), ombre dessinée par Windows ; sans (effets de transparence désactivés ou matériau indisponible, testé une fois au démarrage), les fonds quasi opaques d'avant et l'ombre WPF. Rayon des cartes aligné sur DWM (8). Les étiquettes du Dock gardent un fond opaque (`Label.Background`).
+- Mesures : CPU au repos ~0,03 %, mémoire identique à `main` dans les mêmes conditions. Vérifié dans la VM : flou sous la TopBar, le menu WacUI, le Dock et le Launchpad ; le verre du Dock suit son glissement hors de l'écran et retour ; fenêtres de verre masquées à la fermeture du Launchpad.
+- Non testé dans la VM (registre hors `HKCU\Software\WacUI`, donc pas modifié) : thème clair et effets de transparence désactivés.
+
+**Ajustements après le premier retour**
+- Plus de transparence : voile et reflet réduits environ de moitié. La teinte de l'Acrylic elle-même est fixée par Windows ; une fenêtre de verre rendue « layered » avec une opacité globale perd son flou (testé), donc pas de réglage possible de ce côté.
+- Fermeture du Launchpad saccadée (mesuré : 2 à 6 images en 250 ms, 50 à 135 ms par image) : une grande fenêtre WPF transparente rendue par le GPU est relue en mémoire à chaque image, ce qui est très lent sur le GPU virtuel. Le Launchpad est désormais rendu par le CPU (`RenderMode.SoftwareOnly`) : 16 à 34 ms par image. L'ouverture attend la première image (mise en page de la grille) avant de lancer l'animation. Un fondu par `UpdateLayeredWindow` a été écarté : WPF réinitialise l'opacité à chaque rendu.
+- Nouvelle icône du Launchpad (tuile de verre sombre, grille 3×3 en dégradé), confirmation Éteindre/Redémarrer/Se déconnecter en carte de verre avec l'icône de l'action et des boutons arrondis (l'Acrylic posé directement sur la fenêtre WPF la rendait noire), zone de notification avec un titre et des cases plus grandes.
 
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.

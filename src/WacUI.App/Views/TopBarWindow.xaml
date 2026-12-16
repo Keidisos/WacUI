@@ -289,40 +289,47 @@
                PlacementTarget="{Binding ElementName=TrayButton}"
                StaysOpen="False"
                VerticalOffset="6">
-            <Border Padding="4" Style="{StaticResource PopupCard}">
-                <ItemsControl AutomationProperties.AutomationId="TrayIcons" ItemsSource="{Binding Tray.Icons}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <!-- Five icons per row, like the Windows 11 overflow. -->
-                            <WrapPanel MaxWidth="180" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type services:TrayIconViewModel}">
-                            <Border x:Name="Cell"
-                                    Width="36"
-                                    Height="36"
-                                    Background="Transparent"
-                                    CornerRadius="6"
-                                    MouseDown="OnTrayIconMouseDown"
-                                    MouseMove="OnTrayIconMouseMove"
-                                    MouseUp="OnTrayIconMouseUp"
-                                    ToolTip="{Binding Tip}"
-                                    ToolTipService.IsEnabled="{Binding HasTip}"
-                                    Visibility="{Binding IsVisible, Converter={StaticResource Visible}}">
-                                <Image Width="16"
-                                       Height="16"
-                                       RenderOptions.BitmapScalingMode="HighQuality"
-                                       Source="{Binding Image}" />
-                            </Border>
-                            <DataTemplate.Triggers>
-                                <Trigger SourceName="Cell" Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Cell" Property="Background" Value="{DynamicResource Popup.Hover}" />
-                                </Trigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+            <Border MinWidth="176" Padding="6,6,6,6" Style="{StaticResource PopupCard}">
+                <StackPanel>
+                    <TextBlock Margin="6,2,6,6" Style="{StaticResource SectionLabel}" Text="En arrière-plan" />
+                    <ItemsControl AutomationProperties.AutomationId="TrayIcons" ItemsSource="{Binding Tray.Icons}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <!-- Five icons per row, like the Windows 11 overflow. -->
+                                <WrapPanel MaxWidth="210" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type services:TrayIconViewModel}">
+                                <Border x:Name="Cell"
+                                        Width="40"
+                                        Height="40"
+                                        Margin="1"
+                                        Background="Transparent"
+                                        BorderBrush="Transparent"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        MouseDown="OnTrayIconMouseDown"
+                                        MouseMove="OnTrayIconMouseMove"
+                                        MouseUp="OnTrayIconMouseUp"
+                                        ToolTip="{Binding Tip}"
+                                        ToolTipService.IsEnabled="{Binding HasTip}"
+                                        Visibility="{Binding IsVisible, Converter={StaticResource Visible}}">
+                                    <Image Width="16"
+                                           Height="16"
+                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                           Source="{Binding Image}" />
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <Trigger SourceName="Cell" Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Cell" Property="Background" Value="{DynamicResource Popup.Hover}" />
+                                        <Setter TargetName="Cell" Property="BorderBrush" Value="{DynamicResource Popup.Separator}" />
+                                    </Trigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </Border>
         </Popup>
 

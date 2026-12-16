@@ -95,9 +95,9 @@
     <!-- Translucent panel, the same material as the Dock shelf. -->
     <Border x:Name="Panel"
             Background="{DynamicResource Launchpad.Background}"
-            BorderBrush="{DynamicResource Popup.Border}"
+            BorderBrush="{DynamicResource Glass.Rim}"
             BorderThickness="1"
-            CornerRadius="12">
+            CornerRadius="8">
         <Border.RenderTransform>
             <TranslateTransform x:Name="PanelOffset" />
         </Border.RenderTransform>

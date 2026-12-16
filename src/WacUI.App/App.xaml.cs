@@ -75,6 +75,15 @@ public partial class App : Application
                 _host.Services.GetRequiredService<DialogService>().ShowSettings(openSettings.Split('=', 2).ElementAtOrDefault(1));
             }, DispatcherPriority.ApplicationIdle);
         }
+        if (e.Args.Contains("--open-confirm", StringComparer.OrdinalIgnoreCase))
+        {
+            // Debug: shows the confirmation asked before restarting; the answer is only logged.
+            Dispatcher.BeginInvoke(() =>
+            {
+                var confirmed = _host.Services.GetRequiredService<DialogService>().ConfirmSessionAction(WacUI.Core.Session.SessionAction.Restart);
+                _logger.LogInformation("Debug confirmation answered: {Confirmed}", confirmed);
+            }, DispatcherPriority.ApplicationIdle);
+        }
         var cycleLaunchpad = e.Args.Contains("--launchpad-cycle", StringComparer.OrdinalIgnoreCase);
         if (cycleLaunchpad || e.Args.Contains("--open-launchpad", StringComparer.OrdinalIgnoreCase))
         {

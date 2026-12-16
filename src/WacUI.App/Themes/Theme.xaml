@@ -13,6 +13,8 @@
     <SolidColorBrush x:Key="Dialog.Background" Color="#A6F3F3F3" />
     <SolidColorBrush x:Key="Popup.Background" Color="#F7F6F6F6" />
     <SolidColorBrush x:Key="Popup.Border" Color="#26000000" />
+    <SolidColorBrush x:Key="Glass.Rim" Color="#26000000" />
+    <SolidColorBrush x:Key="Label.Background" Color="#FAF6F6F6" />
     <SolidColorBrush x:Key="Popup.Foreground" Color="#E6000000" />
     <SolidColorBrush x:Key="Popup.Secondary" Color="#8C000000" />
     <SolidColorBrush x:Key="Popup.Disabled" Color="#4D000000" />
@@ -78,19 +80,17 @@
     <Style x:Key="PopupCard" TargetType="Border">
         <Setter Property="Margin" Value="12" />
         <Setter Property="Padding" Value="5" />
-        <Setter Property="CornerRadius" Value="10" />
+        <!-- 8: the radius of the Windows material under the card (Glass). -->
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Background" Value="{DynamicResource Popup.Background}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Popup.Border}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Glass.Rim}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="TextElement.FontFamily" Value="{StaticResource UiFont}" />
         <Setter Property="TextElement.FontSize" Value="13" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource Popup.Foreground}" />
         <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
-        <Setter Property="Effect">
-            <Setter.Value>
-                <DropShadowEffect BlurRadius="18" Direction="270" Opacity="0.22" ShadowDepth="4" />
-            </Setter.Value>
-        </Setter>
+        <!-- A drop shadow without the material; with it, Windows draws the shadow (ThemeManager). -->
+        <Setter Property="Effect" Value="{DynamicResource Popup.Effect}" />
     </Style>
 
     <!-- Menu entry: accent highlight on hover, optional icon (themes:MenuIcon.Glyph) and shortcut hint in Tag. -->

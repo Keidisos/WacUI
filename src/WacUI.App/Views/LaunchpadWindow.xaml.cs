@@ -1,9 +1,12 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using WacUI.Interop;
+using WacUI.Themes;
 using WacUI.ViewModels;
 
 namespace WacUI.Views;
@@ -24,8 +27,8 @@ public partial class LaunchpadWindow : Window
     private const double ScreenMargin = 12;
     private const double SlideDistance = 16;
 
-    private static readonly Duration OpenDuration = new(TimeSpan.FromMilliseconds(180));
-    private static readonly Duration CloseDuration = new(TimeSpan.FromMilliseconds(120));
+    private static readonly Duration OpenDuration = new(TimeSpan.FromMilliseconds(200));
+    private static readonly Duration CloseDuration = new(TimeSpan.FromMilliseconds(160));
 
     /// <summary>
     /// Clicking the Dock button while the panel is open first deactivates the panel (it closes),
@@ -35,13 +38,16 @@ public partial class LaunchpadWindow : Window
 
     private readonly LaunchpadViewModel _vm;
     private readonly ILogger<LaunchpadWindow> _logger;
+    private readonly GlassSurface _glass;
     private nint _hwnd;
     private bool _closing;
+    private int _openings;
     private DateTime _deactivatedAtUtc = DateTime.MinValue;
 
     public LaunchpadWindow(LaunchpadViewModel vm, ILogger<LaunchpadWindow> logger)
     {
         InitializeComponent();
+        _glass = Glass.Attach(Panel, WindowCorners.Round);
         _vm = vm;
         _logger = logger;
         DataContext = vm;
@@ -85,7 +91,11 @@ public partial class LaunchpadWindow : Window
     private void Open(MonitorDescription monitor, int anchorTop)
     {
         _closing = false;
+        // Hidden until the first frame is drawn: laying out the whole grid takes a moment, and
+        // an animation started now would skip most of its frames.
+        _glass.IsSuspended = true;
         Panel.BeginAnimation(OpacityProperty, null);
+        Panel.Opacity = 0;
         if (_hwnd == 0)
         {
             // Creates the window (SourceInitialized) without showing it, so it can be placed first.
@@ -101,9 +111,19 @@ public partial class LaunchpadWindow : Window
         SearchBox.Focus();
         Scroller.ScrollToTop();
 
-        Animate(OpacityProperty, Panel, 0, 1, OpenDuration);
-        PanelOffset.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
-            new DoubleAnimation(SlideDistance, 0, OpenDuration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        var opening = ++_openings;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (opening != _openings || !IsOpen)
+            {
+                return;
+            }
+
+            _glass.IsSuspended = false;
+            Animate(OpacityProperty, Panel, 0, 1, OpenDuration);
+            _glass.Follow(OpenDuration.TimeSpan + TimeSpan.FromMilliseconds(80)); // the panel slides up
+            Animate(TranslateTransform.YProperty, PanelOffset, SlideDistance, 0, OpenDuration);
+        }, DispatcherPriority.Background); // after the first layout and render
 
         _logger.LogDebug("Launchpad opened at {Rect} on {Monitor}", rect, monitor.DeviceName);
         _ = _vm.OpenAsync();
@@ -117,6 +137,8 @@ public partial class LaunchpadWindow : Window
         }
 
         _closing = true;
+        // The panel fades out quickly: the material goes at once rather than outliving it.
+        _glass.IsSuspended = true;
         _logger.LogDebug("Launchpad closed ({Reason})", reason);
         Animate(OpacityProperty, Panel, Panel.Opacity, 0, CloseDuration, () =>
         {
@@ -126,8 +148,7 @@ public partial class LaunchpadWindow : Window
                 _closing = false;
             }
         });
-        PanelOffset.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
-            new DoubleAnimation(0, SlideDistance / 2, CloseDuration));
+        Animate(TranslateTransform.YProperty, PanelOffset, PanelOffset.Y, SlideDistance / 2, CloseDuration);
     }
 
     /// <summary>Centred on the monitor, above the anchor (the Dock), never off screen.</summary>
@@ -149,6 +170,10 @@ public partial class LaunchpadWindow : Window
         _hwnd = new WindowInteropHelper(this).Handle;
         // Activatable (keyboard for the search) but no Alt+Tab entry.
         ShellWindowStyles.Apply(_hwnd, noActivate: false);
+        // Drawn by the CPU: a large per-pixel transparent window rendered by the GPU is copied
+        // back to memory on every frame, which made the animations drop to a few frames per
+        // second (measured: 50 to 135 ms a frame on a virtual GPU, 16 to 34 ms in software).
+        HwndSource.FromHwnd(_hwnd).CompositionTarget.RenderMode = RenderMode.SoftwareOnly;
     }
 
     private void OnKeyDown(object sender, KeyEventArgs e)
@@ -186,7 +211,7 @@ public partial class LaunchpadWindow : Window
         }
     }
 
-    private static void Animate(DependencyProperty property, UIElement element, double from, double to, Duration duration, Action? completed = null)
+    private static void Animate(DependencyProperty property, IAnimatable element, double from, double to, Duration duration, Action? completed = null)
     {
         var animation = new DoubleAnimation(from, to, duration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
         if (completed is not null)

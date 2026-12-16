@@ -39,6 +39,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
     private readonly OverlapWatcher _overlap;
     private readonly TaskbarHider _taskbar;
     private readonly ILogger<TopBarWindow> _logger;
+    private readonly GlassSurface _glass;
     private readonly Popup[] _popups;
     private nint _hwnd;
     private AppBar? _appBar;
@@ -72,12 +73,15 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
 
         SourceInitialized += OnSourceInitialized;
         Closed += OnClosed;
+        // Square: the bar spans the whole width of the screen.
+        _glass = Glass.Attach(Root, WindowCorners.Square);
 
         _popups = [MenuPopup, CalendarPopup, TrayPopup, BluetoothPopup, NetworkPopup, SoundPopup, BatteryPopup];
         foreach (var popup in _popups)
         {
             PopupKeyboard.Attach(popup);
             Motion.Attach(popup);
+            Glass.Attach(popup);
             // An open popup keeps the bar on screen; closing it may let the bar hide.
             popup.Opened += (_, _) => _autoHide?.Evaluate();
             popup.Closed += (_, _) => _autoHide?.Evaluate();
@@ -366,6 +370,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _glass.Dispose();
         _autoHide?.Stop();
         _appBar?.Unregister();
         _logger.LogInformation("{Bar} closed, AppBar space released", BarName);

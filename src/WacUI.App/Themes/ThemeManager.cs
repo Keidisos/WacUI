@@ -32,14 +32,42 @@ public sealed class ThemeManager
     private void Apply(ThemeSnapshot theme)
     {
         var dark = theme.Theme == AppTheme.Dark;
-        // No DWM backdrop: the bars are layered windows with a translucent fill (the Dock look),
-        // near-opaque when the user turned transparency effects off.
+        // Glass: the Windows Acrylic material under the bars, menus and Launchpad (Glass), with
+        // a light tint, a sheen and a bright rim drawn on top. Without it (transparency effects
+        // off, or Windows cannot draw the material): near-opaque fills, as before.
         var translucent = theme.TransparencyEnabled;
+        var glass = translucent && Glass.IsSupported;
         var resources = Application.Current.Resources;
 
-        Set(resources, "Bar.Background", dark
-            ? (translucent ? 0xB8262626u : 0xF2262626u)
-            : (translucent ? 0xB8F4F4F4u : 0xF2F4F4F4u));
+        if (glass)
+        {
+            // Dark: a faint white sheen at the top over the material; light: a milky veil.
+            // Kept faint (more transparency): Windows already tints the material. Never fully
+            // transparent: a layered window lets clicks through its fully transparent pixels.
+            Set(resources, "Bar.Background", dark ? 0x03000000u : 0x14FFFFFFu);
+            Gradient(resources, "Dock.Background", dark ? [0x14FFFFFFu, 0x03FFFFFFu] : [0x59FFFFFFu, 0x26FFFFFFu]);
+            Gradient(resources, "Popup.Background", dark ? [0x0FFFFFFFu, 0x03FFFFFFu] : [0x66FFFFFFu, 0x38FFFFFFu]);
+            Gradient(resources, "Launchpad.Background", dark ? [0x0FFFFFFFu, 0x03FFFFFFu] : [0x66FFFFFFu, 0x38FFFFFFu]);
+            // Light catching the edge: bright on top, faint on the sides, a softer glint at the bottom.
+            Gradient(resources, "Glass.Rim", dark ? [0x8CFFFFFFu, 0x1FFFFFFFu, 0x40FFFFFFu] : [0xF2FFFFFFu, 0x59FFFFFFu, 0xA6FFFFFFu]);
+            resources["Popup.Effect"] = null; // Windows draws the shadow of the material
+        }
+        else
+        {
+            Set(resources, "Bar.Background", dark
+                ? (translucent ? 0xB8262626u : 0xF2262626u)
+                : (translucent ? 0xB8F4F4F4u : 0xF2F4F4F4u));
+            Set(resources, "Dock.Background", dark
+                ? (translucent ? 0xB8262626u : 0xF2262626u)
+                : (translucent ? 0xB8F4F4F4u : 0xF2F4F4F4u));
+            Set(resources, "Popup.Background", dark ? 0xFA2B2B2Bu : 0xFAF6F6F6u);
+            Set(resources, "Launchpad.Background", dark
+                ? (translucent ? 0xF0262626u : 0xFA262626u)
+                : (translucent ? 0xF0F4F4F4u : 0xFAF4F4F4u));
+            Set(resources, "Glass.Rim", dark ? 0x33FFFFFFu : 0x26000000u);
+            resources["Popup.Effect"] = PopupShadow;
+        }
+
         Set(resources, "Bar.Foreground", dark ? 0xFFFFFFFFu : 0xE6000000u);
         Set(resources, "Bar.Hover", dark ? 0x26FFFFFFu : 0x1A000000u);
         Set(resources, "Bar.Pressed", dark ? 0x3DFFFFFFu : 0x2E000000u);
@@ -47,7 +75,8 @@ public sealed class ThemeManager
         Set(resources, "Dialog.Background", dark
             ? (translucent ? 0x8C202020u : 0xFF2B2B2Bu)
             : (translucent ? 0xA6F3F3F3u : 0xFFF6F6F6u));
-        Set(resources, "Popup.Background", dark ? 0xFA2B2B2Bu : 0xFAF6F6F6u);
+        // Small labels drawn without the material (Dock item names).
+        Set(resources, "Label.Background", dark ? 0xFA2B2B2Bu : 0xFAF6F6F6u);
         Set(resources, "Popup.Border", dark ? 0x33FFFFFFu : 0x26000000u);
         Set(resources, "Popup.Foreground", dark ? 0xFFFFFFFFu : 0xE6000000u);
         Set(resources, "Popup.Secondary", dark ? 0x99FFFFFFu : 0x8C000000u);
@@ -56,12 +85,6 @@ public sealed class ThemeManager
         Set(resources, "Popup.Hover", dark ? 0x1FFFFFFFu : 0x14000000u);
         Set(resources, "Popup.Control", dark ? 0x33FFFFFFu : 0x24000000u);
 
-        Set(resources, "Dock.Background", dark
-            ? (translucent ? 0xB8262626u : 0xF2262626u)
-            : (translucent ? 0xB8F4F4F4u : 0xF2F4F4F4u));
-        Set(resources, "Launchpad.Background", dark
-            ? (translucent ? 0xF0262626u : 0xFA262626u)
-            : (translucent ? 0xF0F4F4F4u : 0xFAF4F4F4u));
         // Windows with a lot of text (settings): opaque, for reading.
         Set(resources, "Window.Background", dark ? 0xFF242424u : 0xFFF3F3F3u);
 
@@ -69,8 +92,34 @@ public sealed class ThemeManager
         Set(resources, "Accent", accent);
         Set(resources, "Accent.Foreground", IsLight(accent) ? 0xFF000000u : 0xFFFFFFFFu);
 
-        _logger.LogDebug("Theme applied: {Theme}", theme);
+        _logger.LogDebug("Theme applied: {Theme}, glass {Glass}", theme, glass);
+        Glass.Apply(glass, dark);
         Applied?.Invoke(this, theme);
+    }
+
+    private static readonly System.Windows.Media.Effects.DropShadowEffect PopupShadow = FreezeShadow();
+
+    private static System.Windows.Media.Effects.DropShadowEffect FreezeShadow()
+    {
+        var shadow = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, Direction = 270, Opacity = 0.22, ShadowDepth = 4 };
+        shadow.Freeze();
+        return shadow;
+    }
+
+    /// <summary>Vertical gradient through <paramref name="stops"/>, evenly spaced from top to bottom.</summary>
+    private static void Gradient(ResourceDictionary resources, string key, uint[] stops)
+    {
+        var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+        for (var i = 0; i < stops.Length; i++)
+        {
+            var argb = stops[i];
+            brush.GradientStops.Add(new GradientStop(
+                Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb),
+                stops.Length == 1 ? 0 : (double)i / (stops.Length - 1)));
+        }
+
+        brush.Freeze();
+        resources[key] = brush;
     }
 
     private static void Set(ResourceDictionary resources, string key, uint argb)

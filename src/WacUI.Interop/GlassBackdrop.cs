@@ -1,0 +1,156 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
+
+namespace WacUI.Interop;
+
+/// <summary>
+/// The Windows 11 Acrylic material (documented <c>DWMWA_SYSTEMBACKDROP_TYPE</c>) under a
+/// WacUI surface. WPF layered windows (the Dock, the bars, the menus) cannot carry a DWM
+/// backdrop, so each surface gets this plain window placed just below it in the Z order,
+/// over the same rectangle: DWM blurs what is behind, the surface draws on top.
+/// <para>
+/// DWM only draws the backdrop for a window with a frame that looks active: the window has
+/// a thin border (a sizing frame would cast a heavy shadow) whose non-client area is removed
+/// (WM_NCCALCSIZE), and it answers every WM_NCACTIVATE as active, like the TopBar. It never
+/// takes focus or clicks and has no Alt+Tab entry. Create and use it on the UI thread (its
+/// messages come through the dispatcher loop).
+/// </para>
+/// </summary>
+public sealed unsafe class GlassBackdrop : IDisposable
+{
+    private const string WindowClass = "WacUI.Glass";
+    private const uint WM_MOUSEACTIVATE = 0x0021;
+    private const uint WM_NCCALCSIZE = 0x0083;
+    private const uint WM_NCHITTEST = 0x0084;
+    private const int HTTRANSPARENT = -1;
+    private const int MA_NOACTIVATE = 3;
+
+    private static readonly WNDPROC s_wndProc = WndProc;
+    private static bool s_registered;
+
+    private HWND _hwnd;
+    private PixelRect _rect;
+    private bool _shown;
+
+    public GlassBackdrop(bool dark, WindowCorners corners)
+    {
+        var instance = new HINSTANCE(PInvoke.GetModuleHandle((PCWSTR)null).Value);
+        fixed (char* className = WindowClass)
+        fixed (char* title = string.Empty)
+        {
+            if (!s_registered)
+            {
+                var windowClass = new WNDCLASSEXW
+                {
+                    cbSize = (uint)Marshal.SizeOf<WNDCLASSEXW>(),
+                    lpfnWndProc = s_wndProc,
+                    hInstance = instance,
+                    lpszClassName = className,
+                };
+                if (PInvoke.RegisterClassEx(in windowClass) == 0)
+                {
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "RegisterClassEx failed");
+                }
+
+                s_registered = true;
+            }
+
+            _hwnd = PInvoke.CreateWindowEx(
+                WINDOW_EX_STYLE.WS_EX_TOOLWINDOW | WINDOW_EX_STYLE.WS_EX_NOACTIVATE | WINDOW_EX_STYLE.WS_EX_TOPMOST,
+                className, title, WINDOW_STYLE.WS_POPUP | WINDOW_STYLE.WS_BORDER,
+                0, 0, 0, 0, HWND.Null, HMENU.Null, instance, null);
+        }
+
+        if (_hwnd.IsNull)
+        {
+            throw new Win32Exception(Marshal.GetLastWin32Error(), "CreateWindowEx failed");
+        }
+
+        Dwm.SetDarkMode(_hwnd, dark);
+        Dwm.SetCorners(_hwnd, corners);
+        Dwm.HideBorder(_hwnd); // the surface draws its own light rim
+        IsSupported = Dwm.TryEnableAcrylic(_hwnd);
+        // The client area now covers the whole window (WM_NCCALCSIZE below).
+        PInvoke.SetWindowPos(_hwnd, HWND.Null, 0, 0, 0, 0,
+            SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED | SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE |
+            SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+        ShellWindowStyles.DrawAsActive(_hwnd);
+    }
+
+    public nint Handle => _hwnd;
+
+    /// <summary>False when Windows refused the backdrop (older build): the surface should stay opaque.</summary>
+    public bool IsSupported { get; }
+
+    /// <summary>
+    /// Shows the material over <paramref name="rect"/> (physical pixels), just below
+    /// <paramref name="surface"/>. Does nothing when already there, unless <paramref name="restack"/>
+    /// (the surface moved in the Z order): cheap enough to call on every layout pass.
+    /// </summary>
+    public void Show(PixelRect rect, nint surface, bool restack)
+    {
+        if (_hwnd.IsNull || (_shown && rect == _rect && !restack))
+        {
+            return;
+        }
+
+        var flags = SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW;
+        if (_shown && rect == _rect)
+        {
+            flags |= SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE;
+        }
+
+        // Inserted after the (topmost) surface: right below it, in the topmost band.
+        PInvoke.SetWindowPos(_hwnd, new HWND(surface), rect.Left, rect.Top, rect.Width, rect.Height, flags);
+        _rect = rect;
+        _shown = true;
+    }
+
+    public void Hide()
+    {
+        if (_shown && !_hwnd.IsNull)
+        {
+            PInvoke.ShowWindow(_hwnd, SHOW_WINDOW_CMD.SW_HIDE);
+        }
+
+        _shown = false;
+    }
+
+    public void SetDark(bool dark)
+    {
+        if (!_hwnd.IsNull)
+        {
+            Dwm.SetDarkMode(_hwnd, dark);
+            ShellWindowStyles.DrawAsActive(_hwnd);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (!_hwnd.IsNull)
+        {
+            PInvoke.DestroyWindow(_hwnd);
+            _hwnd = HWND.Null;
+        }
+    }
+
+    private static LRESULT WndProc(HWND hwnd, uint msg, WPARAM wParam, LPARAM lParam)
+    {
+        switch (msg)
+        {
+            case WM_NCCALCSIZE when wParam.Value != 0:
+                return new LRESULT(0); // no frame: the backdrop covers the whole rectangle
+            case ShellWindowStyles.WM_NCACTIVATE:
+                return new LRESULT(ShellWindowStyles.HandleNcActivate(hwnd, lParam.Value)); // always "active": blurred
+            case WM_NCHITTEST:
+                return new LRESULT(HTTRANSPARENT);
+            case WM_MOUSEACTIVATE:
+                return new LRESULT(MA_NOACTIVATE);
+            default:
+                return PInvoke.DefWindowProc(hwnd, msg, wParam, lParam);
+        }
+    }
+}
