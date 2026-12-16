@@ -13,6 +13,10 @@
 | 5c | Centre de notifications | ✅ (PR #10) |
 | 5d | Disposition de la TopBar (3 zones, glisser-déposer) | ✅ (PR #11) |
 | 5e | Menu Alimentation séparé du menu W | ✅ (PR #12) |
+| 5f | Centre de contrôle | 🔄 en cours |
+| 5g | Dock : aperçu des fenêtres au survol | ⏳ |
+| 5h | Dock : badges (notifications, progression) | ⏳ |
+| 5i | Dock : piles (Téléchargements) | ⏳ |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
@@ -175,7 +179,7 @@ Demande de l'utilisateur : un vrai effet « verre » façon Apple sur le Dock, l
 - Surfaces : TopBar (coins carrés), ses menus déroulants, l'étagère du Dock, ses menus contextuels, le panneau du Launchpad (masqué dès le début de sa fermeture). La fenêtre Réglages reste opaque pour la lecture.
 - Thème : avec le matériau, voile léger (dégradé « reflet » vers le haut) et liseré lumineux en dégradé (`Glass.Rim`), ombre dessinée par Windows ; sans (effets de transparence désactivés ou matériau indisponible, testé une fois au démarrage), les fonds quasi opaques d'avant et l'ombre WPF. Rayon des cartes aligné sur DWM (8). Les étiquettes du Dock gardent un fond opaque (`Label.Background`).
 - Mesures : CPU au repos ~0,03 %, mémoire identique à `main` dans les mêmes conditions. Vérifié dans la VM : flou sous la TopBar, le menu WacUI, le Dock et le Launchpad ; le verre du Dock suit son glissement hors de l'écran et retour ; fenêtres de verre masquées à la fermeture du Launchpad.
-- Non testé dans la VM (registre hors `HKCU\Software\WacUI`, donc pas modifié) : thème clair et effets de transparence désactivés.
+- Non testé dans la VM (registre hors `HKCU\Software\WacUI`, donc pas modifié) : thème clair et effets de transparence désactivés. → Validé ensuite par l'utilisateur (16/12/2026) : thème clair et transparence désactivée fonctionnent.
 
 **Ajustements après le premier retour**
 - Plus de transparence : voile et reflet réduits environ de moitié. La teinte de l'Acrylic elle-même est fixée par Windows ; une fenêtre de verre rendue « layered » avec une opacité globale perd son flou (testé), donc pas de réglage possible de ce côté.
@@ -211,6 +215,17 @@ Demande de l'utilisateur : sortir la gestion de l'alimentation du menu W pour po
 - Son menu : Suspendre l'activité, Redémarrer…, Éteindre… (avec confirmation), Verrouiller l'écran, Se déconnecter…. Le menu W garde À propos, Réglages, Redémarrer WacUI et Quitter WacUI.
 - Correctif : `topbar.json` n'enregistre plus la propriété calculée `All`.
 - Debug : `--open-power`.
+
+## Phase 5f — Centre de contrôle
+Demande de l'utilisateur : un centre de contrôle façon macOS, qui **remplace** les icônes Wi-Fi, Bluetooth et son dans la barre (choix validé).
+
+**Réalisé**
+- Nouvel élément « Centre de contrôle » (icône à deux interrupteurs), déplaçable. Panneau : tuile réseau (bouton rond Wi-Fi s'il y a une carte, état Ethernet sinon) et Bluetooth (masqué sans adaptateur), tuile « Ne pas déranger », tuile « Mode » (mode d'alimentation), luminosité, son (curseur, muet), « À l'écoute » (pochette, titre, artiste, précédent/lecture/suivant).
+- Les tuiles ouvrent les panneaux complets existants comme pages (réseaux Wi-Fi, Bluetooth, sortie audio, mode d'alimentation), avec retour. Le mode d'alimentation est enfin accessible sans batterie (PC fixe, VM).
+- Masquer un élément : le tirer vers le bas hors de la barre (sauf le menu W) ; Réglages › Barre de menus › « Éléments affichés dans la barre » pour le réafficher. `topbar.json` passe en version 2 (zone `Hidden`) ; une disposition plus ancienne est migrée : Wi-Fi, Bluetooth et son masqués, centre de contrôle ajouté.
+- APIs documentées : luminosité par WMI (`WmiMonitorBrightness`, écran intégré d'un portable, suivi des touches de luminosité) et DDC/CI (Monitor Configuration API, écrans externes compatibles), en arrière-plan ; absente dans la VM (curseur masqué), **à tester sur le PC principal**. Média en cours : `GlobalSystemMediaTransportControlsSessionManager` (sans polling ; testé avec le Lecteur multimédia). Nouveau paquet : `System.Management` (Microsoft) pour WMI.
+- « Ne pas déranger » : pas d'API pour les autres apps (voir phase 5c), la tuile ouvre son interrupteur dans Paramètres › Notifications. Ouvrir une page des Paramètres depuis un panneau ferme désormais les menus de la barre.
+- Debug : `--open-control`.
 
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.

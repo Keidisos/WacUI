@@ -5,7 +5,7 @@ A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visua
 > **Status:** early development, phases 0 to 5 done (settings, performance, animations) glass look, notification center and a rearrangeable menu bar. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Planned features
-- **Top bar**: WacUI menu (about, settings, restart or quit WacUI), power menu (sleep, restart, shut down, lock, sign out), active application name, icons of the apps running in the background (notification area), Bluetooth, Wi-Fi/Ethernet, sound, battery and power mode, clock with a calendar popup, notification center (the Windows notifications grouped by app, with a dot for new ones).
+- **Top bar**: WacUI menu (about, settings, restart or quit WacUI), power menu (sleep, restart, shut down, lock, sign out), active application name, icons of the apps running in the background (notification area), a control center (Wi-Fi/Ethernet, Bluetooth, do not disturb, power mode, display brightness, sound and output, now playing), battery, clock with a calendar popup, notification center (the Windows notifications grouped by app, with a dot for new ones).
 - **Dock**: pinned apps (imported from the taskbar), running apps with indicators, Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
 - Glass look: the Windows 11 Acrylic material blurs what is behind the top bar, its menus, the Dock and the Launchpad, with a light rim. It follows the light/dark theme and the "Transparency effects" setting, and falls back to near-opaque surfaces when that setting is off.
 - Light/dark theme and accent colour, per-monitor DPI, a menu bar and a Dock on every monitor.
@@ -90,7 +90,7 @@ The **Launchpad** button, on the left of the Dock, opens a panel above the Dock,
 
 The **chevron** on the right of the top bar lists the icons of the apps running in the background, like the arrow of the Windows taskbar. Click, double-click and right-click work as on the taskbar.
 
-The menu bar has three zones: left, centre (centred on the screen) and right. Drag any item (press, then move) to reorder it or move it to another zone; a plain click still opens its menu. Drag an icon out of the chevron list into the bar to pin it there, and drag it down out of the bar to send it back to the list. The layout is saved in `%LOCALAPPDATA%\WacUI\topbar.json`; Settings › Menu bar › "Rétablir" restores the default one.
+The menu bar has three zones: left, centre (centred on the screen) and right. Drag any item (press, then move) to reorder it or move it to another zone; a plain click still opens its menu. Drag an icon out of the chevron list into the bar to pin it there, and drag it down out of the bar to send it back to the list. The layout is saved in `%LOCALAPPDATA%\WacUI\topbar.json`; Settings › Menu bar › "Rétablir" restores the default one. Drag an item down out of the bar to hide it (all but the WacUI menu); Settings › Menu bar lists the items and shows them again. By default the control center replaces the separate Wi-Fi, Bluetooth and sound icons.
 
 Overlap mode (the default): each bar stays on screen while no window overlaps it, slides away when one does (a maximised window, or one dragged over it), and comes back while the pointer rests on its screen edge: the top edge for the menu bar, the bottom edge under the Dock. The two bars work independently.
 
