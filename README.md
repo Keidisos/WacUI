@@ -6,7 +6,7 @@ A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visua
 
 ## Planned features
 - **Top bar**: WacUI menu (about, settings, restart or quit WacUI), power menu (sleep, restart, shut down, lock, sign out), active application name, icons of the apps running in the background (notification area), a control center (Wi-Fi/Ethernet, Bluetooth, do not disturb, power mode, display brightness, sound and output, now playing), battery, clock with a calendar popup, notification center (the Windows notifications grouped by app, with a dot for new ones).
-- **Dock**: pinned apps (imported from the taskbar), running apps with indicators, live window previews on hover, Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
+- **Dock**: pinned apps (imported from the taskbar), running apps with indicators, live window previews on hover, badges (notifications, progress, overlay icons), Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
 - Glass look: the Windows 11 Acrylic material blurs what is behind the top bar, its menus, the Dock and the Launchpad, with a light rim. It follows the light/dark theme and the "Transparency effects" setting, and falls back to near-opaque surfaces when that setting is off.
 - Light/dark theme and accent colour, per-monitor DPI, a menu bar and a Dock on every monitor.
 
@@ -34,6 +34,7 @@ powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -Stop           # sto
 powershell -ExecutionPolicy Bypass -File tools/screenshot.ps1 [path]       # full-screen PNG, default .\artifacts\screen.png
 powershell -ExecutionPolicy Bypass -File tools/perf.ps1 [-Seconds 30]      # CPU, memory, handles and GDI/USER objects of WacUI (average and peak)
 powershell -ExecutionPolicy Bypass -File tools/send-test-notification.ps1 -Count 3   # test notifications for the notification center
+powershell -ExecutionPolicy Bypass -File tools/send-test-progress.ps1               # a window with a taskbar progress bar and overlay icon (Dock badges)
 ```
 
 Logs are written to `%LOCALAPPDATA%\WacUI\logs` (one file per day, 7 days kept).
@@ -77,7 +78,8 @@ Open **Settings…** from the WacUI menu (the W logo): every option below is the
     "MagnifiedSize": 64,     // DIP, size of the icon under the pointer
     "AutoHide": true,        // overlap mode (see below); false reserves the Dock's space
     "AllMonitors": true,     // a Dock on every monitor; false: primary monitor only
-    "WindowPreviews": true   // live window previews while the pointer rests on a running app
+    "WindowPreviews": true,  // live window previews while the pointer rests on a running app
+    "Badges": true           // notification count, taskbar progress and overlay icons on app icons
   },
   "Taskbar": {
     "HideWindowsTaskbar": true  // hide the Windows taskbar while WacUI runs
@@ -91,13 +93,15 @@ The **Launchpad** button, on the left of the Dock, opens a panel above the Dock,
 
 The **chevron** on the right of the top bar lists the icons of the apps running in the background, like the arrow of the Windows taskbar. Click, double-click and right-click work as on the taskbar.
 
-The menu bar has three zones: left, centre (centred on the screen) and right. Drag any item (press, then move) to reorder it or move it to another zone; a plain click still opens its menu. Drag an icon out of the chevron list into the bar to pin it there, and drag it down out of the bar to send it back to the list. The layout is saved in `%LOCALAPPDATA%\WacUI\topbar.json`; Settings › Menu bar › "Rétablir" restores the default one. Drag an item down out of the bar to hide it (all but the WacUI menu); Settings › Menu bar lists the items and shows them again. By default the control center replaces the separate Wi-Fi, Bluetooth and sound icons.
+The menu bar has three zones: left, centre (centred on the screen) and right. Drag any item (press, then move) to reorder it or move it to another zone; a plain click still opens its menu. Drag an icon out of the chevron list into the bar to pin it there, and drag it down out of the bar to send it back to the list. The layout is saved in `%LOCALAPPDATA%\WacUI\topbar.json`; Settings › Menu bar › "Rétablir" restores the default one. Drag an item down out of the bar to hide it (all but the WacUI menu); Settings › Menu bar lists the items and shows them again. By default the control center replaces the separate Wi-Fi, Bluetooth and sound icons. Right-click empty space of the bar to open Task Manager.
 
 Overlap mode (the default): each bar stays on screen while no window overlaps it, slides away when one does (a maximised window, or one dragged over it), and comes back while the pointer rests on its screen edge: the top edge for the menu bar, the bottom edge under the Dock. The two bars work independently.
 
 The Dock content lives in `%LOCALAPPDATA%\WacUI\dock.json`. It is filled once from the apps pinned to the Windows taskbar, then managed from the Dock: drag icons to reorder them, drag one off the Dock to remove it, drop an `.exe` or `.lnk` on it to add one, or use the right-click menu. Running apps can be dragged into place too, which keeps them in the Dock.
 
 Rest the pointer on a running app to see live previews of its windows above its icon (DWM thumbnails, the ones the taskbar uses; minimised windows show their last picture). Click a preview to bring that window forward, or its × to close it. Settings › Dock › "Aperçu des fenêtres au survol" turns them off.
+
+App icons carry **badges**: the number of the app's notifications waiting in the notification center (top right, read every 15 s and when the panel opens), the progress bar its taskbar button shows (downloads, copies; yellow when paused, red on error) and its overlay icon (bottom right). Windows only tells the taskbar about progress and overlay icons, through an undocumented channel: an app's ITaskbarList3 sends them to the window named by the `TaskbandHWND` property of the first `Shell_TrayWnd`. WacUI's notification-area window names one of WacUI's own, which reads them and passes every call on to Explorer's taskbar; Explorer's windows are never changed, and when WacUI stops the apps simply reach Explorer again. Progress badges therefore need the notification area (TopBar.NotificationArea). Badges apply to every app in the Dock, pinned or only running. When a new notification arrives, its app's icon bounces and a hidden Dock shows itself for the bounce (not in Do Not Disturb); WacUI notices the toast at once, when the shell's "new notification" window is uncloaked (`EVENT_OBJECT_UNCLOAKED`), rather than at the next 15 s read. Progress never reveals the Dock. Settings › Dock › "Pastilles sur les icônes" turns badges off.
 
 Debug builds accept `--simulate-crash=ui` or `--simulate-crash=thread` to check that the crash handlers log the error and restore the taskbar:
 ```powershell

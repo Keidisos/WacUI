@@ -24,8 +24,8 @@ public enum SettingsChange
     /// <summary>Hiding of the Windows taskbar.</summary>
     Taskbar = 1 << 4,
 
-    /// <summary>Dock window previews turned on or off: read live, nothing to rebuild.</summary>
-    DockPreviews = 1 << 5,
+    /// <summary>Dock options read live (window previews, badges): nothing to rebuild.</summary>
+    DockLive = 1 << 5,
 }
 
 public static class SettingsChanges
@@ -54,9 +54,9 @@ public static class SettingsChanges
             change |= SettingsChange.NotificationArea;
         }
 
-        if (before.Dock.WindowPreviews != after.Dock.WindowPreviews)
+        if (before.Dock.WindowPreviews != after.Dock.WindowPreviews || before.Dock.Badges != after.Dock.Badges)
         {
-            change |= SettingsChange.DockPreviews;
+            change |= SettingsChange.DockLive;
         }
 
         if (!Same(WithoutLiveValues(before.Dock), WithoutLiveValues(after.Dock)))
@@ -90,6 +90,7 @@ public static class SettingsChanges
         var copy = new DockSettings();
         CopyValues(dock, copy);
         copy.WindowPreviews = true;
+        copy.Badges = true;
         return copy;
     }
 

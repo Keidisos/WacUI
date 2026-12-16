@@ -28,6 +28,16 @@ public static unsafe class ShellItems
 
     private const uint SlgpRawPath = 0x4; // SLGP_RAWPATH: keep environment variables, expanded below
 
+    /// <summary>Path of a known folder (FOLDERID_*), or null if there is none on this PC.</summary>
+    public static string? KnownFolderPath(Guid id)
+    {
+        var result = PInvoke.SHGetKnownFolderPath(in id, KNOWN_FOLDER_FLAG.KF_FLAG_DEFAULT, null, out var path);
+        using (path)
+        {
+            return result.Succeeded && !path.IsInvalid ? Marshal.PtrToStringUni(path.DangerousGetHandle()) : null;
+        }
+    }
+
     public static ShellImage? TryGetImage(string parsingName, int sizePx)
     {
         IShellItemImageFactory? factory = null;

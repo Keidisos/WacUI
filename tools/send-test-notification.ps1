@@ -16,21 +16,28 @@
 .PARAMETER Text
     Text of the notifications.
 
+.PARAMETER AppId
+    AppUserModelID to send them as (default: Windows PowerShell). To see the Dock's badge on an
+    app that is in the Dock, use its ID, e.g. MSEdge for Microsoft Edge.
+
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools/send-test-notification.ps1 -Count 3
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File tools/send-test-notification.ps1 -Count 2 -AppId MSEdge
 #>
 param(
     [int]$Count = 1,
     [string]$Title = 'Notification de test',
-    [string]$Text = 'Envoyée par tools/send-test-notification.ps1 pour essayer le centre de notifications de WacUI.'
+    [string]$Text = 'Envoyée par tools/send-test-notification.ps1 pour essayer le centre de notifications de WacUI.',
+    # AppUserModelID of the Windows PowerShell Start menu shortcut, present on every Windows.
+    [string]$AppId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
 )
 
 $ErrorActionPreference = 'Stop'
 $null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
 $null = [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
 
-# AppUserModelID of the Windows PowerShell Start menu shortcut, present on every Windows.
-$appId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
 $notifier = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId)
 
 for ($i = 1; $i -le $Count; $i++) {

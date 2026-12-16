@@ -75,6 +75,9 @@ public sealed class DockSettings
 
     /// <summary>Show live previews of an app's windows while the pointer rests on its icon.</summary>
     public bool WindowPreviews { get; set; } = true;
+
+    /// <summary>Badges on app icons: notification count, taskbar progress and overlay icons.</summary>
+    public bool Badges { get; set; } = true;
 }
 
 public sealed class TaskbarSettings

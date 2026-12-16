@@ -39,6 +39,7 @@ public sealed partial class NotificationAreaService : ObservableObject, IDisposa
     private readonly TopBarSettings _settings;
     private readonly TopBarLayoutService _layout;
     private readonly ILogger<NotificationAreaService> _logger;
+    private readonly TaskbarButtonsService _buttons;
     private TrayIconStore _store = new();
     private readonly Dictionary<long, TrayIconViewModel> _bySerial = [];
     private Dispatcher? _dispatcher;
@@ -49,8 +50,9 @@ public sealed partial class NotificationAreaService : ObservableObject, IDisposa
     [ObservableProperty]
     private bool _hasIcons;
 
-    public NotificationAreaService(AppSettings settings, TopBarLayoutService layout, ILogger<NotificationAreaService> logger)
+    public NotificationAreaService(AppSettings settings, TopBarLayoutService layout, TaskbarButtonsService buttons, ILogger<NotificationAreaService> logger)
     {
+        _buttons = buttons;
         _settings = settings.TopBar;
         _layout = layout;
         // Icons pinned to the bar leave the list behind the chevron.
@@ -87,7 +89,7 @@ public sealed partial class NotificationAreaService : ObservableObject, IDisposa
 
         _dispatcher = Dispatcher.CurrentDispatcher;
         _store = new TrayIconStore();
-        var host = new NotifyAreaHost(OnTrayData, OnHostLog);
+        var host = new NotifyAreaHost(OnTrayData, OnHostLog, _buttons.Receive);
         host.Tick += OnTick;
         host.IconsLost += OnIconsLost;
         try

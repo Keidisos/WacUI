@@ -18,6 +18,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
     private readonly ISessionActions _sessionActions;
     private readonly DialogService _dialogs;
     private readonly AppLifetime _lifetime;
+    private readonly AppLauncher _launcher;
     private readonly ILogger<TopBarViewModel> _logger;
     private readonly Action _unsubscribe;
 
@@ -58,6 +59,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         NotificationsViewModel notifications,
         ControlCenterViewModel controlCenter,
         SettingsLauncher settingsLauncher,
+        AppLauncher launcher,
         ILogger<TopBarViewModel> logger)
     {
         _clock = clock;
@@ -66,6 +68,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         _sessionActions = sessionActions;
         _dialogs = dialogs;
         _lifetime = lifetime;
+        _launcher = launcher;
         _logger = logger;
         Calendar = calendar;
         Bluetooth = bluetooth;
@@ -278,6 +281,13 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
         IsMenuOpen = false;
         _dialogs.ShowSettings();
     }
+
+    /// <summary>
+    /// From the bar's context menu. Task Manager asks for elevation itself when Windows wants
+    /// it; WacUI stays unelevated, and a cancelled prompt is only logged.
+    /// </summary>
+    [RelayCommand]
+    private void OpenTaskManager() => _launcher.Open("taskmgr.exe");
 
     [RelayCommand]
     private void RestartWacUI()

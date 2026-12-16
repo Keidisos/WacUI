@@ -68,6 +68,11 @@ public sealed class SettingsService(
             dock.ApplySettings();
         }
 
+        if (change.HasFlag(SettingsChange.DockLive))
+        {
+            dock.UpdateBadges();
+        }
+
         if (change.HasFlag(SettingsChange.TopBars) || change.HasFlag(SettingsChange.Docks))
         {
             // Window moves and cursor moves are only followed while a bar uses overlap mode.

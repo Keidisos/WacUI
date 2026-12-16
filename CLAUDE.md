@@ -75,3 +75,4 @@ docs/
   - Menu sans risque (verrouiller, veille, redémarrer… seulement journalisés) : `powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -AppArgs '--dry-run-session'`
   - Crash simulé (Debug uniquement) : `powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -AppArgs '--simulate-crash=ui'` (ou `thread`)
   - Notifications de test : `powershell -ExecutionPolicy Bypass -File tools/send-test-notification.ps1 -Count 3`
+  - Progression et icône de superposition de test (pastilles du Dock) : `powershell -ExecutionPolicy Bypass -File tools/send-test-progress.ps1`
