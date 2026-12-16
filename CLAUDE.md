@@ -74,3 +74,4 @@ docs/
   - Installeur : `dotnet publish …` puis `& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\WacUI.iss` (installation utilisateur sur la VM ; sinon `C:\Program Files (x86)\Inno Setup 6\ISCC.exe`)
   - Menu sans risque (verrouiller, veille, redémarrer… seulement journalisés) : `powershell -File tools/run-dev.ps1 -AppArgs '--dry-run-session'`
   - Crash simulé (Debug uniquement) : `powershell -File tools/run-dev.ps1 -AppArgs '--simulate-crash=ui'` (ou `thread`)
+  - Notifications de test : `powershell -File tools/send-test-notification.ps1 -Count 3`

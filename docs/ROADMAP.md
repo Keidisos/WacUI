@@ -188,7 +188,9 @@ Demande de l'utilisateur : un accès aux notifications Windows depuis la TopBar.
 - `NotificationText` (Core, testé) : titre et texte, regroupement par application (la plus récente en premier), heures relatives (« À l'instant », « Il y a 5 min », l'heure, « Hier », le jour, la date), détection des nouvelles.
 - Panneau : notifications groupées par application (icône, nom), cartes avec titre, texte (3 lignes), heure ; clic = ouvre l'application et retire la notification (comme Windows) ; croix au survol, croix par application, « Tout effacer », lien vers les paramètres de notification ; état vide et accès refusé. Point (couleur d'accent) sur la cloche pour les notifications arrivées depuis la dernière ouverture.
 - Limite : les boutons d'action propres à une notification (Répondre, Archiver…) ne sont pas accessibles par cette API.
-- Debug : `--open-notifications`.
+- Activer ou désactiver : aucune API documentée (« Ne pas déranger » passe par `FocusSessionManager`, réservé aux apps autorisées par Microsoft). Testé avec l'accord de l'utilisateur : la valeur `HKCU\…\PushNotifications\ToastEnabled` à 0 n'a aucun effet immédiat (la bannière apparaît quand même ; l'app Paramètres prévient Windows par un mécanisme interne non documenté, WNF), valeur supprimée ensuite. Choix : une ligne en haut du panneau ouvre Paramètres › Notifications.
+- Bannières : Windows affiche lui-même la bannière d'une nouvelle notification (en bas à droite, même barre des tâches masquée) ; WacUI n'en ajoute pas.
+- Debug : `--open-notifications` ; `tools/send-test-notification.ps1 [-Count 3]` envoie des notifications de test (au nom de Windows PowerShell).
 
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.
