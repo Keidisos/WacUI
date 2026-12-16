@@ -58,6 +58,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
     private FrameworkElement? _trayDragCell;
     private Point _trayPressPoint;
     private bool _trayDragging;
+    private bool _menuOpen;
 
     public TopBarWindow(
         TopBarViewModel viewModel,
@@ -96,6 +97,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
         }
 
         MouseLeave += (_, _) => _autoHide?.Evaluate();
+        Root.MouseRightButtonUp += OnBarRightClick;
 
         _arranger = new TopBarArranger(
             Root,
@@ -148,7 +150,7 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
 
     PixelRect IAutoHideSurface.EdgeZone => new(_monitor.Left, _monitor.Top, _monitor.Right, _monitor.Top + RevealEdgePixels);
 
-    bool IAutoHideSurface.IsBusy => _popups.Any(p => p.IsOpen) || _arranger.IsDragging;
+    bool IAutoHideSurface.IsBusy => _popups.Any(p => p.IsOpen) || _arranger.IsDragging || _menuOpen;
 
     void IAutoHideSurface.ApplyHideProgress(double progress) =>
         ShellWindowStyles.PlaceTopmost(_hwnd, ShownRect.Offset(0, -(int)Math.Round(progress * _thickness)));
@@ -182,9 +184,10 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
         var openNotifications = args.Contains("--open-notifications", StringComparer.OrdinalIgnoreCase);
         var openPower = args.Contains("--open-power", StringComparer.OrdinalIgnoreCase);
         var openControl = args.Contains("--open-control", StringComparer.OrdinalIgnoreCase);
-        if (IsPrimaryBar && (openTray || openNotifications || openPower || openControl || args.Contains("--open-menu", StringComparer.OrdinalIgnoreCase)))
+        var openBarMenu = args.Contains("--open-bar-menu", StringComparer.OrdinalIgnoreCase);
+        if (IsPrimaryBar && (openTray || openNotifications || openPower || openControl || openBarMenu || args.Contains("--open-menu", StringComparer.OrdinalIgnoreCase)))
         {
-            // Debug: opens the notification area (once the apps have sent their icons), the notifications, the power menu, the control centre or the WacUI menu.
+            // Debug: opens the notification area (once the apps have sent their icons), the notifications, the power menu, the control centre, the bar's context menu (at the pointer) or the WacUI menu.
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
             timer.Tick += (_, _) =>
             {
@@ -204,6 +207,10 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
                 else if (openControl)
                 {
                     _viewModel.ControlCenter.IsOpen = true;
+                }
+                else if (openBarMenu)
+                {
+                    OpenBarMenu();
                 }
                 else
                 {
@@ -374,6 +381,76 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
         var left = ShownRect.Left + (int)Math.Round(origin.X * scale);
         var width = (int)Math.Round((TrayButton.IsVisible ? anchor.ActualWidth : 0) * scale);
         _viewModel.Tray.SetIconAnchor(new PixelRect(left, ShownRect.Top, left + Math.Max(width, 1), ShownRect.Bottom));
+    }
+
+    // ----- Context menu of the bar -----
+
+    /// <summary>
+    /// Right-click on empty bar space: a short menu with Task Manager. Items keep their own
+    /// right-click (tray icons), and clicks inside a drop-down never get here.
+    /// </summary>
+    private void OnBarRightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_menuOpen || _arranger.IsDragging || !IsEmptyBarSpace(e.OriginalSource as DependencyObject))
+        {
+            return;
+        }
+
+        OpenBarMenu();
+        e.Handled = true;
+    }
+
+    private void OpenBarMenu()
+    {
+        _viewModel.CloseAllPopups();
+        var menu = new ContextMenu { Placement = PlacementMode.MousePoint };
+        Glass.Attach(menu);
+        var taskManager = new MenuItem { Header = "Gestionnaire des tâches" };
+        taskManager.Click += (_, _) => _viewModel.OpenTaskManagerCommand.Execute(null);
+        menu.Items.Add(taskManager);
+
+        // As in the Dock: the bar never activates, so bring it to the foreground first (allowed
+        // right after a click on it) for the menu to capture the mouse and close on a click
+        // elsewhere; give the keyboard back to the previous app afterwards.
+        var previous = WindowInfo.GetForegroundWindow();
+        WindowInfo.TryActivate(_hwnd);
+        menu.Closed += (_, _) =>
+        {
+            _menuOpen = false;
+            if (WindowInfo.GetForegroundWindow() == _hwnd && previous != 0 && TopLevelWindows.Exists(previous))
+            {
+                WindowInfo.TryActivate(previous);
+            }
+
+            _autoHide?.Evaluate();
+        };
+        menu.Opened += (_, _) => Motion.Appear(menu, -Motion.Slide); // drops from the bar
+        _menuOpen = true;
+        menu.IsOpen = true;
+        _logger.LogDebug("{Bar}: context menu opened", BarName);
+    }
+
+    /// <summary>
+    /// True for the bar's background and its zones, false for an item of a zone and for
+    /// anything outside the bar's own visual tree (drop-down contents route their events
+    /// through the bar too).
+    /// </summary>
+    private bool IsEmptyBarSpace(DependencyObject? source)
+    {
+        for (var node = source; node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node == Root)
+            {
+                return true;
+            }
+
+            if (VisualTreeHelper.GetParent(node) is { } parent && (parent == LeftZone || parent == CenterZone || parent == RightZone))
+            {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     private void OnTrayIconMouseDown(object sender, MouseButtonEventArgs e)

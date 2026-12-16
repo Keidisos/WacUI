@@ -248,6 +248,7 @@ Choix de l'utilisateur : « Notifications + progression », en acceptant la voie
 - Les pastilles valent pour toutes les apps du Dock, épinglées ou simplement ouvertes.
 - À l'arrivée d'une notification, l'icône de l'app rebondit et le Dock s'affiche le temps du rebond, même s'il est masqué (sauf en mode « Ne pas déranger » ou si les pastilles sont désactivées). La progression, elle, n'affiche pas le Dock. Le toast est repéré tout de suite : la fenêtre « Nouvelle notification » de `ShellExperienceHost.exe` est démasquée (`EVENT_OBJECT_UNCLOAKED`, WinEvent documenté), et WacUI relit alors la liste 400 ms plus tard au lieu d'attendre le relevé des 15 s.
 - Réglages › Dock › « Pastilles sur les icônes » (activé par défaut), appliqué sans reconstruire le Dock.
+- En plus, à la demande de l'utilisateur : clic droit sur un espace vide de la TopBar → menu « Gestionnaire des tâches » (`taskmgr.exe` lancé par ShellExecute ; Windows l'élève lui-même si besoin, WacUI reste sans droits admin).
 - Outil de test : `tools/send-test-progress.ps1` (fenêtre avec progression normale, en pause, en erreur, indéterminée et icône de superposition). Vérifié dans la VM, ainsi que la pastille « 3 » avec `send-test-notification.ps1 -Count 3` et une fenêtre PowerShell ouverte.
 
 ## Phase 6 — Livraison
