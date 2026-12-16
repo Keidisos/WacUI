@@ -401,6 +401,7 @@
     </Style>
 
     <Style x:Key="VolumeSlider" TargetType="Slider">
+        <Setter Property="themes:SliderDrag.IsEnabled" Value="True" />
         <Setter Property="Minimum" Value="0" />
         <Setter Property="Maximum" Value="100" />
         <Setter Property="SmallChange" Value="2" />
