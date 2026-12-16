@@ -14,7 +14,7 @@
 | 5d | Disposition de la TopBar (3 zones, glisser-déposer) | ✅ (PR #11) |
 | 5e | Menu Alimentation séparé du menu W | ✅ (PR #12) |
 | 5f | Centre de contrôle | ✅ (PR #13) |
-| 5g | Dock : aperçu des fenêtres au survol | ⏳ |
+| 5g | Dock : aperçu des fenêtres au survol | 🔄 PR en attente de validation |
 | 5h | Dock : badges (notifications, progression) | ⏳ |
 | 5i | Dock : piles (Téléchargements) | ⏳ |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
@@ -227,6 +227,16 @@ Demande de l'utilisateur : un centre de contrôle façon macOS, qui **remplace**
 - « Ne pas déranger » : l'API documentée `SHQueryUserNotificationState` ne voit pas ce mode (testé : « accepte les notifications » même actif). Choix de l'utilisateur : lecture seule de l'état WNF non documenté `WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED` (ntdll, 0 = désactivé, 1 = actif, vérifié dans les deux sens) avec abonnement aux changements ; la tuile passe en couleur d'accent en direct, le clic ouvre toujours Paramètres › Notifications pour basculer. En cas d'échec (format changé), la tuile reste « Désactivé ». Ouvrir une page des Paramètres depuis un panneau ferme désormais les menus de la barre.
 - Curseurs (son, luminosité, tailles du Dock) : appuyer n'importe où puis glisser fait suivre le curseur (`SliderDrag`), plus seulement un saut au point cliqué.
 - Debug : `--open-control` ; `--fake-providers` simule aussi la luminosité et un lecteur « À l'écoute » (3 morceaux avec pochette, lecture/pause, précédent/suivant), en plus de la batterie, du Wi-Fi et du Bluetooth.
+
+## Phase 5g — Dock : aperçu des fenêtres au survol
+Choix de l'utilisateur : aperçu « au survol ».
+
+**Réalisé**
+- Laisser le pointeur 450 ms sur une app ouverte affiche, au-dessus de son icône, une carte en verre avec une miniature en direct de chacune de ses fenêtres (titre, icône, bouton ×). API documentée : miniatures DWM (`DwmRegisterThumbnail`, celles de la barre des tâches) ; une fenêtre réduite montre sa dernière image (vérifié dans la VM).
+- Passer sur une autre app ouverte change l'aperçu aussitôt ; il se ferme 350 ms après avoir quitté l'icône et la carte. Clic sur une miniature : la fenêtre passe au premier plan ; × : demande de fermeture (l'app peut proposer d'enregistrer). Fenêtres ouvertes ou fermées pendant l'aperçu : la carte suit.
+- Un clic, un glisser ou le menu clic droit ferment l'aperçu ; le Dock ne se masque pas tant qu'il est ouvert.
+- Réglages › Dock › « Aperçu des fenêtres au survol » (activé par défaut), appliqué sans reconstruire le Dock.
+- Debug : `--open-preview[=nom]`.
 
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.

@@ -23,6 +23,9 @@ public enum SettingsChange
 
     /// <summary>Hiding of the Windows taskbar.</summary>
     Taskbar = 1 << 4,
+
+    /// <summary>Dock window previews turned on or off: read live, nothing to rebuild.</summary>
+    DockPreviews = 1 << 5,
 }
 
 public static class SettingsChanges
@@ -51,7 +54,12 @@ public static class SettingsChanges
             change |= SettingsChange.NotificationArea;
         }
 
-        if (!Same(before.Dock, after.Dock))
+        if (before.Dock.WindowPreviews != after.Dock.WindowPreviews)
+        {
+            change |= SettingsChange.DockPreviews;
+        }
+
+        if (!Same(WithoutLiveValues(before.Dock), WithoutLiveValues(after.Dock)))
         {
             change |= SettingsChange.Docks;
         }
@@ -74,6 +82,15 @@ public static class SettingsChanges
         CopyValues(source.TopBar, target.TopBar);
         CopyValues(source.Dock, target.Dock);
         CopyValues(source.Taskbar, target.Taskbar);
+    }
+
+    /// <summary>The Dock values that need a rebuild (those read live left out).</summary>
+    private static DockSettings WithoutLiveValues(DockSettings dock)
+    {
+        var copy = new DockSettings();
+        CopyValues(dock, copy);
+        copy.WindowPreviews = true;
+        return copy;
     }
 
     private static bool Same<T>(T a, T b) =>

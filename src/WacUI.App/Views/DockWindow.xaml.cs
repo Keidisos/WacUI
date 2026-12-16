@@ -58,6 +58,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     private readonly LaunchpadWindow _launchpad;
     private readonly ILogger<DockWindow> _logger;
     private readonly GlassSurface _glass;
+    private readonly DockPreview _preview;
     private nint _hwnd;
     private AppBar? _appBar;
     private AutoHideController? _autoHide;
@@ -99,6 +100,9 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         Closed += OnClosed;
         _glass = Glass.Attach(Shelf, WindowCorners.Round);
         MouseLeave += (_, _) => _autoHide?.Evaluate();
+        _preview = new DockPreview(Root, () => _settings.WindowPreviews, () => _monitor.Width / _scale, logger);
+        _preview.Opened += (_, _) => HideLabel();
+        _preview.Closed += (_, _) => _autoHide?.Evaluate();
 
         ItemsHost.PreviewMouseLeftButtonDown += OnItemMouseDown;
         ItemsHost.PreviewMouseMove += OnItemMouseMove;
@@ -169,6 +173,26 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         PlaceWindow();
         _autoHide?.Start();
         _readyAt = DateTime.UtcNow;
+#if DEBUG
+        // Debug: shows the window previews of a running app (--open-preview[=part of its name]).
+        if (_target?.IsPrimary == true
+            && Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--open-preview", StringComparison.OrdinalIgnoreCase)) is { } openPreview)
+        {
+            var name = openPreview.Contains('=') ? openPreview[(openPreview.IndexOf('=') + 1)..] : string.Empty;
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                var app = _vm.Items.OfType<DockAppItemViewModel>()
+                    .FirstOrDefault(a => a.IsRunning && a.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
+                if (app is not null && ItemsHost.ItemContainerGenerator.ContainerFromItem(app) is UIElement container)
+                {
+                    UpdatePreview(container);
+                }
+            };
+            timer.Start();
+        }
+#endif
 
         _logger.LogInformation(
             "{Bar} ready ({Size} DIP icons, magnification {Magnification}, {Mode}, {Icons} px icons, render tier {Tier})",
@@ -344,6 +368,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _preview.Close();
         _glass.Dispose();
         _vm.Items.CollectionChanged -= OnItemsChanged;
         _vm.ReleaseIconPixels(this);
@@ -362,7 +387,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
 
     PixelRect IAutoHideSurface.EdgeZone => new(_shown.Left, _monitor.Bottom - Math.Max(2, Px(RevealEdgeDip)), _shown.Right, _monitor.Bottom);
 
-    bool IAutoHideSurface.IsBusy => _dragged is not null || _menuOpen;
+    bool IAutoHideSurface.IsBusy => _dragged is not null || _menuOpen || _preview.IsOpen;
 
     void IAutoHideSurface.ApplyHideProgress(double progress) =>
         ShellWindowStyles.PlaceTopmost(_hwnd, _shown.Offset(0, (int)Math.Round(progress * (_monitor.Bottom - _shown.Top))));
@@ -381,6 +406,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     {
         Magnify(0);
         HideLabel();
+        _preview.Leave();
     }
 
     private void OnDockMouseMove(object sender, MouseEventArgs e)
@@ -392,6 +418,28 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
 
         Panel.PointerX = e.GetPosition(Panel).X - (Panel.ActualWidth / 2);
         UpdateLabel(e.OriginalSource as DependencyObject);
+        UpdatePreview(e.OriginalSource as DependencyObject);
+    }
+
+    /// <summary>Window previews of the running app under the pointer, above the magnified icons.</summary>
+    private void UpdatePreview(DependencyObject? source)
+    {
+        if (_menuOpen || _pressed is not null)
+        {
+            return;
+        }
+
+        var (item, container) = ItemAt(source);
+        var anchor = default(Point);
+        if (container is not null)
+        {
+            var center = container.TranslatePoint(new Point(container.ActualWidth / 2, 0), Root).X;
+            var shelfTop = Shelf.TranslatePoint(new Point(0, 0), Root).Y;
+            // The card ends just above the magnified icons.
+            anchor = new Point(center, shelfTop - (_vm.MagnifiedSize - _vm.IconSize));
+        }
+
+        _preview.Hover(item, anchor);
     }
 
     private void Magnify(double to)
@@ -419,7 +467,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     private void UpdateLabel(DependencyObject? source)
     {
         var (item, container) = ItemAt(source);
-        if (item is null or DockSeparatorViewModel || container is null)
+        if (item is null or DockSeparatorViewModel || container is null || _preview.IsOpen)
         {
             HideLabel();
             return;
@@ -443,6 +491,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
     {
         _pressed = ItemAt(e.OriginalSource as DependencyObject).Item;
         _pressPoint = e.GetPosition(this);
+        _preview.Close(suppress: true);
         if (_pressed is DockAppItemViewModel)
         {
             // Keep the moves coming when the pointer leaves the icon (transparent pixels let the
@@ -507,6 +556,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         }
 
         HideLabel();
+        _preview.Close(suppress: true);
         menu.PlacementTarget = container;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
         menu.VerticalOffset = -6;
