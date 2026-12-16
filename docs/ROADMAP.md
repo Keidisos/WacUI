@@ -15,7 +15,7 @@
 | 5e | Menu Alimentation séparé du menu W | ✅ (PR #12) |
 | 5f | Centre de contrôle | ✅ (PR #13) |
 | 5g | Dock : aperçu des fenêtres au survol | ✅ (PR #14) |
-| 5h | Dock : badges (notifications, progression) | ⏳ |
+| 5h | Dock : badges (notifications, progression) | 🔄 PR en attente de validation |
 | 5i | Dock : piles (Téléchargements) | ⏳ |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
@@ -237,6 +237,16 @@ Choix de l'utilisateur : aperçu « au survol ».
 - Un clic, un glisser ou le menu clic droit ferment l'aperçu ; le Dock ne se masque pas tant qu'il est ouvert.
 - Réglages › Dock › « Aperçu des fenêtres au survol » (activé par défaut), appliqué sans reconstruire le Dock.
 - Debug : `--open-preview[=nom]`.
+
+## Phase 5h — Dock : pastilles (notifications, progression)
+Choix de l'utilisateur : « Notifications + progression », en acceptant la voie non documentée pour la progression.
+
+**Réalisé**
+- Pastille rouge en haut à droite de l'icône : nombre de notifications de l'app dans le centre de notifications (`UserNotificationListener`, documenté ; relu toutes les 15 s et à l'ouverture du panneau). Rattachement par AUMID, ou par exécutable pour les apps de bureau connues par le chemin de leur raccourci (`{FOLDERID}\…\app.exe`, résolu par `SHGetKnownFolderPath`).
+- Barre de progression en bas de l'icône (téléchargements, copies…), jaune en pause, rouge en erreur, balayage si indéterminée ; icône de superposition en bas à droite (état, non-lus…).
+- Progression et superposition : non documenté, comme RetroBar/ManagedShell. `ITaskbarList3` envoie ses appels (`WM_USER+64` valeur sur 0..65535, `+65` état, `+79` icône) à la fenêtre nommée par la propriété `TaskbandHWND` du premier `Shell_TrayWnd`. La fenêtre `Shell_TrayWnd` de WacUI (zone de notification) nomme une petite fenêtre de WacUI, qui lit ces appels et les transmet tous à la barre des tâches d'Explorer. Les fenêtres d'Explorer ne sont jamais modifiées ; si WacUI s'arrête ou plante, les apps retrouvent Explorer. Nécessite donc la zone de notification.
+- Réglages › Dock › « Pastilles sur les icônes » (activé par défaut), appliqué sans reconstruire le Dock.
+- Outil de test : `tools/send-test-progress.ps1` (fenêtre avec progression normale, en pause, en erreur, indéterminée et icône de superposition). Vérifié dans la VM, ainsi que la pastille « 3 » avec `send-test-notification.ps1 -Count 3` et une fenêtre PowerShell ouverte.
 
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.
