@@ -12,7 +12,7 @@
 | 5b | Effet verre (Acrylic de Windows) | ✅ (PR #9) |
 | 5c | Centre de notifications | ✅ (PR #10) |
 | 5d | Disposition de la TopBar (3 zones, glisser-déposer) | ✅ (PR #11) |
-| 5e | Menu Alimentation séparé du menu W | 🔄 en cours |
+| 5e | Menu Alimentation séparé du menu W | ✅ (PR #12) |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
