@@ -132,18 +132,42 @@
                     <Button AutomationProperties.Name="Ne pas déranger"
                             Command="{Binding OpenFocusCommand}"
                             Style="{StaticResource TileButton}"
-                            ToolTip="Ouvre le réglage « Ne pas déranger » de Windows">
+                            ToolTip="Activer ou désactiver dans les paramètres de Windows">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <Border Width="30" Height="30" Background="{DynamicResource Toggle.Off}" CornerRadius="15">
-                                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource PanelGlyph}" Text="&#xE708;" />
+                            <!-- Accent while the mode is on (state read from Windows). -->
+                            <Border Width="30" Height="30" CornerRadius="15">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource Toggle.Off}" />
+                                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Popup.Foreground}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDoNotDisturbOn}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource Accent}" />
+                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource Accent.Foreground}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="14" Text="&#xE708;" />
                             </Border>
                             <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Style="{StaticResource TileTitle}" Text="Ne pas déranger" TextTrimming="None" TextWrapping="Wrap" />
-                                <TextBlock Style="{StaticResource TileStatus}" Text="Paramètres" />
+                                <TextBlock AutomationProperties.AutomationId="ControlDoNotDisturb">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource TileStatus}">
+                                            <Setter Property="Text" Value="Désactivé" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsDoNotDisturbOn}" Value="True">
+                                                    <Setter Property="Text" Value="Activé" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </StackPanel>
                         </Grid>
                     </Button>

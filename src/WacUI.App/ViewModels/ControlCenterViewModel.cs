@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using WacUI.Core.Display;
 using WacUI.Core.Media;
 using WacUI.Core.Network;
+using WacUI.Core.Notifications;
 using WacUI.Services;
 
 namespace WacUI.ViewModels;
@@ -31,6 +32,7 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
 {
     private readonly IBrightnessService _brightness;
     private readonly IMediaService _mediaService;
+    private readonly IDoNotDisturbService _doNotDisturb;
     private readonly SettingsLauncher _settings;
     private readonly ILogger<ControlCenterViewModel> _logger;
     private readonly Action _unsubscribe;
@@ -54,6 +56,9 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
     [ObservableProperty]
     private ImageSource? _mediaArt;
 
+    [ObservableProperty]
+    private bool _isDoNotDisturbOn;
+
     public ControlCenterViewModel(
         NetworkViewModel network,
         BluetoothViewModel bluetooth,
@@ -61,6 +66,7 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
         BatteryViewModel battery,
         IBrightnessService brightness,
         IMediaService media,
+        IDoNotDisturbService doNotDisturb,
         SettingsLauncher settings,
         ILogger<ControlCenterViewModel> logger)
     {
@@ -70,6 +76,8 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
         Battery = battery;
         _brightness = brightness;
         _mediaService = media;
+        _doNotDisturb = doNotDisturb;
+        IsDoNotDisturbOn = doNotDisturb.IsOn;
         _settings = settings;
         _logger = logger;
 
@@ -94,6 +102,7 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
         };
         EventHandler onBrightness = (_, _) => Application.Current?.Dispatcher.BeginInvoke(ApplyBrightness);
         EventHandler<MediaState> onMedia = (_, state) => Application.Current?.Dispatcher.BeginInvoke(() => ApplyMedia(state));
+        EventHandler onDoNotDisturb = (_, _) => Application.Current?.Dispatcher.BeginInvoke(() => IsDoNotDisturbOn = _doNotDisturb.IsOn);
 
         network.PropertyChanged += onNetwork;
         foreach (var mode in battery.PowerModes)
@@ -103,6 +112,7 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
 
         brightness.Changed += onBrightness;
         media.Changed += onMedia;
+        doNotDisturb.Changed += onDoNotDisturb;
         _unsubscribe = () =>
         {
             network.PropertyChanged -= onNetwork;
@@ -113,6 +123,7 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
 
             brightness.Changed -= onBrightness;
             media.Changed -= onMedia;
+            doNotDisturb.Changed -= onDoNotDisturb;
         };
     }
 
@@ -206,8 +217,8 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
     private void Back() => Page = ControlCenterPage.Main;
 
     /// <summary>
-    /// "Do not disturb" has no API for other apps (it is reserved to apps Microsoft allows):
-    /// open its switch, at the top of Settings › Notifications.
+    /// "Do not disturb" can only be read (see <see cref="IDoNotDisturbService"/>): its switch is at
+    /// the top of Settings › Notifications.
     /// </summary>
     [RelayCommand]
     private void OpenFocus() => _settings.Open(SettingsLauncher.Notifications);

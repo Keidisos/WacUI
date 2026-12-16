@@ -90,6 +90,7 @@ internal static class AppHost
         services.AddSingleton<SettingsLauncher>();
         services.AddSingleton<NotificationAreaService>();
         services.AddSingleton<INotificationService, NotificationService>();
+        services.AddSingleton<IDoNotDisturbService, DoNotDisturbService>();
         services.AddSingleton<AppLifetime>();
         services.AddSingleton<AutoStartService>();
         services.AddSingleton<SettingsService>();
