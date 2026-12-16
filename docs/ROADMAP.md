@@ -12,6 +12,7 @@
 | 5b | Effet verre (Acrylic de Windows) | ✅ (PR #9) |
 | 5c | Centre de notifications | ✅ (PR #10) |
 | 5d | Disposition de la TopBar (3 zones, glisser-déposer) | ✅ (PR #11) |
+| 5e | Menu Alimentation séparé du menu W | 🔄 en cours |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
@@ -201,6 +202,15 @@ Demande de l'utilisateur : réorganiser les éléments de la TopBar par glisser-
 - Glisser-déposer direct, comme dans le Dock : appui puis déplacement de 5 px ; un simple clic ouvre toujours le menu. Pendant le glissement, les trois zones s'éclairent et un trait de la couleur d'accent montre l'emplacement ; la zone centrale est centrée sur l'écran.
 - Icônes d'arrière-plan : glisser une icône de la liste du chevron vers la barre l'y épingle (mêmes clics que dans la liste) ; la tirer vers le bas hors de la barre la remet dans la liste. Une icône épinglée est masquée tant que son application ne tourne pas (sa place est gardée). Le chevron disparaît quand la liste est vide.
 - Réglages › Barre de menus : bouton « Rétablir » pour revenir à la disposition par défaut.
+
+## Phase 5e — Menu Alimentation
+Demande de l'utilisateur : sortir la gestion de l'alimentation du menu W pour pouvoir la placer où il veut.
+
+**Réalisé**
+- Nouveau bouton « Alimentation » (icône marche/arrêt), tout à droite par défaut. Comme tout élément de la barre, il se déplace par glisser-déposer. Une disposition enregistrée avant cette version le reçoit automatiquement en fin de zone droite (normalisation).
+- Son menu : Suspendre l'activité, Redémarrer…, Éteindre… (avec confirmation), Verrouiller l'écran, Se déconnecter…. Le menu W garde À propos, Réglages, Redémarrer WacUI et Quitter WacUI.
+- Correctif : `topbar.json` n'enregistre plus la propriété calculée `All`.
+- Debug : `--open-power`.
 
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.
