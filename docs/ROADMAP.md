@@ -10,7 +10,7 @@
 | 4b | Zone de notification dans la TopBar | ✅ terminée (PR #6) |
 | 5 | Réglages et finitions | ✅ terminée (PR #7, #8) |
 | 5b | Effet verre (Acrylic de Windows) | ✅ (PR #9) |
-| 5c | Centre de notifications | 🚧 en validation |
+| 5c | Centre de notifications | ✅ (PR #10) |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
@@ -189,7 +189,7 @@ Demande de l'utilisateur : un accès aux notifications Windows depuis la TopBar.
 - Panneau : notifications groupées par application (icône, nom), cartes avec titre, texte (3 lignes), heure ; clic = ouvre l'application et retire la notification (comme Windows) ; croix au survol, croix par application, « Tout effacer », lien vers les paramètres de notification ; état vide et accès refusé. Point (couleur d'accent) sur la cloche pour les notifications arrivées depuis la dernière ouverture.
 - Limite : les boutons d'action propres à une notification (Répondre, Archiver…) ne sont pas accessibles par cette API.
 - Activer ou désactiver : aucune API documentée (« Ne pas déranger » passe par `FocusSessionManager`, réservé aux apps autorisées par Microsoft). Testé avec l'accord de l'utilisateur : la valeur `HKCU\…\PushNotifications\ToastEnabled` à 0 n'a aucun effet immédiat (la bannière apparaît quand même ; l'app Paramètres prévient Windows par un mécanisme interne non documenté, WNF), valeur supprimée ensuite. Choix : une ligne en haut du panneau ouvre Paramètres › Notifications.
-- Bannières : Windows affiche lui-même la bannière d'une nouvelle notification (en bas à droite, même barre des tâches masquée) ; WacUI n'en ajoute pas.
+- Bannières : Windows affiche lui-même la bannière d'une nouvelle notification (en bas à droite, même barre des tâches masquée) ; WacUI n'en ajoute pas. Sa position n'est pas réglable (aucun paramètre dans Windows 11) et, sur cette version de Windows, la bannière n'est pas une fenêtre séparée qu'on pourrait déplacer (dessinée par le processus ShellHost) : elle reste en bas à droite, choix validé. « Tout effacer » supprime une à une (`ClearNotifications` échoue sans identité de package).
 - Debug : `--open-notifications` ; `tools/send-test-notification.ps1 [-Count 3]` envoie des notifications de test (au nom de Windows PowerShell).
 
 ## Phase 6 — Livraison
