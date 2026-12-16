@@ -9,7 +9,7 @@
 | 4 | Launchpad et intégration | ✅ terminée (PR #5) |
 | 4b | Zone de notification dans la TopBar | ✅ terminée (PR #6) |
 | 5 | Réglages et finitions | ✅ terminée (PR #7, #8) |
-| 5b | Effet verre (Acrylic de Windows) | 🚧 en validation |
+| 5b | Effet verre (Acrylic de Windows) | ✅ (PR #9) |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
