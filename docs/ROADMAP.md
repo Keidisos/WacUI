@@ -10,6 +10,7 @@
 | 4b | Zone de notification dans la TopBar | ✅ terminée (PR #6) |
 | 5 | Réglages et finitions | ✅ terminée (PR #7, #8) |
 | 5b | Effet verre (Acrylic de Windows) | ✅ (PR #9) |
+| 5c | Centre de notifications | 🚧 en validation |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
@@ -178,6 +179,16 @@ Demande de l'utilisateur : un vrai effet « verre » façon Apple sur le Dock, l
 - Plus de transparence : voile et reflet réduits environ de moitié. La teinte de l'Acrylic elle-même est fixée par Windows ; une fenêtre de verre rendue « layered » avec une opacité globale perd son flou (testé), donc pas de réglage possible de ce côté.
 - Fermeture du Launchpad saccadée (mesuré : 2 à 6 images en 250 ms, 50 à 135 ms par image) : une grande fenêtre WPF transparente rendue par le GPU est relue en mémoire à chaque image, ce qui est très lent sur le GPU virtuel. Le Launchpad est désormais rendu par le CPU (`RenderMode.SoftwareOnly`) : 16 à 34 ms par image. L'ouverture attend la première image (mise en page de la grille) avant de lancer l'animation. Un fondu par `UpdateLayeredWindow` a été écarté : WPF réinitialise l'opacité à chaque rendu.
 - Nouvelle icône du Launchpad (tuile de verre sombre, grille 3×3 en dégradé), confirmation Éteindre/Redémarrer/Se déconnecter en carte de verre avec l'icône de l'action et des boutons arrondis (l'Acrylic posé directement sur la fenêtre WPF la rendait noire), zone de notification avec un titre et des cases plus grandes.
+
+## Phase 5c — Centre de notifications
+Demande de l'utilisateur : un accès aux notifications Windows depuis la TopBar. Choix validé : un panneau WacUI (cloche à droite de l'heure) avec un point pour les nouvelles notifications.
+
+**Réalisé**
+- Lecture des notifications avec `UserNotificationListener` (API documentée). Une application de bureau non empaquetée y a accès (réglage Paramètres › Confidentialité › Notifications) ; en revanche l'événement `NotificationChanged` exige une identité de package (testé : « Élément introuvable »). La liste est donc relue toutes les 15 s (un appel, seules les nouvelles notifications sont décodées) et à chaque ouverture du panneau. CPU au repos mesuré : 0,01 %.
+- `NotificationText` (Core, testé) : titre et texte, regroupement par application (la plus récente en premier), heures relatives (« À l'instant », « Il y a 5 min », l'heure, « Hier », le jour, la date), détection des nouvelles.
+- Panneau : notifications groupées par application (icône, nom), cartes avec titre, texte (3 lignes), heure ; clic = ouvre l'application et retire la notification (comme Windows) ; croix au survol, croix par application, « Tout effacer », lien vers les paramètres de notification ; état vide et accès refusé. Point (couleur d'accent) sur la cloche pour les notifications arrivées depuis la dernière ouverture.
+- Limite : les boutons d'action propres à une notification (Répondre, Archiver…) ne sont pas accessibles par cette API.
+- Debug : `--open-notifications`.
 
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.
