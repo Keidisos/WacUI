@@ -16,7 +16,7 @@
 | 5f | Centre de contrôle | ✅ (PR #13) |
 | 5g | Dock : aperçu des fenêtres au survol | ✅ (PR #14) |
 | 5h | Dock : badges (notifications, progression) | ✅ (PR #15) |
-| 5i | Launchpad : menu contextuel (clic droit) | 🔄 PR en attente de validation |
+| 5i | Launchpad : menu contextuel (clic droit) | ✅ (PR #16) |
 | 5j | Dock : piles (Téléchargements) | ⏳ |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
