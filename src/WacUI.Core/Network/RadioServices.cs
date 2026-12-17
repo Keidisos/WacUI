@@ -79,12 +79,11 @@ public abstract class RadioServiceBase(ILogger logger, RadioKind kind)
     protected void OnChanged() => Changed?.Invoke(this, EventArgs.Empty);
 }
 
-public sealed class BluetoothService(ILogger<BluetoothService> logger)
-    : RadioServiceBase(logger, RadioKind.Bluetooth), IBluetoothService;
-
 /// <summary>
 /// Wi-Fi scan and connection (Windows.Devices.WiFi). Since Windows 11 24H2 listing networks
 /// needs the location permission: it is only requested when the user opens the network list.
+/// A secured network Windows has no profile for asks for its password first: connecting to it
+/// without one fails in ways that do not all say a password is missing.
 /// </summary>
 public sealed class WifiService(ILogger<WifiService> logger)
     : RadioServiceBase(logger, RadioKind.WiFi), IWifiService
@@ -110,7 +109,8 @@ public sealed class WifiService(ILogger<WifiService> logger)
             }
 
             await _adapter.ScanAsync();
-            var connectedSsid = await GetConnectedSsidAsync(_adapter);
+            var connectedSsid = await GetConnectedSsidAsync(_adapter) ?? WifiConnection.CurrentSsid();
+            var saved = KnownProfiles().Select(p => p.ProfileName).ToHashSet(StringComparer.Ordinal);
             var raw = _adapter.NetworkReport.AvailableNetworks;
 
             _lastScan.Clear();
@@ -131,7 +131,8 @@ public sealed class WifiService(ILogger<WifiService> logger)
                     n.Ssid,
                     Math.Clamp((int)n.SignalBars, 0, 4),
                     n.SecuritySettings.NetworkAuthenticationType is not (NetworkAuthenticationType.Open80211 or NetworkAuthenticationType.None),
-                    n.Ssid == connectedSsid));
+                    n.Ssid == connectedSsid,
+                    saved.Contains(n.Ssid)));
             }
 
             if (networks.Count == 0 && LocationConsent.IsDenied())
@@ -158,7 +159,12 @@ public sealed class WifiService(ILogger<WifiService> logger)
     {
         if (_adapter is null || !_lastScan.TryGetValue(network.Ssid, out var target))
         {
-            return WifiConnectResult.Failed;
+            return WifiConnectResult.NotAvailable;
+        }
+
+        if (string.IsNullOrEmpty(password) && network.IsSecured && !network.IsKnown)
+        {
+            return WifiConnectResult.PasswordRequired;
         }
 
         try
@@ -168,12 +174,19 @@ public sealed class WifiService(ILogger<WifiService> logger)
                 : await _adapter.ConnectAsync(target, WiFiReconnectionKind.Automatic, new PasswordCredential { Password = password });
 
             // Never log the password, only the outcome.
-            Logger.LogInformation("Wi-Fi connect to {Ssid}: {Status}", network.Ssid, result.ConnectionStatus);
+            Logger.LogInformation("Wi-Fi connect to {Ssid} ({Auth}, {Known}, password {Password}): {Status}",
+                network.Ssid, target.SecuritySettings.NetworkAuthenticationType, network.IsKnown ? "known" : "new",
+                string.IsNullOrEmpty(password) ? "no" : "yes", result.ConnectionStatus);
             return result.ConnectionStatus switch
             {
                 WiFiConnectionStatus.Success => WifiConnectResult.Connected,
+                // A saved profile whose password changed: ask for the new one.
                 WiFiConnectionStatus.InvalidCredential when string.IsNullOrEmpty(password) => WifiConnectResult.PasswordRequired,
                 WiFiConnectionStatus.InvalidCredential => WifiConnectResult.InvalidPassword,
+                WiFiConnectionStatus.NetworkNotAvailable => WifiConnectResult.NotAvailable,
+                WiFiConnectionStatus.Timeout => WifiConnectResult.TimedOut,
+                WiFiConnectionStatus.UnsupportedAuthenticationProtocol => WifiConnectResult.Unsupported,
+                WiFiConnectionStatus.AccessRevoked => WifiConnectResult.Denied,
                 _ => WifiConnectResult.Failed,
             };
         }
@@ -181,6 +194,69 @@ public sealed class WifiService(ILogger<WifiService> logger)
         {
             Logger.LogWarning(ex, "Wi-Fi connect to {Ssid} failed", network.Ssid);
             return WifiConnectResult.Failed;
+        }
+    }
+
+    public Task DisconnectAsync()
+    {
+        try
+        {
+            _adapter?.Disconnect();
+            Logger.LogInformation("Wi-Fi disconnected");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Wi-Fi disconnect failed");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public async Task<bool> ForgetAsync(WifiNetwork network)
+    {
+        var profile = KnownProfiles().FirstOrDefault(p => p.ProfileName == network.Ssid);
+        if (profile is null)
+        {
+            Logger.LogInformation("Wi-Fi forget {Ssid}: no profile", network.Ssid);
+            return false;
+        }
+
+        // Documented WinRT first; if Windows declines it for a desktop app, the Native Wifi API.
+        try
+        {
+            var status = await profile.TryDeleteAsync();
+            Logger.LogInformation("Wi-Fi forget {Ssid}: {Status}", network.Ssid, status);
+            if (status == ConnectionProfileDeleteStatus.Success)
+            {
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "Wi-Fi forget {Ssid}: TryDeleteAsync failed", network.Ssid);
+        }
+
+        if (_adapter?.NetworkAdapter.NetworkAdapterId is not { } interfaceId)
+        {
+            return false;
+        }
+
+        var error = WacUI.Interop.WlanProfiles.Delete(interfaceId, profile.ProfileName);
+        Logger.LogInformation("Wi-Fi forget {Ssid} through WlanDeleteProfile: error {Error}", network.Ssid, error);
+        return error == 0;
+    }
+
+    /// <summary>The Wi-Fi profiles Windows keeps (named after their network by default).</summary>
+    private IReadOnlyList<ConnectionProfile> KnownProfiles()
+    {
+        try
+        {
+            return NetworkInformation.GetConnectionProfiles().Where(p => p.IsWlanConnectionProfile).ToList();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "Wi-Fi: could not read the saved profiles");
+            return [];
         }
     }
 

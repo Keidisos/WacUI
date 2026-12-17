@@ -53,13 +53,15 @@ public sealed unsafe class GlassBackdrop : IDisposable
     /// <summary>
     /// How far a square backdrop reaches past each side of its surface, at 96 DPI: more than
     /// the radius of its small round corners (4 px), so that they fall outside the surface.
+    /// Only past a side with no screen beyond: DWM ignores window regions for the material, so
+    /// a backdrop reaching onto a neighbouring screen would show there.
     /// </summary>
     private const int SquareBleed = 8;
 
     private readonly bool _square;
     private HWND _hwnd;
     private PixelRect _rect;
-    private int _bleed;
+    private (int Left, int Right) _bleed;
     private byte _strength = 255;
     private bool _shown;
 
@@ -126,7 +128,7 @@ public sealed unsafe class GlassBackdrop : IDisposable
             return;
         }
 
-        var bleed = _square ? SquareBleed * (int)PInvoke.GetDpiForWindow(new HWND(surface)) / 96 : 0;
+        var bleed = _square ? BleedFor(rect, SquareBleed * (int)PInvoke.GetDpiForWindow(new HWND(surface)) / 96) : default;
         var flags = SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW;
         if (_shown && rect == _rect && bleed == _bleed)
         {
@@ -138,7 +140,7 @@ public sealed unsafe class GlassBackdrop : IDisposable
         }
 
         // Inserted after the (topmost) surface: right below it, in the topmost band.
-        PInvoke.SetWindowPos(_hwnd, new HWND(surface), rect.Left - bleed, rect.Top, rect.Width + 2 * bleed, rect.Height, flags);
+        PInvoke.SetWindowPos(_hwnd, new HWND(surface), rect.Left - bleed.Left, rect.Top, rect.Width + bleed.Left + bleed.Right, rect.Height, flags);
         _bleed = bleed;
         if (!_shown)
         {
@@ -197,13 +199,25 @@ public sealed unsafe class GlassBackdrop : IDisposable
     }
 
     /// <summary>
-    /// A square surface gets a backdrop with small round corners, wider than the surface by
-    /// <paramref name="bleed"/> on the left and right, cut back to the surface by a window region:
-    /// the corners are cut off and nothing reaches a neighbouring screen.
+    /// The bleed past the left and right of <paramref name="rect"/>: <paramref name="bleed"/> on
+    /// a side beyond which there is no screen (the round corners fall off the desktop), none on a
+    /// side that touches another screen (the corners stay, a few pixels at the seam).
     /// </summary>
-    private void ClipTo(PixelRect rect, int bleed)
+    private static (int Left, int Right) BleedFor(PixelRect rect, int bleed) =>
+        (IsOffDesktop(new RECT { left = rect.Left - bleed, top = rect.Top, right = rect.Left, bottom = rect.Bottom }) ? bleed : 0,
+         IsOffDesktop(new RECT { left = rect.Right, top = rect.Top, right = rect.Right + bleed, bottom = rect.Bottom }) ? bleed : 0);
+
+    private static bool IsOffDesktop(RECT strip) =>
+        PInvoke.MonitorFromRect(strip, Windows.Win32.Graphics.Gdi.MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONULL).IsNull;
+
+    /// <summary>
+    /// A square surface gets a backdrop with small round corners, wider than the surface by
+    /// <paramref name="bleed"/> where no screen lies beyond, cut back to the surface by a window
+    /// region (kept for the shadow and hit-testing: DWM draws the material over the whole window).
+    /// </summary>
+    private void ClipTo(PixelRect rect, (int Left, int Right) bleed)
     {
-        var region = PInvoke.CreateRectRgn(bleed, 0, bleed + rect.Width, rect.Height);
+        var region = PInvoke.CreateRectRgn(bleed.Left, 0, bleed.Left + rect.Width, rect.Height);
         if (!region.IsNull && PInvoke.SetWindowRgn(_hwnd, region, true) == 0)
         {
             PInvoke.DeleteObject(region); // kept by the window only when set

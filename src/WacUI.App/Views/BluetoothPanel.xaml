@@ -20,6 +20,63 @@
                    Style="{StaticResource SecondaryText}"
                    Text="{Binding StatusText}" />
 
+        <!-- Paired devices (while the radio is on): connecting one is done in Settings. -->
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsEnabled}" Value="True" />
+                                <Condition Binding="{Binding HasDevices}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <TextBlock Style="{StaticResource SectionLabel}" Text="Appareils" />
+            <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                <ItemsControl AutomationProperties.Name="Appareils Bluetooth" ItemsSource="{Binding Devices}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:BluetoothDeviceItem">
+                            <Button AutomationProperties.Name="{Binding Name}"
+                                    Command="{Binding DataContext.OpenSettingsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    Style="{StaticResource PanelRow}"
+                                    ToolTip="Gérer dans les paramètres Bluetooth">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="26" Height="26" Margin="0,0,8,0" CornerRadius="13">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource Toggle.Off}" />
+                                                <Setter Property="TextElement.Foreground" Value="{DynamicResource Popup.Foreground}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource Accent}" />
+                                                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Accent.Foreground}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="13" Text="{Binding Glyph}" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock FontSize="11.5" Style="{StaticResource SecondaryText}" Text="{Binding Status}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </StackPanel>
+
         <Border Style="{StaticResource MenuSeparator}" />
         <Button Command="{Binding OpenSettingsCommand}" Content="Réglages Bluetooth…" Style="{StaticResource MenuEntry}" />
     </StackPanel>

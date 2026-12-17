@@ -4,46 +4,53 @@ using WacUI.Interop;
 
 namespace WacUI.Core.Display;
 
+/// <summary>One display whose brightness can be set.</summary>
+/// <param name="Id">Stable while the display stays connected.</param>
+/// <param name="Name">What the user calls it: the monitor's name, or "Écran intégré".</param>
+/// <param name="Percent">0 to 100.</param>
+public sealed record DisplayBrightness(string Id, string Name, double Percent);
+
 public interface IBrightnessService
 {
     /// <summary>At least one display whose brightness Windows lets us set.</summary>
     bool IsSupported { get; }
 
-    /// <summary>Brightness of the first such display, 0 to 100.</summary>
-    double Percent { get; }
+    /// <summary>Those displays: the built-in panel first, then the monitors from left to right.</summary>
+    IReadOnlyList<DisplayBrightness> Displays { get; }
 
-    /// <summary>Support or brightness changed (any thread).</summary>
+    /// <summary>Displays or brightness changed (any thread).</summary>
     event EventHandler? Changed;
 
     /// <summary>Looks for the displays again and reads their brightness (in the background).</summary>
     void Refresh();
 
-    /// <summary>Sets every supported display, 0 to 100 (in the background, the latest value wins).</summary>
-    void Set(double percent);
+    /// <summary>Sets one display, 0 to 100 (in the background, the latest value wins).</summary>
+    void Set(string id, double percent);
 }
 
 /// <summary>
 /// Display brightness with documented APIs: WMI (WmiMonitorBrightness) for built-in laptop
-/// panels, DDC/CI (Monitor Configuration API) for external monitors that support it. Both are
-/// slow, so every call runs on one background worker. Neither exists in a VM: the slider is
-/// then hidden.
+/// panels, DDC/CI (Monitor Configuration API) for external monitors that support it, each
+/// display on its own. Both are slow, so every call runs on one background worker. Neither
+/// exists in a VM: the sliders are then hidden.
 /// </summary>
 public sealed class BrightnessService : IBrightnessService, IDisposable
 {
+    public const string BuiltInId = "builtin";
     private const string WmiScope = @"root\WMI";
 
     private readonly ILogger<BrightnessService> _logger;
     private readonly SemaphoreSlim _wake = new(0);
     private readonly CancellationTokenSource _stop = new();
     private readonly object _gate = new();
+    private readonly Dictionary<string, double> _pending = new(StringComparer.Ordinal);
     private List<DdcMonitor> _ddc = [];
+    private Dictionary<string, DdcMonitor> _ddcById = new(StringComparer.Ordinal);
     private ManagementEventWatcher? _watcher;
     private bool _hasWmi;
     private bool _refreshRequested;
-    private double? _pending;
-    private double _percent;
-    private bool _isSupported;
-    private bool _loggedOnce;
+    private IReadOnlyList<DisplayBrightness> _displays = [];
+    private string? _logged;
 
     public BrightnessService(ILogger<BrightnessService> logger)
     {
@@ -52,14 +59,11 @@ public sealed class BrightnessService : IBrightnessService, IDisposable
         Refresh();
     }
 
-    public bool IsSupported
-    {
-        get { lock (_gate) { return _isSupported; } }
-    }
+    public bool IsSupported => Displays.Count > 0;
 
-    public double Percent
+    public IReadOnlyList<DisplayBrightness> Displays
     {
-        get { lock (_gate) { return _percent; } }
+        get { lock (_gate) { return _displays; } }
     }
 
     public event EventHandler? Changed;
@@ -74,12 +78,13 @@ public sealed class BrightnessService : IBrightnessService, IDisposable
         _wake.Release();
     }
 
-    public void Set(double percent)
+    public void Set(string id, double percent)
     {
         lock (_gate)
         {
-            _pending = Math.Clamp(percent, 0, 100);
-            _percent = _pending.Value;
+            var value = Math.Clamp(percent, 0, 100);
+            _pending[id] = value;
+            _displays = [.. _displays.Select(d => d.Id == id ? d with { Percent = value } : d)];
         }
 
         _wake.Release();
@@ -106,30 +111,37 @@ public sealed class BrightnessService : IBrightnessService, IDisposable
             }
 
             bool refresh;
-            double? pending;
+            KeyValuePair<string, double>[] pending;
             lock (_gate)
             {
                 refresh = _refreshRequested;
-                pending = _pending;
+                pending = [.. _pending];
                 _refreshRequested = false;
-                _pending = null;
+                _pending.Clear();
             }
 
-            try
+            foreach (var (id, value) in pending)
             {
-                if (pending is { } value)
+                try
                 {
-                    Apply(value);
+                    Apply(id, value);
                 }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Brightness: could not set {Display}", id);
+                }
+            }
 
-                if (refresh)
+            if (refresh)
+            {
+                try
                 {
                     Probe();
                 }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Brightness: request failed");
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Brightness: could not read the displays");
+                }
             }
         }
 
@@ -147,8 +159,8 @@ public sealed class BrightnessService : IBrightnessService, IDisposable
             monitor.Dispose();
         }
 
-        _ddc = [.. SafeOpenDdc()];
-        var ddc = _ddc.Select(m => m.Get()).FirstOrDefault(v => v is not null);
+        _ddc = [.. SafeOpenDdc().OrderBy(m => m.Bounds.Left).ThenBy(m => m.Bounds.Top).ThenBy(m => m.Index)];
+        _ddcById = _ddc.ToDictionary(IdOf, StringComparer.Ordinal);
 
         _hasWmi = wmi is not null;
         if (_hasWmi)
@@ -160,24 +172,35 @@ public sealed class BrightnessService : IBrightnessService, IDisposable
             StopWatcher();
         }
 
-        var supported = _hasWmi || _ddc.Count > 0;
-        var percent = wmi ?? (ddc is { } d ? Math.Round(d * 100) : 0);
+        var names = SafeMonitorNames();
+        var found = new List<DisplayBrightness>();
+        if (wmi is { } builtIn)
+        {
+            found.Add(new DisplayBrightness(BuiltInId, "Écran intégré", builtIn));
+        }
+
+        var labels = DisplayLabels.Make(_ddc.Select(m => names.GetValueOrDefault(m.DeviceName) ?? m.Description).ToList());
+        for (var i = 0; i < _ddc.Count; i++)
+        {
+            var value = _ddc[i].Get();
+            found.Add(new DisplayBrightness(IdOf(_ddc[i]), labels[i], value is { } v ? Math.Round(v * 100) : 0));
+        }
+
         bool changed;
         lock (_gate)
         {
-            changed = supported != _isSupported || (_pending is null && Math.Abs(percent - _percent) >= 0.5);
-            _isSupported = supported;
-            if (_pending is null)
-            {
-                _percent = percent;
-            }
+            // A value being set wins over the one just read.
+            found = [.. found.Select(d => _pending.TryGetValue(d.Id, out var p) ? d with { Percent = p } : d)];
+            changed = !found.SequenceEqual(_displays, DisplayComparer.Instance);
+            _displays = found;
         }
 
-        if (!_loggedOnce || changed)
+        var summary = string.Join(", ", found.Select(d => $"{d.Name} {d.Percent} %"));
+        if (summary != _logged)
         {
-            _loggedOnce = true;
-            _logger.LogInformation("Brightness: built-in display {Wmi}, {Count} external monitor(s) over DDC/CI, {Percent} %",
-                _hasWmi ? "yes" : "no", _ddc.Count, percent);
+            _logged = summary;
+            _logger.LogInformation("Brightness: {Count} display(s) ({Displays}); built-in panel {Wmi}, {Ddc} over DDC/CI",
+                found.Count, found.Count == 0 ? "none" : summary, _hasWmi ? "yes" : "no", _ddc.Count);
         }
 
         if (changed)
@@ -186,10 +209,15 @@ public sealed class BrightnessService : IBrightnessService, IDisposable
         }
     }
 
-    private void Apply(double percent)
+    private void Apply(string id, double percent)
     {
-        if (_hasWmi)
+        if (id == BuiltInId)
         {
+            if (!_hasWmi)
+            {
+                return;
+            }
+
             using var methods = new ManagementClass(WmiScope, "WmiMonitorBrightnessMethods", null);
             foreach (ManagementObject instance in methods.GetInstances())
             {
@@ -200,12 +228,13 @@ public sealed class BrightnessService : IBrightnessService, IDisposable
                 }
             }
         }
-
-        foreach (var monitor in _ddc)
+        else if (_ddcById.TryGetValue(id, out var monitor) && !monitor.Set(percent / 100))
         {
-            monitor.Set(percent / 100);
+            _logger.LogDebug("Brightness: {Display} did not take the new value", id);
         }
     }
+
+    private static string IdOf(DdcMonitor monitor) => $"{monitor.DeviceName}#{monitor.Index}";
 
     private double? ReadWmi()
     {
@@ -242,6 +271,19 @@ public sealed class BrightnessService : IBrightnessService, IDisposable
         {
             _logger.LogDebug(ex, "Brightness: DDC/CI unavailable");
             return [];
+        }
+    }
+
+    private IReadOnlyDictionary<string, string> SafeMonitorNames()
+    {
+        try
+        {
+            return MonitorNames.Get();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Brightness: monitor names unavailable");
+            return new Dictionary<string, string>();
         }
     }
 
@@ -301,14 +343,54 @@ public sealed class BrightnessService : IBrightnessService, IDisposable
 
         lock (_gate)
         {
-            if (_pending is not null || Math.Abs(value - _percent) < 0.5)
+            var current = _displays.FirstOrDefault(d => d.Id == BuiltInId);
+            if (current is null || _pending.ContainsKey(BuiltInId) || Math.Abs(value - current.Percent) < 0.5)
             {
                 return;
             }
 
-            _percent = value;
+            _displays = [.. _displays.Select(d => d.Id == BuiltInId ? d with { Percent = value } : d)];
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Same displays, and no brightness that moved by half a percent or more.</summary>
+    private sealed class DisplayComparer : IEqualityComparer<DisplayBrightness>
+    {
+        public static DisplayComparer Instance { get; } = new();
+
+        public bool Equals(DisplayBrightness? x, DisplayBrightness? y) =>
+            x is not null && y is not null && x.Id == y.Id && x.Name == y.Name && Math.Abs(x.Percent - y.Percent) < 0.5;
+
+        public int GetHashCode(DisplayBrightness obj) => obj.Id.GetHashCode(StringComparison.Ordinal);
+    }
+}
+
+/// <summary>Names shown for the monitors: their own, numbered when two are the same model.</summary>
+public static class DisplayLabels
+{
+    public static IReadOnlyList<string> Make(IReadOnlyList<string?> names)
+    {
+        var cleaned = names.Select((n, i) => string.IsNullOrWhiteSpace(n) || IsGeneric(n) ? $"Écran {i + 1}" : n.Trim()).ToList();
+        var duplicates = cleaned.GroupBy(n => n, StringComparer.CurrentCultureIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key)
+            .ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+        var seen = new Dictionary<string, int>(StringComparer.CurrentCultureIgnoreCase);
+        return cleaned.Select(n =>
+        {
+            if (!duplicates.Contains(n))
+            {
+                return n;
+            }
+
+            seen[n] = seen.GetValueOrDefault(n) + 1;
+            return $"{n} ({seen[n]})";
+        }).ToList();
+    }
+
+    /// <summary>The descriptions a driver gives when it knows nothing better.</summary>
+    private static bool IsGeneric(string name) =>
+        name.Contains("Generic PnP", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("PnP générique", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("Moniteur PnP", StringComparison.OrdinalIgnoreCase);
 }

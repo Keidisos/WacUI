@@ -20,6 +20,7 @@
 | 5j | Dock : piles (Téléchargements) | ✅ (PR #17, #18) |
 | 5k | Réglages : intensité du flou et opacité du fond | ✅ (PR #19) |
 | 6 | Livraison (`WacUI-Setup.exe`) | ✅ (PR #20, v1.0.0) |
+| 6a | Retours sur le PC principal (multi-écrans, luminosité, son, Wi-Fi, Bluetooth) | ⏳ en validation |
 
 ## Environnement de la VM (constaté au démarrage)
 - .NET SDK 8.0.428, GitHub CLI connecté (scopes `repo`, `workflow`).
@@ -312,3 +313,30 @@ Demande de l'utilisateur : régler l'intensité et l'opacité du flou des interf
   - réinstallation par-dessus WacUI lancé : arrêt propre et barre des tâches rétablie ;
   - désinstallation avec WacUI lancé : arrêt, fichiers, raccourci et entrée supprimés, barre des tâches visible, réglages gardés.
 - Sans signature de code, SmartScreen affiche un avertissement au premier lancement.
+
+## 6a — Retours sur le PC principal
+Six retours de l'utilisateur après l'installation de la v1.0.0 sur son PC (plusieurs écrans, Wi-Fi et Bluetooth réels).
+
+**Réalisé**
+- TopBar en multi-écrans : le fond Acrylic de la barre dépassait de 8 px de chaque côté, pour sortir ses petits coins arrondis de l'écran. DWM ignore les régions de fenêtre pour ce matériau, donc ce débord se voyait sur l'écran voisin. Le débord n'est plus appliqué que du côté où aucun écran ne suit (`MonitorFromRect`). Du côté d'un écran voisin, les coins arrondis (4 px) restent, à la jonction des deux écrans.
+- Luminosité écran par écran : un curseur par écran réglable, avec le nom Windows de l'écran (EDID, via `QueryDisplayConfig`/`DisplayConfigGetDeviceInfo`, API documentée). Les écrans sont triés de gauche à droite, l'écran intégré d'un portable en premier, et deux écrans du même modèle sont numérotés. Avec un seul écran, il reste un curseur sans nom.
+- Son : changer de sortie bloquait la mise à jour de WacUI, qui ne suivait alors plus Windows. Core Audio attend la fin d'un rappel de volume avant de libérer une sortie, alors que ce rappel attendait le verrou tenu par la mise à jour : c'était un interblocage. Désormais, le rappel n'attend jamais le verrou (il planifie une mise à jour), et l'ancienne sortie est libérée hors du verrou.
+- Wi-Fi :
+  - pour un réseau sécurisé que Windows ne connaît pas, le mot de passe est demandé d'emblée. Avant, une première tentative sans mot de passe pouvait échouer sans dire « mot de passe invalide », et WacUI affichait « Connexion impossible » ;
+  - les échecs sont détaillés (hors de portée, délai dépassé, sécurité non gérée, refus) et journalisés avec le type de sécurité du réseau ;
+  - un bouton « … » sur chaque réseau ouvre un menu en verre : Se connecter ou Se déconnecter, Oublier ce réseau (si Windows le connaît), Réglages Wi-Fi. L'oubli passe par `ConnectionProfile.TryDeleteAsync`, avec repli sur `WlanDeleteProfile` (API Wi-Fi native) ;
+  - le panneau reste ouvert pendant que ce menu est affiché.
+- Bluetooth : liste des appareils appairés, Bluetooth classique et Low Energy, suivie par un `DeviceWatcher` (notifications, sans interrogation périodique) :
+  - les appareils connectés sont affichés en premier, avec une icône selon le type (audio, clavier, souris, téléphone, ordinateur) ;
+  - un appareil double mode n'apparaît qu'une fois ;
+  - l'état indique l'appareil connecté ou leur nombre ;
+  - un clic sur un appareil ouvre les paramètres Bluetooth, car Windows n'offre pas d'API documentée pour connecter un casque.
+- Centre de contrôle : la tuile « Mode d'alimentation » est retirée, et « Ne pas déranger » occupe la colonne de droite.
+- `--fake-providers` : deux écrans à luminosité séparée, quatre appareils Bluetooth, des réseaux Wi-Fi connus et oubliables.
+- Vérifié dans la VM (avec les faux fournisseurs pour le matériel absent) : centre de contrôle, page Bluetooth, menu « … » du Wi-Fi, oubli d'un réseau, demande directe du mot de passe. Le débord de la TopBar est toujours présent des deux côtés sur un seul écran, et la barre ne devient pas grise (0 sur 256 échantillons). Le multi-écrans, la luminosité DDC/CI, le changement de sortie audio, le Wi-Fi et le Bluetooth réels sont à vérifier sur le PC principal.
+
+**Second retour** (luminosité, multi-écrans et Bluetooth validés sur le PC principal)
+- Son : après un changement de sortie, le centre de contrôle affichait « Aucun périphérique de sortie actif », sans aucune sortie dans la liste. Windows échoue parfois à donner les sorties pendant la bascule, et une seule erreur suffisait à laisser cet état jusqu'au changement suivant. Désormais, WacUI libère la sortie suivie, garde l'état connu et relit les sorties jusqu'à 8 fois, avec un délai croissant. Une sortie illisible est ignorée sans faire échouer la liste. Si l'erreur persiste, la liste des sorties reste affichée pour pouvoir en choisir une autre.
+- Centre de contrôle impossible à refermer : si le menu « … » d'un réseau se fermait en même temps que le panneau (clic sur un autre élément de la barre, « Réglages Wi-Fi… »), le panneau restait en mode `StaysOpen`. Une fois rouvert, ni son bouton ni un clic ailleurs ne le fermaient. Le mode est maintenant rétabli dans tous les cas, et chaque panneau de la barre le rétablit aussi à sa fermeture.
+- Wi-Fi rejoint invisible : l'état ne venait que de la connexion Internet principale. Avec l'Ethernet branché, la connexion Wi-Fi n'apparaissait donc nulle part. `NetworkState` porte maintenant le réseau Wi-Fi rejoint, lu sur les profils de connexion actifs, et la tuile du centre de contrôle l'affiche. La liste est relue quand ce réseau change, et le réseau tout juste rejoint est marqué connecté en attendant que Windows le signale (20 s au plus).
+- Les messages d'erreur Wi-Fi de la PR étaient enregistrés en double encodage (« rÃ©seau ») : corrigé.

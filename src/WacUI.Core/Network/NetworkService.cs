@@ -60,24 +60,26 @@ public sealed class NetworkService : INetworkService, IDisposable
             _current = state;
         }
 
-        _logger.LogInformation("Network: {Kind}, {Name}, Internet {Internet}, {Bars} bar(s)", state.Kind, state.Name, state.HasInternet, state.SignalBars);
+        _logger.LogInformation("Network: {Kind}, {Name}, Internet {Internet}, {Bars} bar(s), Wi-Fi {Wifi}",
+            state.Kind, state.Name, state.HasInternet, state.SignalBars, state.WifiSsid ?? "(none)");
         Changed?.Invoke(this, state);
     }
 
     private static NetworkState Read()
     {
+        var wifiSsid = WifiConnection.CurrentSsid();
         var profile = NetworkInformation.GetInternetConnectionProfile()
             ?? NetworkInformation.GetConnectionProfiles()
                 .FirstOrDefault(p => p.GetNetworkConnectivityLevel() != NetworkConnectivityLevel.None);
         if (profile is null)
         {
-            return NetworkState.Disconnected;
+            return NetworkState.Disconnected with { WifiSsid = wifiSsid };
         }
 
         var level = profile.GetNetworkConnectivityLevel();
         if (level == NetworkConnectivityLevel.None)
         {
-            return NetworkState.Disconnected;
+            return NetworkState.Disconnected with { WifiSsid = wifiSsid };
         }
 
         var kind = profile.IsWlanConnectionProfile ? ConnectionKind.WiFi
@@ -93,21 +95,48 @@ public sealed class NetworkService : INetworkService, IDisposable
         if (kind == ConnectionKind.WiFi)
         {
             // The SSID may be hidden without the location permission: fall back to the profile name.
-            var ssid = TryGetSsid(profile);
+            var ssid = WifiConnection.SsidOf(profile);
             if (!string.IsNullOrEmpty(ssid))
             {
                 name = ssid;
             }
+
+            wifiSsid ??= name;
         }
 
         var bars = kind is ConnectionKind.WiFi or ConnectionKind.Cellular
             ? Math.Clamp((int)(profile.GetSignalBars() ?? 0), 0, 4)
             : 0;
 
-        return new NetworkState(kind, level == NetworkConnectivityLevel.InternetAccess, name, bars);
+        return new NetworkState(kind, level == NetworkConnectivityLevel.InternetAccess, name, bars, wifiSsid);
+    }
+}
+
+/// <summary>The Wi-Fi network the PC is joined to, whichever connection carries the Internet.</summary>
+internal static class WifiConnection
+{
+    /// <summary>SSID of the joined Wi-Fi network (its profile name if Windows hides the SSID); null if none.</summary>
+    public static string? CurrentSsid()
+    {
+        try
+        {
+            var profile = NetworkInformation.GetConnectionProfiles()
+                .FirstOrDefault(p => p.IsWlanConnectionProfile && p.GetNetworkConnectivityLevel() != NetworkConnectivityLevel.None);
+            if (profile is null)
+            {
+                return null;
+            }
+
+            var ssid = SsidOf(profile);
+            return string.IsNullOrEmpty(ssid) ? profile.ProfileName : ssid;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
-    private static string? TryGetSsid(ConnectionProfile profile)
+    public static string? SsidOf(ConnectionProfile profile)
     {
         try
         {

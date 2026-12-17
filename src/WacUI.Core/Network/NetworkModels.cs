@@ -11,7 +11,11 @@ public enum ConnectionKind
 
 /// <param name="Name">SSID for Wi-Fi, profile name otherwise.</param>
 /// <param name="SignalBars">0..4 (Wi-Fi / cellular).</param>
-public sealed record NetworkState(ConnectionKind Kind, bool HasInternet, string? Name, int SignalBars)
+/// <param name="WifiSsid">
+/// The Wi-Fi network the PC is joined to, even when the Internet goes through another
+/// connection (Ethernet); null when not on Wi-Fi.
+/// </param>
+public sealed record NetworkState(ConnectionKind Kind, bool HasInternet, string? Name, int SignalBars, string? WifiSsid = null)
 {
     public static NetworkState Disconnected { get; } = new(ConnectionKind.None, false, null, 0);
 
@@ -43,7 +47,8 @@ public interface INetworkService
     void RequestRefresh();
 }
 
-public sealed record WifiNetwork(string Ssid, int SignalBars, bool IsSecured, bool IsConnected);
+/// <param name="IsKnown">Windows has a profile for it (joined before): it can connect without a password, and forget it.</param>
+public sealed record WifiNetwork(string Ssid, int SignalBars, bool IsSecured, bool IsConnected, bool IsKnown = false);
 
 public enum WifiAccess
 {
@@ -62,6 +67,19 @@ public enum WifiConnectResult
     Connected,
     PasswordRequired,
     InvalidPassword,
+
+    /// <summary>The network went out of range.</summary>
+    NotAvailable,
+
+    /// <summary>The access point did not answer in time.</summary>
+    TimedOut,
+
+    /// <summary>A security Windows cannot use from here (e.g. enterprise sign-in): Settings can.</summary>
+    Unsupported,
+
+    /// <summary>Windows or the user's policy refused the connection.</summary>
+    Denied,
+
     Failed,
 }
 
@@ -80,6 +98,12 @@ public interface IWifiService
 
     Task<WifiConnectResult> ConnectAsync(WifiNetwork network, string? password);
 
+    /// <summary>Disconnects from the current Wi-Fi network (it stays known).</summary>
+    Task DisconnectAsync();
+
+    /// <summary>Deletes Windows' profile of a known network. Returns false if Windows refused.</summary>
+    Task<bool> ForgetAsync(WifiNetwork network);
+
     Task<bool> SetEnabledAsync(bool enabled);
 }
 
@@ -90,6 +114,12 @@ public interface IBluetoothService
     bool IsEnabled { get; }
 
     event EventHandler? Changed;
+
+    /// <summary>The paired devices, connected first.</summary>
+    IReadOnlyList<BluetoothDeviceInfo> Devices { get; }
+
+    /// <summary>A device was paired, removed, connected or disconnected (any thread).</summary>
+    event EventHandler? DevicesChanged;
 
     Task InitializeAsync();
 
@@ -109,6 +139,7 @@ public static class WifiNetworks
             .Select(g => g.OrderByDescending(n => n.IsConnected).ThenByDescending(n => n.SignalBars).First() with
             {
                 IsConnected = g.Any(n => n.IsConnected),
+                IsKnown = g.Any(n => n.IsKnown || n.IsConnected),
             })
             .OrderByDescending(n => n.IsConnected)
             .ThenByDescending(n => n.SignalBars)

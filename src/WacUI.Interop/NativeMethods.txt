@@ -29,6 +29,7 @@ ABE_TOP
 
 // Monitors / DPI
 MonitorFromPoint
+MonitorFromRect
 MonitorFromWindow
 GetMonitorInfo
 GetDpiForWindow
@@ -167,6 +168,11 @@ DestroyPhysicalMonitors
 GetMonitorBrightness
 SetMonitorBrightness
 PHYSICAL_MONITOR
+GetDisplayConfigBufferSizes
+QueryDisplayConfig
+DisplayConfigGetDeviceInfo
+DISPLAYCONFIG_SOURCE_DEVICE_NAME
+DISPLAYCONFIG_TARGET_DEVICE_NAME
 
 // Dock window previews (DWM thumbnails)
 DwmRegisterThumbnail
@@ -195,3 +201,8 @@ SHBindToParent
 SHGetIDListFromObject
 ILGetSize
 SHDefExtractIcon
+
+// Wi-Fi: forget a network (Native Wifi)
+WlanOpenHandle
+WlanCloseHandle
+WlanDeleteProfile

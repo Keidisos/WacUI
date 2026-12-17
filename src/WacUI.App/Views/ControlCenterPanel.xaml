@@ -128,7 +128,7 @@
                 </Border>
 
                 <!-- Do not disturb (Settings: no API for other apps) -->
-                <Border Grid.Column="2" Padding="4" Style="{StaticResource Tile}">
+                <Border Grid.RowSpan="3" Grid.Column="2" Padding="4" Style="{StaticResource Tile}">
                     <Button AutomationProperties.Name="Ne pas déranger"
                             Command="{Binding OpenFocusCommand}"
                             Style="{StaticResource TileButton}"
@@ -172,27 +172,6 @@
                         </Grid>
                     </Button>
                 </Border>
-
-                <!-- Power mode -->
-                <Border Grid.Row="2" Grid.Column="2" Padding="4" Style="{StaticResource Tile}">
-                    <Button AutomationProperties.Name="Mode d'alimentation"
-                            Command="{Binding OpenPowerModeCommand}"
-                            Style="{StaticResource TileButton}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Width="30" Height="30" Background="{DynamicResource Toggle.Off}" CornerRadius="15">
-                                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource PanelGlyph}" Text="&#xE945;" />
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource TileTitle}" Text="Mode" />
-                                <TextBlock AutomationProperties.AutomationId="ControlPowerMode" Style="{StaticResource TileStatus}" Text="{Binding PowerModeText}" />
-                            </StackPanel>
-                        </Grid>
-                    </Button>
-                </Border>
             </Grid>
 
             <!-- Display brightness (laptop panel or DDC/CI monitor) -->
@@ -208,17 +187,30 @@
                             <Path Width="5" Height="9" Data="{StaticResource ChevronRight}" Stretch="Uniform" Stroke="{DynamicResource Popup.Secondary}" StrokeEndLineCap="Round" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeThickness="1.5" />
                         </Button>
                     </Grid>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource PanelGlyph}" Text="&#xE706;" />
-                        <Slider Grid.Column="1"
-                                AutomationProperties.Name="Luminosité"
-                                Style="{StaticResource VolumeSlider}"
-                                Value="{Binding BrightnessPercent, Mode=TwoWay, Delay=60}" />
-                    </Grid>
+                    <!-- One slider per display, named when there are several. -->
+                    <ItemsControl ItemsSource="{Binding Displays}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:DisplayBrightnessItem">
+                                <StackPanel Margin="0,0,0,2">
+                                    <TextBlock Margin="0,2,0,2"
+                                               Style="{StaticResource TileStatus}"
+                                               Text="{Binding Name}"
+                                               Visibility="{Binding DataContext.ShowDisplayNames, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Visible}}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource PanelGlyph}" Text="&#xE706;" />
+                                        <Slider Grid.Column="1"
+                                                AutomationProperties.Name="{Binding Name, StringFormat='Luminosité : {0}'}"
+                                                Style="{StaticResource VolumeSlider}"
+                                                Value="{Binding Percent, Mode=TwoWay, Delay=60}" />
+                                    </Grid>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Border>
 
@@ -328,35 +320,6 @@
         <StackPanel Visibility="{Binding Page, Converter={StaticResource IsPage}, ConverterParameter=Sound}">
             <ContentControl ContentTemplate="{StaticResource BackHeader}" />
             <views:SoundPanel Width="320" DataContext="{Binding Sound}" />
-        </StackPanel>
-
-        <StackPanel Visibility="{Binding Page, Converter={StaticResource IsPage}, ConverterParameter=PowerMode}">
-            <ContentControl ContentTemplate="{StaticResource BackHeader}" />
-            <TextBlock Margin="10,2,10,6" Style="{StaticResource PanelTitle}" Text="Mode d'alimentation" />
-            <ItemsControl ItemsSource="{Binding Battery.PowerModes}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="vm:PowerModeItem">
-                        <Button AutomationProperties.Name="{Binding Label}"
-                                Command="{Binding DataContext.Battery.SelectPowerModeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                CommandParameter="{Binding}"
-                                Style="{StaticResource PanelRow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="22" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock FontSize="12"
-                                           Style="{StaticResource PanelGlyph}"
-                                           Text="&#xE8FB;"
-                                           Visibility="{Binding IsSelected, Converter={StaticResource Visible}}" />
-                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Label}" />
-                            </Grid>
-                        </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Border Style="{StaticResource MenuSeparator}" />
-            <Button Command="{Binding OpenPowerSettingsCommand}" Content="Options d'alimentation…" Style="{StaticResource MenuEntry}" />
         </StackPanel>
     </Grid>
 </UserControl>
