@@ -29,6 +29,7 @@ ABE_TOP
 
 // Monitors / DPI
 MonitorFromPoint
+MonitorFromRect
 MonitorFromWindow
 GetMonitorInfo
 GetDpiForWindow
