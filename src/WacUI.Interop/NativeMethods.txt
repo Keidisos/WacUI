@@ -69,6 +69,7 @@ SE_SHUTDOWN_NAME
 
 // Dock: top-level windows
 EnumWindows
+EnumChildWindows
 IsWindow
 IsWindowVisible
 IsIconic

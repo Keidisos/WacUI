@@ -258,6 +258,24 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
             };
             timer.Start();
         }
+
+        // Debug: opens the menu of a Dock app (--open-app-menu=part of its name).
+        if (_target?.IsPrimary == true
+            && Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--open-app-menu=", StringComparison.OrdinalIgnoreCase)) is { } openAppMenu)
+        {
+            var name = openAppMenu[(openAppMenu.IndexOf('=') + 1)..];
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                var app = _vm.Items.OfType<DockAppItemViewModel>().FirstOrDefault(a => a.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
+                if (app is not null && ItemsHost.ItemContainerGenerator.ContainerFromItem(app) is FrameworkElement container)
+                {
+                    OpenMenu(app, container);
+                }
+            };
+            timer.Start();
+        }
 #endif
 
         _logger.LogInformation(
@@ -710,6 +728,12 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
             var count = app.Running?.Windows.Count ?? 0;
             menu.Items.Add(new Separator());
             menu.Items.Add(ShellMenus.Entry(count > 1 ? $"Fermer les {count} fenêtres" : "Fermer la fenêtre", () => _vm.CloseWindows(app)));
+            // Only when turned on in Windows (Settings › System › For developers), as on the
+            // taskbar, and never for File Explorer (the shell) or what WacUI cannot end.
+            if (EndTask.IsEnabledInWindows() && _vm.EndTaskTargets(app).Count > 0)
+            {
+                menu.Items.Add(ShellMenus.Entry("Fin de tâche", () => _vm.EndTaskOf(app)));
+            }
         }
 
         return menu;

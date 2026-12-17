@@ -23,6 +23,7 @@
 | 6a | Retours sur le PC principal (multi-écrans, luminosité, son, Wi-Fi, Bluetooth) | ✅ (PR #21, v1.0.1) |
 | 7 | Audit de sécurité et de performance ([docs/AUDIT.md](AUDIT.md)) | ✅ (PR #22, v1.1.0) |
 | 8 | Migration vers .NET 10 LTS | ✅ (PR #23, v1.1.0) |
+| 9 | Dock : « Fin de tâche » dans le menu clic droit | ⏳ en validation |
 
 ## Environnement de la VM (constaté au démarrage)
 - .NET SDK 8.0.428, GitHub CLI connecté (scopes `repo`, `workflow`). Depuis la phase 8 : SDK .NET 10.0.405 installé au niveau système (winget), à côté du SDK 8.
@@ -371,3 +372,13 @@ Rapport complet : [docs/AUDIT.md](AUDIT.md).
 | `WacUI-Setup.exe` | 51 Mo | 47 Mo |
 | `WacUI.exe` | 169 Mo | 155 Mo |
 | CPU au repos | 0,14 % | 0,12 % |
+
+## 9 — Dock : « Fin de tâche »
+Windows 11 propose « Fin de tâche » dans le menu clic droit de la barre des tâches (Paramètres › Système › Avancé, ou Espace développeurs sur les versions plus anciennes › Fin de tâche). Le Dock reprend cette entrée.
+
+**Réalisé**
+- Entrée « Fin de tâche » sous « Fermer la fenêtre », affichée seulement quand le réglage de Windows est activé (valeur `TaskbarEndTask` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings`, lue seulement).
+- Elle arrête immédiatement, sans demander d'enregistrer, les processus qui possèdent les fenêtres de l'application. Pour une application du Store, le processus de l'application est retrouvé derrière `ApplicationFrameHost.exe`.
+- Jamais proposée pour WacUI lui-même, les processus système (pid ≤ 4), ni les processus du shell : `explorer.exe`, `ApplicationFrameHost.exe`, `ShellExperienceHost.exe`, `StartMenuExperienceHost.exe`, `SearchHost.exe`, `TextInputHost.exe`, `sihost.exe`, `dwm.exe`, etc.
+- Aucun droit administrateur : un processus élevé que WacUI ne peut pas arrêter est simplement journalisé.
+- Tests : choix des processus (doublons, processus protégés, WacUI, pid système).

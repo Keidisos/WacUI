@@ -166,6 +166,42 @@ public static unsafe class TopLevelWindows
     public static void Minimize(nint hwnd) =>
         PInvoke.ShowWindow(new HWND(hwnd), SHOW_WINDOW_CMD.SW_MINIMIZE);
 
+    /// <summary>
+    /// The process that runs the app behind a window. A Store app's frame belongs to
+    /// ApplicationFrameHost, shared by every such app: the app's own process is the one that
+    /// owns the content window hosted in the frame. 0 if the window is gone.
+    /// </summary>
+    public static uint GetAppProcessId(nint hwnd)
+    {
+        var pid = WindowInfo.GetProcessId(hwnd);
+        if (pid == 0 || !string.Equals(Path.GetFileName(WindowInfo.GetProcessPath(pid)), "ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            return pid;
+        }
+
+        var children = new List<HWND>();
+        var gc = GCHandle.Alloc(children);
+        try
+        {
+            PInvoke.EnumChildWindows(new HWND(hwnd), s_collect, (nint)gc);
+        }
+        finally
+        {
+            gc.Free();
+        }
+
+        foreach (var child in children)
+        {
+            var childPid = WindowInfo.GetProcessId(child);
+            if (childPid != 0 && childPid != pid)
+            {
+                return childPid;
+            }
+        }
+
+        return pid; // suspended or still starting: only the host is known
+    }
+
     /// <summary>Asks the window to close (WM_CLOSE): the app may still ask to save its work.</summary>
     public static void Close(nint hwnd) =>
         PInvoke.PostMessage(new HWND(hwnd), PInvoke.WM_CLOSE, default, default);
