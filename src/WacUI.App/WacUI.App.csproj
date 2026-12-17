@@ -15,10 +15,16 @@
     <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
   </PropertyGroup>
 
-  <!-- Release package: one self-contained WacUI.exe for win-x64 (tools/build-installer.ps1). -->
+  <!--
+    Release package: one self-contained WacUI.exe for win-x64 (tools/build-installer.ps1).
+    Not compressed: compressed assemblies are unpacked into private memory at every start
+    (132 MB private instead of 70 MB, measured), while uncompressed ones are mapped from the
+    file. The installer compresses the exe anyway. ReadyToRun was measured too: +14 MB, no
+    faster start.
+  -->
   <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
   </PropertyGroup>
 
   <ItemGroup>

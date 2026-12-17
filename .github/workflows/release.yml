@@ -23,19 +23,22 @@ jobs:
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 8.0.x
 
+      # The tag name goes through the environment, never into the script text: a tag may
+      # contain quotes or semicolons, and this job holds a token that can write releases.
       - name: Read the version from the tag
         id: version
         shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          $version = '${{ github.ref_name }}'.TrimStart('v')
-          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Tag '${{ github.ref_name }}' is not of the form v1.2.3." }
-          "value=$version" >> $env:GITHUB_OUTPUT
+          if ($env:TAG -notmatch '^v(\d+\.\d+\.\d+)$') { throw "Tag '$env:TAG' is not of the form v1.2.3." }
+          "value=$($Matches[1])" >> $env:GITHUB_OUTPUT
 
       - name: Build and test
         run: |
@@ -57,8 +60,10 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.value }}
         run: |
-          gh release create '${{ github.ref_name }}' publish/WacUI-Setup.exe `
-            --title 'WacUI ${{ steps.version.outputs.value }}' `
+          gh release create $env:TAG publish/WacUI-Setup.exe `
+            --title "WacUI $env:VERSION" `
             --generate-notes `
             --verify-tag

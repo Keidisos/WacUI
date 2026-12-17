@@ -46,7 +46,8 @@ public static unsafe class TopLevelWindows
 
         var ownPid = (uint)Environment.ProcessId;
         var result = new List<TopLevelWindow>(handles.Count);
-        var processes = new Dictionary<uint, (string? Path, string? Aumid)>();
+        var known = Volatile.Read(ref s_processes);
+        var processes = new Dictionary<uint, ProcessInfo>();
         foreach (var hwnd in handles)
         {
             if (!IsAppWindow(hwnd))
@@ -62,7 +63,13 @@ public static unsafe class TopLevelWindows
 
             if (!processes.TryGetValue(pid, out var process))
             {
-                process = (WindowInfo.GetProcessPath(pid), GetPackagedAppUserModelId(pid));
+                // Opening the process twice per enumeration was most of its cost: reuse what the
+                // last enumeration read.
+                if (!known.TryGetValue(pid, out process))
+                {
+                    process = new ProcessInfo(WindowInfo.GetProcessPath(pid), GetPackagedAppUserModelId(pid));
+                }
+
                 processes[pid] = process;
             }
 
@@ -75,8 +82,16 @@ public static unsafe class TopLevelWindows
                 PInvoke.IsIconic(hwnd)));
         }
 
+        // Only the processes that still have windows are kept: one that exits drops out at the
+        // next enumeration (its windows' destruction asks for one), so a reused id is read afresh.
+        Volatile.Write(ref s_processes, processes);
         return result;
     }
+
+    private sealed record ProcessInfo(string? Path, string? Aumid);
+
+    /// <summary>Process path and AppUserModelID by process id, from the last enumeration.</summary>
+    private static Dictionary<uint, ProcessInfo> s_processes = [];
 
     /// <summary>
     /// Screen bounds (physical pixels, visible frame without the invisible resize borders) of

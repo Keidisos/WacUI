@@ -21,6 +21,7 @@
 | 5k | Réglages : intensité du flou et opacité du fond | ✅ (PR #19) |
 | 6 | Livraison (`WacUI-Setup.exe`) | ✅ (PR #20, v1.0.0) |
 | 6a | Retours sur le PC principal (multi-écrans, luminosité, son, Wi-Fi, Bluetooth) | ✅ (PR #21, v1.0.1) |
+| 7 | Audit de sécurité et de performance ([docs/AUDIT.md](AUDIT.md)) | ⏳ en validation |
 
 ## Environnement de la VM (constaté au démarrage)
 - .NET SDK 8.0.428, GitHub CLI connecté (scopes `repo`, `workflow`).
@@ -340,3 +341,14 @@ Six retours de l'utilisateur après l'installation de la v1.0.0 sur son PC (plus
 - Centre de contrôle impossible à refermer : si le menu « … » d'un réseau se fermait en même temps que le panneau (clic sur un autre élément de la barre, « Réglages Wi-Fi… »), le panneau restait en mode `StaysOpen`. Une fois rouvert, ni son bouton ni un clic ailleurs ne le fermaient. Le mode est maintenant rétabli dans tous les cas, et chaque panneau de la barre le rétablit aussi à sa fermeture.
 - Wi-Fi rejoint invisible : l'état ne venait que de la connexion Internet principale. Avec l'Ethernet branché, la connexion Wi-Fi n'apparaissait donc nulle part. `NetworkState` porte maintenant le réseau Wi-Fi rejoint, lu sur les profils de connexion actifs, et la tuile du centre de contrôle l'affiche. La liste est relue quand ce réseau change, et le réseau tout juste rejoint est marqué connecté en attendant que Windows le signale (20 s au plus).
 - Les messages d'erreur Wi-Fi de la PR étaient enregistrés en double encodage (« rÃ©seau ») : corrigé.
+
+## 7 — Audit de sécurité et de performance
+Rapport complet : [docs/AUDIT.md](AUDIT.md).
+
+**Réalisé**
+- Workflow de publication : le nom du tag passe par une variable d'environnement et est validé, au lieu d'être inséré dans le script. Les actions GitHub sont épinglées par hash de commit, et Dependabot propose leurs mises à jour.
+- Lancements durcis : les Paramètres n'acceptent que `ms-settings:`, le lien « À propos » que `https`, et `explorer.exe` et le Gestionnaire des tâches sont lancés par leur chemin complet.
+- Exe publié non compressé : 70 Mo de mémoire privée au lieu de 132, et un installeur de 51 Mo au lieu de 70.
+- Changements de titre des fenêtres limités à une relecture toutes les 500 ms, et informations des processus réutilisées d'une énumération à l'autre.
+
+**À décider** : la migration vers .NET 10 LTS, puisque .NET 8 n'est plus maintenu depuis le 10 novembre 2026.

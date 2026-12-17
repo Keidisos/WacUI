@@ -287,7 +287,7 @@ public sealed partial class TopBarViewModel : ObservableObject, IDisposable
     /// it; WacUI stays unelevated, and a cancelled prompt is only logged.
     /// </summary>
     [RelayCommand]
-    private void OpenTaskManager() => _launcher.Open("taskmgr.exe");
+    private void OpenTaskManager() => _launcher.Open(System.IO.Path.Combine(Environment.SystemDirectory, "Taskmgr.exe"));
 
     [RelayCommand]
     private void RestartWacUI()

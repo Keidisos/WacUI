@@ -430,7 +430,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             // Explorer shows the file selected in its folder, or opens the folder.
             var arguments = select ? $"/select,\"{path}\"" : $"\"{path}\"";
-            Process.Start(new ProcessStartInfo("explorer.exe", arguments) { UseShellExecute = true });
+            // Full path: never an explorer.exe found elsewhere first.
+            var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            Process.Start(new ProcessStartInfo(explorer, arguments) { UseShellExecute = true })?.Dispose();
         }
         catch (Exception ex)
         {

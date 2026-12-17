@@ -12,6 +12,7 @@ namespace WacUI.Services;
 public sealed class RunningAppsService : IDisposable
 {
     private static readonly TimeSpan Coalesce = TimeSpan.FromMilliseconds(120);
+    private static readonly TimeSpan TitleThrottle = TimeSpan.FromMilliseconds(500);
 
     private readonly ILogger<RunningAppsService> _logger;
     private readonly DispatcherTimer _timer;
@@ -20,6 +21,7 @@ public sealed class RunningAppsService : IDisposable
     private (string App, nint Handle, string Title, bool Minimized)[] _signature = [];
     private bool _refreshing;
     private bool _again;
+    private DateTime _lastRefreshUtc;
 
     public RunningAppsService(WindowEventsHook hook, ILogger<RunningAppsService> logger)
     {
@@ -56,6 +58,7 @@ public sealed class RunningAppsService : IDisposable
     public void RequestRefresh()
     {
         _timer.Stop();
+        _timer.Interval = Coalesce;
         _timer.Start();
     }
 
@@ -67,6 +70,12 @@ public sealed class RunningAppsService : IDisposable
             return;
         }
 
+        if (kind == WindowEventKind.Name)
+        {
+            RequestTitleRefresh(hwnd);
+            return;
+        }
+
         // Destroy events for windows we never listed are noise (tooltips, menus...).
         if (!TopLevelWindows.Exists(hwnd) && !_known.Contains(hwnd))
         {
@@ -74,6 +83,25 @@ public sealed class RunningAppsService : IDisposable
         }
 
         RequestRefresh();
+    }
+
+    /// <summary>
+    /// A title changed. Terminals and browsers animate theirs several times a second: titles
+    /// only feed previews and menus, so they are read again at most every
+    /// <see cref="TitleThrottle"/> (throttled, never postponed for good), not on each change.
+    /// </summary>
+    private void RequestTitleRefresh(nint hwnd)
+    {
+        // A refresh is coming anyway; or a hidden window, which a title cannot bring into the
+        // Dock (a visible one getting its first title can).
+        if (_timer.IsEnabled || (!_known.Contains(hwnd) && !TopLevelWindows.IsVisible(hwnd)))
+        {
+            return;
+        }
+
+        var wait = _lastRefreshUtc + TitleThrottle - DateTime.UtcNow;
+        _timer.Interval = wait > Coalesce ? wait : Coalesce;
+        _timer.Start();
     }
 
     private async Task RefreshAsync()
@@ -90,6 +118,7 @@ public sealed class RunningAppsService : IDisposable
             do
             {
                 _again = false;
+                _lastRefreshUtc = DateTime.UtcNow;
                 var apps = await Task.Run(() => DockLogic.Group(TopLevelWindows.Enumerate()));
                 Publish(apps);
             }
