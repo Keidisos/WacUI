@@ -22,6 +22,13 @@ public sealed class SettingsLauncher(ILogger<SettingsLauncher> logger)
 
     public void Open(string uri)
     {
+        // Only Settings pages: this must never become a way to start anything else.
+        if (!uri.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase))
+        {
+            logger.LogWarning("Refused to open {Uri}: not a Settings page", uri);
+            return;
+        }
+
         try
         {
             Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true })?.Dispose();
