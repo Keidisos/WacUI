@@ -732,7 +732,7 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         _stacks.Toggle(trash, anchor);
     }
 
-    /// <summary>The Recycle Bin's options, like a stack's: sort, view, then open and empty.</summary>
+    /// <summary>The Recycle Bin's options, like a stack's: sort, display, view, then open and empty.</summary>
     private ContextMenu TrashMenu(DockTrashItemViewModel trash)
     {
         var current = trash.Stack;
@@ -741,6 +741,13 @@ public partial class DockWindow : Window, IAutoHideSurface, IShellBar
         foreach (var (sort, label) in new[] { (StackSort.DateAdded, "Date de suppression"), (StackSort.Name, "Nom"), (StackSort.Kind, "Type") })
         {
             menu.Items.Add(ShellMenus.Check(label, current.Sort == sort, () => _vm.UpdateTrashStack(current with { Sort = sort })));
+        }
+
+        menu.Items.Add(new Separator());
+        menu.Items.Add(ShellMenus.Section("Afficher comme"));
+        foreach (var (display, label) in new[] { (StackDisplay.Stack, "Pile"), (StackDisplay.Folder, "Icône") })
+        {
+            menu.Items.Add(ShellMenus.Check(label, current.Display == display, () => _vm.UpdateTrashStack(current with { Display = display })));
         }
 
         menu.Items.Add(new Separator());

@@ -22,6 +22,7 @@ public sealed partial class DockViewModel : ObservableObject
     private readonly ShellIconProvider _icons;
     private readonly AppLauncher _launcher;
     private readonly RecycleBinService _recycleBin;
+    private int _trashIconVersion;
     private readonly AppNameResolver _names;
     private readonly INotificationService _notifications;
     private readonly TaskbarButtonsService _buttons;
@@ -163,6 +164,11 @@ public sealed partial class DockViewModel : ObservableObject
             vm.Icon = await _icons.GetIconAsync(vm.IconCandidates);
         }
         UpdateTrash(Trash.IsEmpty);
+        if (Trash.Stack.Display == StackDisplay.Stack)
+        {
+            _ = RefreshTrashAsync(force: true);
+        }
+
         foreach (var stack in _stackItems)
         {
             _icons.Invalidate(stack.Stack.Path);
@@ -528,10 +534,24 @@ public sealed partial class DockViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// The bin's icon, empty or full. File Explorer switches the bin's icon a moment after
+    /// the bin changes, so it is read again a little later, until it is up to date.
+    /// </summary>
     private async void UpdateTrash(bool empty)
     {
         Trash.IsEmpty = empty;
-        _icons.Invalidate(ShellItems.RecycleBin);
-        Trash.Icon = await _icons.GetIconAsync(ShellItems.RecycleBin);
+        var version = ++_trashIconVersion;
+        foreach (var delay in new[] { 0, 800, 2500, 6000 })
+        {
+            await Task.Delay(delay);
+            if (version != _trashIconVersion)
+            {
+                return; // the bin changed again
+            }
+
+            _icons.Invalidate(ShellItems.RecycleBin);
+            Trash.Icon = await _icons.GetIconAsync(ShellItems.RecycleBin);
+        }
     }
 }
