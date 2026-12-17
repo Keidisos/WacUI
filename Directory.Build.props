@@ -9,7 +9,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
 
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Company>WacUI</Company>
     <Product>WacUI</Product>
     <Copyright>Copyright © Keidisos</Copyright>
