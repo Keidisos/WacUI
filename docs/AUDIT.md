@@ -6,7 +6,7 @@ Audit du code de WacUI 1.0.1 (17 décembre 2026, environ 27 000 lignes : C#, XAM
 
 | # | Constat | Gravité | Statut |
 |---|---|---|---|
-| S1 | .NET 8 n'est plus maintenu depuis le 10 novembre 2026 : le runtime embarqué ne reçoit plus de correctifs de sécurité | **Élevée** | À décider (migration vers .NET 10 LTS) |
+| S1 | .NET 8 n'est plus maintenu depuis le 10 novembre 2026 : le runtime embarqué ne reçoit plus de correctifs de sécurité | **Élevée** | Corrigé : migration vers .NET 10 LTS (phase 8) |
 | S2 | Workflow de publication : le nom du tag était inséré tel quel dans un script PowerShell qui détient un jeton en écriture | Moyenne | Corrigé |
 | S3 | Actions GitHub référencées par une étiquette modifiable (`@v7`) | Faible | Corrigé (hash de commit + Dependabot) |
 | S4 | `SettingsLauncher.Open` et le lien « À propos » ouvraient n'importe quelle URI | Faible | Corrigé |
@@ -36,8 +36,8 @@ Un programme qui tourne déjà sous le compte de l'utilisateur peut tout faire s
 - **Installeur** : par utilisateur, sans élévation. L'exe extrait pour restaurer la barre des tâches va dans le dossier temporaire propre à l'installation (`{tmp}`). La valeur Run n'est supprimée que si elle pointe vers le dossier installé.
 - **Dépendances NuGet** : aucune vulnérabilité connue (`dotnet list package --vulnerable --include-transitive`).
 
-### S1 — Fin de support de .NET 8 (à décider)
-.NET 8 (LTS) n'est plus maintenu depuis le 10 novembre 2026. WacUI est publié en *self-contained* : chaque installation embarque ce runtime, qui ne recevra plus de correctif de sécurité. La version suivante maintenue est **.NET 10 (LTS, jusqu'en novembre 2028)**. La migration demande de changer la stack (TFM `net10.0-windows10.0.22621.0`, SDK, CI) : elle n'est pas faite sans ton accord. Les risques à vérifier sont CsWin32, NAudio, l'interop WinRT et WPF.
+### S1 — Fin de support de .NET 8 (corrigé)
+.NET 8 (LTS) n'est plus maintenu depuis le 10 novembre 2026. WacUI est publié en *self-contained* : chaque installation embarquait ce runtime, qui ne recevra plus de correctif de sécurité. WacUI passe à **.NET 10 (LTS, maintenu jusqu'en novembre 2028)**, avec l'accord de l'utilisateur (phase 8 de la ROADMAP) : TFM `net10.0-windows10.0.22621.0`, C# 14, paquets Microsoft.Extensions en 10.0. CsWin32, NAudio, l'interop WinRT et WPF fonctionnent sans modification du code.
 
 ### S2 — Injection dans le workflow de publication (corrigé)
 `release.yml` insérait `${{ github.ref_name }}` directement dans le texte du script PowerShell. Un nom de tag peut contenir `'` ou `;`. Seule une personne ayant le droit de pousser des tags pouvait l'exploiter, mais ce job détient un jeton capable d'écrire des releases. Le tag passe désormais par une variable d'environnement et est validé par `^v(\d+\.\d+\.\d+)$` avant tout usage.

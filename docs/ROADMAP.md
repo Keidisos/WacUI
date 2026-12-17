@@ -22,9 +22,10 @@
 | 6 | Livraison (`WacUI-Setup.exe`) | ✅ (PR #20, v1.0.0) |
 | 6a | Retours sur le PC principal (multi-écrans, luminosité, son, Wi-Fi, Bluetooth) | ✅ (PR #21, v1.0.1) |
 | 7 | Audit de sécurité et de performance ([docs/AUDIT.md](AUDIT.md)) | ✅ (PR #22) |
+| 8 | Migration vers .NET 10 LTS | ⏳ en validation |
 
 ## Environnement de la VM (constaté au démarrage)
-- .NET SDK 8.0.428, GitHub CLI connecté (scopes `repo`, `workflow`).
+- .NET SDK 8.0.428, GitHub CLI connecté (scopes `repo`, `workflow`). Depuis la phase 8 : SDK .NET 10.0.405 installé au niveau système (winget), à côté du SDK 8.
 - Inno Setup 6.7.3 installé **en portée utilisateur** : `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe`.
 - Dépôt rendu **public** pour pouvoir protéger `main` : PR obligatoire et check CI « Build & test » requis sur une branche à jour, force-push interdit. Les commits utilisent l'adresse GitHub noreply (`git config user.email` local au dépôt).
 - VirtualBox, adaptateur graphique « VirtualBox Graphics Adapter (WDDM) » : sans accélération 3D, DWM n'y rend ni la transparence Acrylic ni les coins arrondis. Depuis l'effet verre, la VM tourne en **VBoxSVGA avec accélération 3D** (256 Mo) : Direct3D 11.1, coins arrondis et Acrylic flouté rendus par DWM. WPF dessine alors avec la carte graphique : ~63 Mo privés au repos au lieu de ~40 (mesuré à l'identique sur `main`, sans l'effet verre).
@@ -351,4 +352,22 @@ Rapport complet : [docs/AUDIT.md](AUDIT.md).
 - Exe publié non compressé : 70 Mo de mémoire privée au lieu de 132, et un installeur de 51 Mo au lieu de 70.
 - Changements de titre des fenêtres limités à une relecture toutes les 500 ms, et informations des processus réutilisées d'une énumération à l'autre.
 
-**À décider** : la migration vers .NET 10 LTS, puisque .NET 8 n'est plus maintenu depuis le 10 novembre 2026.
+**À décider** : la migration vers .NET 10 LTS, puisque .NET 8 n'est plus maintenu depuis le 10 novembre 2026. Décidée et faite en phase 8.
+
+## 8 — Migration vers .NET 10 LTS
+.NET 8 n'est plus maintenu depuis le 10 novembre 2026 (constat S1 de l'audit). .NET 10 est maintenu jusqu'en novembre 2028.
+
+**Réalisé**
+- TFM `net10.0-windows10.0.22621.0`, C# 14, `global.json` sur le SDK 10.0.
+- Paquets Microsoft.Extensions (Hosting, Logging), System.Management, Serilog.Extensions.Hosting et TimeProvider.Testing en 10.0. CommunityToolkit.Mvvm, NAudio, CsWin32 et Serilog.Sinks.File restent à leur version, compatible.
+- CI (`build.yml`, `release.yml`), `run-dev.ps1`, README et CLAUDE.md passés à .NET 10.
+- Aucune modification du code n'a été nécessaire : la compilation passe sans avertissement et les 355 tests passent.
+- Version publiée mesurée dans la VM :
+
+| Mesure | .NET 8 | .NET 10 |
+|---|---|---|
+| Mémoire privée | 70 Mo | 70 Mo |
+| Working set | 162 Mo | 157 Mo |
+| `WacUI-Setup.exe` | 51 Mo | 47 Mo |
+| `WacUI.exe` | 169 Mo | 155 Mo |
+| CPU au repos | 0,14 % | 0,12 % |

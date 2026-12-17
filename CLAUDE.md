@@ -13,8 +13,8 @@ Dépôt : https://github.com/Keidisos/WacUI — langue du code et des commits : 
 - Comme WacUI tourne sur l'environnement de dev de l'utilisateur, un bug peut gêner son travail : arrête WacUI (`tools/run-dev.ps1 -Stop`) dès que tu n'en as plus besoin pour un test.
 
 ## Stack (ne pas changer sans validation de l'utilisateur)
-- C# / **.NET 8**, **WPF**, MVVM (CommunityToolkit.Mvvm), DI via Microsoft.Extensions.Hosting.
-- Interop Win32 via **CsWin32** (P/Invoke générés) ; API WinRT via le TFM `net8.0-windows10.0.22621.0`.
+- C# / **.NET 10** (LTS), **WPF**, MVVM (CommunityToolkit.Mvvm), DI via Microsoft.Extensions.Hosting.
+- Interop Win32 via **CsWin32** (P/Invoke générés) ; API WinRT via le TFM `net10.0-windows10.0.22621.0`.
 - Audio : **NAudio** (Core Audio : volume, muet, périphérique de sortie).
 - Tests : xUnit pour la logique (services, parsing des raccourcis, modèles).
 - Packaging : `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`, puis **Inno Setup** (`installer/WacUI.iss`) → `WacUI-Setup.exe`.
