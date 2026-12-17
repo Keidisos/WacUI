@@ -37,6 +37,10 @@ public sealed unsafe class GlassBackdrop : IDisposable
     private const uint WM_DWMCOLORIZATIONCOLORCHANGED = 0x0320;
     private const uint WM_RENEW = 0x8000 + 0x47; // WM_APP + n: renew the material now
 
+    /// <summary>Renewal once an activation change has settled (a panel taking the keyboard).</summary>
+    private const nuint ActivationRenewal = 3;
+    private const uint ActivationRenewalMs = 250;
+
     /// <summary>
     /// Renewals after a change of wallpaper or theme: Windows fades the new wallpaper in and
     /// applies the colours over a moment, so the material is renewed again once it is done.
@@ -44,7 +48,10 @@ public sealed unsafe class GlassBackdrop : IDisposable
     private static readonly (nuint Id, uint DelayMs)[] s_lateRenewals = [(1, 700), (2, 2500)];
 
     private static readonly WNDPROC s_wndProc = WndProc;
+    private static readonly HashSet<nint> s_live = [];
     private static bool s_registered;
+    private static ForegroundWindowHook? s_foreground;
+    private static bool s_ownForeground;
 
     private HWND _hwnd;
     private PixelRect _rect;
@@ -84,6 +91,8 @@ public sealed unsafe class GlassBackdrop : IDisposable
             throw new Win32Exception(Marshal.GetLastWin32Error(), "CreateWindowEx failed");
         }
 
+        s_live.Add(_hwnd);
+        WatchForeground();
         Dwm.SetDarkMode(_hwnd, dark);
         Dwm.SetCorners(_hwnd, corners);
         Dwm.HideBorder(_hwnd); // the surface draws its own light rim
@@ -153,10 +162,53 @@ public sealed unsafe class GlassBackdrop : IDisposable
     {
         if (!_hwnd.IsNull)
         {
+            s_live.Remove(_hwnd);
             PInvoke.DestroyWindow(_hwnd);
             _hwnd = HWND.Null;
         }
     }
+
+    /// <summary>
+    /// The keyboard moved to, from or between WacUI's windows (a panel opening, closing, or
+    /// another one opening): DWM then draws the other backdrops inactive, a flat grey, while
+    /// WacUI may stay the active app (no WM_ACTIVATEAPP). Every backdrop is renewed.
+    /// </summary>
+    private static void WatchForeground()
+    {
+        if (s_foreground is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            s_foreground = new ForegroundWindowHook(ownProcess: true);
+        }
+        catch (InvalidOperationException)
+        {
+            return; // WM_ACTIVATEAPP still covers the app's activation
+        }
+
+        s_ownForeground = IsOwn(WindowInfo.GetForegroundWindow());
+        s_foreground.ForegroundChanged += hwnd =>
+        {
+            var own = IsOwn(hwnd);
+            var renew = own || s_ownForeground;
+            s_ownForeground = own;
+            if (!renew)
+            {
+                return; // between other apps: WacUI's look does not change
+            }
+
+            foreach (var live in s_live)
+            {
+                PInvoke.PostMessage(new HWND(live), WM_RENEW, default, default);
+                PInvoke.SetTimer(new HWND(live), ActivationRenewal, ActivationRenewalMs, null);
+            }
+        };
+    }
+
+    private static bool IsOwn(nint hwnd) => hwnd != 0 && WindowInfo.GetProcessId(hwnd) == (uint)Environment.ProcessId;
 
     private static LRESULT WndProc(HWND hwnd, uint msg, WPARAM wParam, LPARAM lParam)
     {
@@ -175,6 +227,7 @@ public sealed unsafe class GlassBackdrop : IDisposable
             // then draw the material inactive, a flat grey. Renewed once the change is done.
             case WM_ACTIVATEAPP:
                 PInvoke.PostMessage(hwnd, WM_RENEW, default, default);
+                PInvoke.SetTimer(hwnd, ActivationRenewal, ActivationRenewalMs, null);
                 return PInvoke.DefWindowProc(hwnd, msg, wParam, lParam);
 
             // New wallpaper, theme, colours or display: the material would keep the old look
@@ -191,7 +244,7 @@ public sealed unsafe class GlassBackdrop : IDisposable
             case WM_RENEW:
                 Renew(hwnd);
                 return new LRESULT(0);
-            case WM_TIMER when s_lateRenewals.Any(r => r.Id == wParam.Value):
+            case WM_TIMER when wParam.Value == ActivationRenewal || s_lateRenewals.Any(r => r.Id == wParam.Value):
                 PInvoke.KillTimer(hwnd, wParam.Value);
                 Renew(hwnd);
                 return new LRESULT(0);
@@ -201,8 +254,9 @@ public sealed unsafe class GlassBackdrop : IDisposable
     }
 
     /// <summary>
-    /// Has DWM draw the material again, as a click on WacUI did: the backdrop is set again,
-    /// the frame recomputed, and the window drawn active.
+    /// Has DWM draw the material again. Drawing the window active or recomputing its frame is
+    /// not enough once DWM has fallen back to the flat colour: the backdrop is switched off and
+    /// on again, which DWM honours at once.
     /// </summary>
     private static void Renew(HWND hwnd)
     {
@@ -211,10 +265,8 @@ public sealed unsafe class GlassBackdrop : IDisposable
             return; // done when it is shown (Show)
         }
 
+        Dwm.DisableBackdrop(hwnd);
         Dwm.TryEnableAcrylic(hwnd);
-        PInvoke.SetWindowPos(hwnd, HWND.Null, 0, 0, 0, 0,
-            SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED | SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE |
-            SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOOWNERZORDER);
         ShellWindowStyles.DrawAsActive(hwnd);
     }
 }
