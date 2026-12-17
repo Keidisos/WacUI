@@ -10,7 +10,7 @@ Download `WacUI-Setup.exe` from the [releases](https://github.com/Keidisos/WacUI
 Installing over a running WacUI closes it first, and so does uninstalling (Settings › Apps › Installed apps › WacUI); both put the Windows taskbar back. The uninstaller asks whether to delete your settings in `%LOCALAPPDATA%\WacUI` (Dock, menu bar layout, logs); keep them if you plan to reinstall.
 
 ## Features
-- **Top bar**: WacUI menu (about, settings, restart or quit WacUI), power menu (sleep, restart, shut down, lock, sign out), active application name, icons of the apps running in the background (notification area), a control center (Wi-Fi/Ethernet, Bluetooth, do not disturb, power mode, display brightness, sound and output, now playing), battery, clock with a calendar popup, notification center (the Windows notifications grouped by app, with a dot for new ones).
+- **Top bar**: WacUI menu (about, settings, restart or quit WacUI), power menu (sleep, restart, shut down, lock, sign out), active application name, icons of the apps running in the background (notification area), a control center (Wi-Fi/Ethernet with options to disconnect or forget a network, Bluetooth with the paired devices, do not disturb, the brightness of each display, sound and output, now playing), battery, clock with a calendar popup, notification center (the Windows notifications grouped by app, with a dot for new ones).
 - **Dock**: pinned apps (imported from the taskbar), running apps with indicators, live window previews on hover, badges (notifications, progress, overlay icons), stacks (Downloads, and the Recycle Bin as a stack), Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
 - Glass look: the Windows 11 Acrylic material blurs what is behind the top bar, its menus, the Dock and the Launchpad, with a light rim. It follows the light/dark theme and the "Transparency effects" setting, and falls back to near-opaque surfaces when that setting is off.
 - Light/dark theme and accent colour, per-monitor DPI, a menu bar and a Dock on every monitor.
@@ -54,7 +54,7 @@ Pass `--dry-run-session` to log the lock / sleep / restart / shut down / sign ou
 powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -AppArgs '--dry-run-session'
 ```
 
-Pass `--fake-providers` to simulate a battery, Wi-Fi networks, Bluetooth, display brightness and a media player (handy in a VM that has none). Sound and power mode stay real. Secured fake networks accept the password `wacui1234`:
+Pass `--fake-providers` to simulate a battery, Wi-Fi networks, Bluetooth with paired devices, two displays with their own brightness and a media player (handy in a VM that has none). Sound and power mode stay real. Secured fake networks accept the password `wacui1234`:
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -AppArgs '--fake-providers'
 ```
