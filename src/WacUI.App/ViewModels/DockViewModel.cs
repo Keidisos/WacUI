@@ -231,6 +231,42 @@ public sealed partial class DockViewModel : ObservableObject
         _logger.LogInformation("Close requested for {Name} ({Count} window(s))", item.Name, item.Running?.Windows.Count ?? 0);
     }
 
+    /// <summary>The processes "End task" would end for this app now (none: the command is not offered).</summary>
+    public IReadOnlyList<uint> EndTaskTargets(DockAppItemViewModel item) =>
+        EndTask.SelectProcesses(
+            (item.Running?.Windows ?? []).Select(w => TopLevelWindows.GetAppProcessId(w.Handle)).Select(pid => (pid, WindowInfo.GetProcessPath(pid))),
+            (uint)Environment.ProcessId);
+
+    /// <summary>
+    /// "End task", as on the Windows taskbar: ends the app's processes at once (unsaved work is
+    /// lost). They are read again here, at the click, so an id freed since the menu opened is
+    /// never used. An elevated app cannot be ended from WacUI, which is not.
+    /// </summary>
+    public void EndTaskOf(DockAppItemViewModel item)
+    {
+        var targets = EndTaskTargets(item);
+        var ended = 0;
+        foreach (var pid in targets)
+        {
+            try
+            {
+                using var process = System.Diagnostics.Process.GetProcessById((int)pid);
+                process.Kill();
+                ended++;
+            }
+            catch (ArgumentException)
+            {
+                ended++; // already gone
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+            {
+                _logger.LogWarning(ex, "End task: could not end process {Pid} of {Name}", pid, item.Name);
+            }
+        }
+
+        _logger.LogInformation("End task for {Name}: {Ended} of {Count} process(es) ended", item.Name, ended, targets.Count);
+    }
+
     /// <summary>Keeps a running app in the Dock. With <paramref name="save"/> false the pin is provisional (drag in progress).</summary>
     public void Pin(DockAppItemViewModel item, int? index = null, bool save = true)
     {
