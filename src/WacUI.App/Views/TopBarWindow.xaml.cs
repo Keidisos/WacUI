@@ -93,7 +93,13 @@ public partial class TopBarWindow : Window, IAutoHideSurface, IShellBar
             Glass.Attach(popup);
             // An open popup keeps the bar on screen; closing it may let the bar hide.
             popup.Opened += (_, _) => _autoHide?.Evaluate();
-            popup.Closed += (_, _) => _autoHide?.Evaluate();
+            popup.Closed += (_, _) =>
+            {
+                // A panel holds itself open while it shows a menu (Wi-Fi options): whatever
+                // happened meanwhile, it opens next time closing on a click elsewhere.
+                popup.StaysOpen = false;
+                _autoHide?.Evaluate();
+            };
         }
 
         MouseLeave += (_, _) => _autoHide?.Evaluate();

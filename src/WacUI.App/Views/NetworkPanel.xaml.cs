@@ -57,13 +57,17 @@ public partial class NetworkPanel : UserControl
 
         menu.Closed += (_, _) => Dispatcher.BeginInvoke(() =>
         {
-            if (popup is null || !popup.IsOpen)
+            if (popup is null)
             {
                 return;
             }
 
-            if (!acted && !IsMouseOver)
+            if (!popup.IsOpen || (!acted && !IsMouseOver))
             {
+                // Closed meanwhile (an action, another bar item) or the click was elsewhere.
+                // StaysOpen goes back to false first: left true, the next time the panel
+                // opened neither its button nor a click elsewhere would close it.
+                popup.StaysOpen = false;
                 popup.IsOpen = false;
                 return;
             }
