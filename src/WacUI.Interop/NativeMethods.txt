@@ -42,6 +42,8 @@ DwmExtendFrameIntoClientArea
 DWMWINDOWATTRIBUTE
 DWM_SYSTEMBACKDROP_TYPE
 DWM_WINDOW_CORNER_PREFERENCE
+CreateRectRgn
+SetWindowRgn
 
 // Foreground tracking
 SetWinEventHook

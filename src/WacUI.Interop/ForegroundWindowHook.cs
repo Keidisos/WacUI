@@ -7,15 +7,14 @@ namespace WacUI.Interop;
 /// <summary>
 /// Event-driven foreground tracking (SetWinEventHook EVENT_SYSTEM_FOREGROUND), no polling.
 /// Create it on a thread with a message loop (the UI thread): callbacks arrive there.
-/// WacUI's own windows are skipped, unless asked for.
+/// WacUI's own windows are skipped.
 /// </summary>
 public sealed class ForegroundWindowHook : IDisposable
 {
     private readonly WINEVENTPROC _callback; // kept alive while the hook exists
     private HWINEVENTHOOK _hook;
 
-    /// <param name="ownProcess">Also report WacUI's own windows (a panel taking the keyboard).</param>
-    public ForegroundWindowHook(bool ownProcess = false)
+    public ForegroundWindowHook()
     {
         _callback = OnWinEvent;
         _hook = PInvoke.SetWinEventHook(
@@ -25,7 +24,7 @@ public sealed class ForegroundWindowHook : IDisposable
             _callback,
             0,
             0,
-            ownProcess ? PInvoke.WINEVENT_OUTOFCONTEXT : PInvoke.WINEVENT_OUTOFCONTEXT | PInvoke.WINEVENT_SKIPOWNPROCESS);
+            PInvoke.WINEVENT_OUTOFCONTEXT | PInvoke.WINEVENT_SKIPOWNPROCESS);
         if (_hook.IsNull)
         {
             throw new InvalidOperationException("SetWinEventHook(EVENT_SYSTEM_FOREGROUND) failed.");
