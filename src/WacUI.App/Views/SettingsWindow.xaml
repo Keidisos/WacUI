@@ -241,6 +241,71 @@
                             </Border>
                         </StackPanel>
 
+                        <!-- Appearance -->
+                        <StackPanel Style="{StaticResource Page}" Visibility="{Binding IsAppearance, Converter={StaticResource Visible}}">
+                            <Border Style="{StaticResource Group}" IsEnabled="{Binding GlassAvailable}">
+                                <StackPanel>
+                                    <Grid Style="{StaticResource Row}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="220" />
+                                            <ColumnDefinition Width="56" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,8,16,8" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource RowLabel}" Text="Intensité du flou" />
+                                            <TextBlock Style="{StaticResource RowHint}" Text="Plus bas, le bureau transparaît plus net." />
+                                        </StackPanel>
+                                        <Slider Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                AutomationProperties.Name="Intensité du flou"
+                                                IsSnapToTickEnabled="True"
+                                                Maximum="100"
+                                                Minimum="0"
+                                                Style="{StaticResource VolumeSlider}"
+                                                TickFrequency="5"
+                                                Value="{Binding BlurIntensity}" />
+                                        <TextBlock Grid.Column="2"
+                                                   HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center"
+                                                   Style="{StaticResource RowLabel}"
+                                                   Foreground="{DynamicResource Popup.Secondary}"
+                                                   Text="{Binding BlurIntensity, StringFormat={}{0} %}" />
+                                    </Grid>
+                                    <Border Style="{StaticResource RowSeparator}" />
+                                    <Grid Style="{StaticResource Row}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="220" />
+                                            <ColumnDefinition Width="56" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,8,16,8" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource RowLabel}" Text="Opacité du fond" />
+                                            <TextBlock Style="{StaticResource RowHint}" Text="Plus haut, les fonds se rapprochent de la couleur du thème." />
+                                        </StackPanel>
+                                        <Slider Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                AutomationProperties.Name="Opacité du fond"
+                                                IsSnapToTickEnabled="True"
+                                                Maximum="100"
+                                                Minimum="0"
+                                                Style="{StaticResource VolumeSlider}"
+                                                TickFrequency="5"
+                                                Value="{Binding TintOpacity}" />
+                                        <TextBlock Grid.Column="2"
+                                                   HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center"
+                                                   Style="{StaticResource RowLabel}"
+                                                   Foreground="{DynamicResource Popup.Secondary}"
+                                                   Text="{Binding TintOpacity, StringFormat={}{0} %}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Margin="12,0,12,0"
+                                       Style="{StaticResource RowHint}"
+                                       Text="Les effets de transparence de Windows sont désactivés : WacUI utilise un fond opaque. Activez-les dans Paramètres › Personnalisation › Couleurs."
+                                       Visibility="{Binding GlassAvailable, Converter={StaticResource Visible}, ConverterParameter=Invert}" />
+                        </StackPanel>
+
                         <!-- Menu bar -->
                         <StackPanel Style="{StaticResource Page}" Visibility="{Binding IsMenuBar, Converter={StaticResource Visible}}">
                             <Border Style="{StaticResource Group}">

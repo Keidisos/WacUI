@@ -37,6 +37,9 @@ public sealed class SettingsStore(string filePath, ILogger<SettingsStore> logger
             settings.TopBar ??= new TopBarSettings();
             settings.Dock ??= new DockSettings();
             settings.Taskbar ??= new TaskbarSettings();
+            settings.Appearance ??= new AppearanceSettings();
+            settings.Appearance.BlurIntensity = AppearanceSettings.Clamp(settings.Appearance.BlurIntensity);
+            settings.Appearance.TintOpacity = AppearanceSettings.Clamp(settings.Appearance.TintOpacity);
             logger.LogInformation("Loaded settings from {Path}", FilePath);
             return settings;
         }

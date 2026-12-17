@@ -11,6 +11,7 @@ using WacUI.Core.Clock;
 using WacUI.Core.Settings;
 using WacUI.Core.TopBar;
 using WacUI.Services;
+using WacUI.Themes;
 
 namespace WacUI.ViewModels;
 
@@ -69,6 +70,14 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _hideWindowsTaskbar;
+
+    // ----- Appearance -----
+
+    [ObservableProperty]
+    private int _blurIntensity;
+
+    [ObservableProperty]
+    private int _tintOpacity;
 
     // ----- Menu bar -----
 
@@ -131,7 +140,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ----- Window -----
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGeneral), nameof(IsMenuBar), nameof(IsClock), nameof(IsDock), nameof(IsAbout))]
+    [NotifyPropertyChangedFor(nameof(IsGeneral), nameof(IsAppearance), nameof(IsMenuBar), nameof(IsClock), nameof(IsDock), nameof(IsAbout))]
     private SettingsSection _selectedSection;
 
     [ObservableProperty]
@@ -161,6 +170,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Sections =
         [
             new("general", "Général", ""),
+            new("appearance", "Apparence", "\uE771"),
             new("menubar", "Barre de menus", ""),
             new("clock", "Horloge", ""),
             new("dock", "Dock", ""),
@@ -192,7 +202,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool IsGeneral => SelectedSection.Key == "general";
 
+    public bool IsAppearance => SelectedSection.Key == "appearance";
+
     public bool IsMenuBar => SelectedSection.Key == "menubar";
+
+    /// <summary>The Windows material is drawn (transparency effects on): the appearance settings apply.</summary>
+    public bool GlassAvailable => Glass.IsEnabled;
 
     public bool IsClock => SelectedSection.Key == "clock";
 
@@ -240,11 +255,15 @@ public sealed partial class SettingsViewModel : ObservableObject
                 }
 
                 return;
+            case nameof(BlurIntensity) or nameof(TintOpacity):
+                // Seen at once on the bars and the Dock; saved a moment after the slider stops.
+                _service.PreviewAppearance(BlurIntensity, TintOpacity);
+                break;
             case nameof(DockIconSize) when DockMagnifiedSize < DockIconSize:
                 DockMagnifiedSize = DockIconSize;
                 break;
             case nameof(SelectedSection) or nameof(StatusText) or nameof(ClockPreview) or nameof(CustomFormatError)
-                or nameof(HasCustomFormat) or nameof(IsGeneral) or nameof(IsMenuBar) or nameof(IsClock)
+                or nameof(HasCustomFormat) or nameof(IsGeneral) or nameof(IsAppearance) or nameof(IsMenuBar) or nameof(IsClock)
                 or nameof(IsDock) or nameof(IsAbout):
                 return;
         }
@@ -261,6 +280,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             StartWithWindows = _autoStart.IsEnabled;
             HideWindowsTaskbar = settings.Taskbar.HideWindowsTaskbar;
+            BlurIntensity = settings.Appearance.BlurIntensity;
+            TintOpacity = settings.Appearance.TintOpacity;
             TopBarAutoHide = settings.TopBar.AutoHide;
             TopBarAllMonitors = settings.TopBar.AllMonitors;
             NotificationArea = settings.TopBar.NotificationArea;
@@ -289,6 +310,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         var settings = _service.Snapshot();
         settings.Taskbar.HideWindowsTaskbar = HideWindowsTaskbar;
+        settings.Appearance.BlurIntensity = AppearanceSettings.Clamp(BlurIntensity);
+        settings.Appearance.TintOpacity = AppearanceSettings.Clamp(TintOpacity);
         settings.TopBar.AutoHide = TopBarAutoHide;
         settings.TopBar.AllMonitors = TopBarAllMonitors;
         settings.TopBar.NotificationArea = NotificationArea;

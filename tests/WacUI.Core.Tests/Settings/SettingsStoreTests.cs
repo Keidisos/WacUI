@@ -93,6 +93,31 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.True(loaded.TopBar.NotificationArea);
         Assert.True(loaded.Dock.AllMonitors);
         Assert.True(loaded.Taskbar.HideWindowsTaskbar);
+        Assert.Equal(100, loaded.Appearance.BlurIntensity);
+        Assert.Equal(0, loaded.Appearance.TintOpacity);
+    }
+
+    [Fact]
+    public void Load_AppearanceOutOfRange_IsBroughtBackToPercentages()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, """{ "Appearance": { "BlurIntensity": 180, "TintOpacity": -20 } }""");
+
+        var loaded = CreateStore().Load();
+
+        Assert.Equal(100, loaded.Appearance.BlurIntensity);
+        Assert.Equal(0, loaded.Appearance.TintOpacity);
+    }
+
+    [Fact]
+    public void Load_NullAppearanceSection_IsReplacedByDefaults()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, """{ "Appearance": null }""");
+
+        var loaded = CreateStore().Load();
+
+        Assert.Equal(100, loaded.Appearance.BlurIntensity);
     }
 
     [Fact]

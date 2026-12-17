@@ -26,6 +26,9 @@ public enum SettingsChange
 
     /// <summary>Dock options read live (window previews, badges): nothing to rebuild.</summary>
     DockLive = 1 << 5,
+
+    /// <summary>Blur and tint of the glass: the brushes and backdrops are updated in place.</summary>
+    Appearance = 1 << 6,
 }
 
 public static class SettingsChanges
@@ -69,6 +72,11 @@ public static class SettingsChanges
             change |= SettingsChange.Taskbar;
         }
 
+        if (!Same(before.Appearance, after.Appearance))
+        {
+            change |= SettingsChange.Appearance;
+        }
+
         return change;
     }
 
@@ -82,6 +90,7 @@ public static class SettingsChanges
         CopyValues(source.TopBar, target.TopBar);
         CopyValues(source.Dock, target.Dock);
         CopyValues(source.Taskbar, target.Taskbar);
+        CopyValues(source.Appearance, target.Appearance);
     }
 
     /// <summary>The Dock values that need a rebuild (those read live left out).</summary>

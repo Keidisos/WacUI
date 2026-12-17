@@ -83,6 +83,10 @@ Open **Settings…** from the WacUI menu (the W logo): every option below is the
   },
   "Taskbar": {
     "HideWindowsTaskbar": true  // hide the Windows taskbar while WacUI runs
+  },
+  "Appearance": {
+    "BlurIntensity": 100,    // 0 to 100: how much of the Windows blur covers the desktop (lower shows it sharper)
+    "TintOpacity": 0         // 0 to 100: moves the glass toward an opaque fill in the theme's colours
   }
 }
 ```

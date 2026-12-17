@@ -70,6 +70,53 @@ public class SettingsChangesTests
     }
 
     [Fact]
+    public void Compare_Appearance_RebuildsNothing()
+    {
+        var before = new AppSettings();
+        var blur = SettingsChanges.Clone(before);
+        blur.Appearance.BlurIntensity = 60;
+        var tint = SettingsChanges.Clone(before);
+        tint.Appearance.TintOpacity = 30;
+
+        Assert.Equal(SettingsChange.Appearance, SettingsChanges.Compare(before, blur));
+        Assert.Equal(SettingsChange.Appearance, SettingsChanges.Compare(before, tint));
+    }
+
+    [Fact]
+    public void CopyInto_CopiesTheAppearance()
+    {
+        var target = new AppSettings();
+        var appearance = target.Appearance;
+        var source = SettingsChanges.Clone(target);
+        source.Appearance.BlurIntensity = 40;
+        source.Appearance.TintOpacity = 70;
+
+        SettingsChanges.CopyInto(source, target);
+
+        Assert.Same(appearance, target.Appearance);
+        Assert.Equal(40, target.Appearance.BlurIntensity);
+        Assert.Equal(70, target.Appearance.TintOpacity);
+    }
+
+    [Theory]
+    [InlineData(-5, 0)]
+    [InlineData(0, 0)]
+    [InlineData(55, 55)]
+    [InlineData(100, 100)]
+    [InlineData(250, 100)]
+    public void Appearance_Clamp_KeepsAPercentage(int value, int expected) =>
+        Assert.Equal(expected, AppearanceSettings.Clamp(value));
+
+    [Fact]
+    public void Appearance_Defaults_AreTheFullMaterialAndTheLightestTint()
+    {
+        var appearance = new AppSettings().Appearance;
+
+        Assert.Equal(100, appearance.BlurIntensity);
+        Assert.Equal(0, appearance.TintOpacity);
+    }
+
+    [Fact]
     public void Clone_IsDeep()
     {
         var settings = new AppSettings();

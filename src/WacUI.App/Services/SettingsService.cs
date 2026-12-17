@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using WacUI.Core.Clock;
 using WacUI.Core.Settings;
 using WacUI.Interop;
+using WacUI.Themes;
 using WacUI.ViewModels;
 
 namespace WacUI.Services;
@@ -20,10 +21,17 @@ public sealed class SettingsService(
     WindowEventsHook windowEvents,
     ClockService clock,
     DockViewModel dock,
+    ThemeManager themes,
     ILogger<SettingsService> logger)
 {
     /// <summary>A copy of the current settings, to edit.</summary>
     public AppSettings Snapshot() => SettingsChanges.Clone(settings);
+
+    /// <summary>
+    /// Shows a blur intensity and a tint opacity at once, without saving them (a slider being
+    /// moved): <see cref="Apply"/> saves them a moment later. UI thread.
+    /// </summary>
+    public void PreviewAppearance(int blurIntensity, int tintOpacity) => themes.ApplyAppearance(blurIntensity, tintOpacity);
 
     /// <summary>Makes <paramref name="edited"/> the current settings: saved, then applied. UI thread.</summary>
     public void Apply(AppSettings edited)
@@ -51,6 +59,11 @@ public sealed class SettingsService(
         {
             clock.Start(settings.Clock.ShowSeconds);
             clock.Refresh();
+        }
+
+        if (change.HasFlag(SettingsChange.Appearance))
+        {
+            themes.ApplyAppearance(settings.Appearance.BlurIntensity, settings.Appearance.TintOpacity);
         }
 
         if (change.HasFlag(SettingsChange.Taskbar))
