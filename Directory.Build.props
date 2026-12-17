@@ -17,4 +17,9 @@
     <!-- Warnings are errors on CI (dotnet build -p:ContinuousIntegrationBuild=true) -->
     <TreatWarningsAsErrors Condition="'$(ContinuousIntegrationBuild)' == 'true'">true</TreatWarningsAsErrors>
   </PropertyGroup>
+
+  <!-- Single-file release package: symbols go inside the assemblies, no .pdb beside WacUI.exe. -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
 </Project>
