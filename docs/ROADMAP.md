@@ -18,7 +18,7 @@
 | 5h | Dock : badges (notifications, progression) | ✅ (PR #15) |
 | 5i | Launchpad : menu contextuel (clic droit) | ✅ (PR #16) |
 | 5j | Dock : piles (Téléchargements) | ✅ (PR #17, #18) |
-| 5k | Réglages : intensité du flou et opacité du fond | ⏳ en validation |
+| 5k | Réglages : intensité du flou et opacité du fond | ✅ (PR #19) |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
