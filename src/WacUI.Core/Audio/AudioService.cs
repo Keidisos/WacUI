@@ -11,6 +11,12 @@ namespace WacUI.Core.Audio;
 /// Default output volume, mute and device list through Core Audio (NAudio), driven by
 /// endpoint notifications (no polling). Switching the default output uses the undocumented
 /// IPolicyConfig interface (see <see cref="AudioPolicyConfig"/>).
+/// <para>
+/// Core Audio waits for a volume callback in progress before it lets an endpoint go: the
+/// callback therefore never waits for the lock (it schedules a refresh instead), and an
+/// endpoint that stops being the default is released outside the lock. Otherwise switching
+/// the output could hang the refresh for good, and WacUI no longer followed Windows.
+/// </para>
 /// </summary>
 public sealed class AudioService : IAudioService, IDisposable
 {
@@ -114,7 +120,7 @@ public sealed class AudioService : IAudioService, IDisposable
             }
 
             _disposed = true;
-            ReplaceDevice(null);
+            Release(ReplaceDevice(null));
             try
             {
                 _enumerator.UnregisterEndpointNotificationCallback(_client);
@@ -130,6 +136,7 @@ public sealed class AudioService : IAudioService, IDisposable
     private void Refresh()
     {
         AudioState state;
+        MMDevice? released = null;
         lock (_gate)
         {
             if (_disposed)
@@ -159,12 +166,12 @@ public sealed class AudioService : IAudioService, IDisposable
                     }
                     else
                     {
-                        ReplaceDevice(next);
+                        released = ReplaceDevice(next);
                     }
                 }
                 else
                 {
-                    ReplaceDevice(null);
+                    released = ReplaceDevice(null);
                 }
 
                 state = _device is null
@@ -176,7 +183,7 @@ public sealed class AudioService : IAudioService, IDisposable
                         _device.ID,
                         devices);
             }
-            catch (COMException ex)
+            catch (Exception ex) when (ex is COMException or InvalidCastException or InvalidOperationException or ArgumentException)
             {
                 _logger.LogWarning(ex, "Could not read the audio endpoints");
                 state = AudioState.NoDevice;
@@ -190,15 +197,17 @@ public sealed class AudioService : IAudioService, IDisposable
             }
         }
 
+        Release(released);
         Changed?.Invoke(this, state);
     }
 
-    private void ReplaceDevice(MMDevice? next)
+    /// <summary>Makes <paramref name="next"/> the followed endpoint; returns the previous one, to release outside the lock.</summary>
+    private MMDevice? ReplaceDevice(MMDevice? next)
     {
-        if (_device is not null)
+        var previous = _device;
+        if (previous is not null)
         {
-            _device.AudioEndpointVolume.OnVolumeNotification -= OnVolumeNotification;
-            _device.Dispose();
+            previous.AudioEndpointVolume.OnVolumeNotification -= OnVolumeNotification;
         }
 
         _device = next;
@@ -206,12 +215,35 @@ public sealed class AudioService : IAudioService, IDisposable
         {
             _device.AudioEndpointVolume.OnVolumeNotification += OnVolumeNotification;
         }
+
+        return previous;
+    }
+
+    /// <summary>Releases an endpoint (unregisters its volume callback, which waits for one in progress).</summary>
+    private void Release(MMDevice? device)
+    {
+        try
+        {
+            device?.Dispose();
+        }
+        catch (COMException ex)
+        {
+            _logger.LogDebug(ex, "Audio: could not release an endpoint");
+        }
     }
 
     private void OnVolumeNotification(AudioVolumeNotificationData data)
     {
         AudioState state;
-        lock (_gate)
+        // Called by Core Audio: never wait here (see the class remarks). Busy: the refresh
+        // running now, or the one scheduled, reads the new volume.
+        if (!Monitor.TryEnter(_gate))
+        {
+            _refresh.Request();
+            return;
+        }
+
+        try
         {
             if (_disposed || _device is null)
             {
@@ -225,6 +257,10 @@ public sealed class AudioService : IAudioService, IDisposable
             }
 
             _current = state;
+        }
+        finally
+        {
+            Monitor.Exit(_gate);
         }
 
         Changed?.Invoke(this, state);
