@@ -19,7 +19,7 @@
 | 5i | Launchpad : menu contextuel (clic droit) | ✅ (PR #16) |
 | 5j | Dock : piles (Téléchargements) | ✅ (PR #17, #18) |
 | 5k | Réglages : intensité du flou et opacité du fond | ✅ (PR #19) |
-| 6 | Livraison (`WacUI-Setup.exe`) | ⏳ en validation |
+| 6 | Livraison (`WacUI-Setup.exe`) | ✅ (PR #20, v1.0.0) |
 
 ## Environnement de la VM (constaté au démarrage)
 - .NET SDK 8.0.428, GitHub CLI connecté (scopes `repo`, `workflow`).
