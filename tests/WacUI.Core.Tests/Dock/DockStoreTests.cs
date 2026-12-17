@@ -54,6 +54,18 @@ public sealed class DockStoreTests : IDisposable
     }
 
     [Fact]
+    public void TrashOptions_RoundTrip_NullInAnOlderFile()
+    {
+        var layout = new DockLayout { Trash = new DockStack("shell:RecycleBinFolder", StackSort.Name, View: StackView.Grid) };
+
+        Store.Save(layout);
+        Assert.Equal(layout.Trash, Store.Load().Trash);
+
+        File.WriteAllText(Path.Combine(_dir, "dock.json"), """{ "Pinned": [] }""");
+        Assert.Null(Store.Load().Trash);
+    }
+
+    [Fact]
     public void Stacks_NullInAnOlderFile_EmptyStaysEmpty_BlankPathsDropped()
     {
         var path = Path.Combine(_dir, "dock.json");

@@ -22,6 +22,7 @@ public sealed partial class DockViewModel : ObservableObject
     private readonly ShellIconProvider _icons;
     private readonly AppLauncher _launcher;
     private readonly RecycleBinService _recycleBin;
+    private int _trashIconVersion;
     private readonly AppNameResolver _names;
     private readonly INotificationService _notifications;
     private readonly TaskbarButtonsService _buttons;
@@ -123,6 +124,7 @@ public sealed partial class DockViewModel : ObservableObject
         _ = _notifications.StartAsync();
         _toasts.Start();
         _recycleBin.Changed += (_, empty) => UpdateTrash(empty);
+        StartTrashStack();
         _running.Start();
         _recycleBin.Start();
         UpdateTrash(_recycleBin.IsEmpty);
@@ -162,6 +164,11 @@ public sealed partial class DockViewModel : ObservableObject
             vm.Icon = await _icons.GetIconAsync(vm.IconCandidates);
         }
         UpdateTrash(Trash.IsEmpty);
+        if (Trash.Stack.Display == StackDisplay.Stack)
+        {
+            _ = RefreshTrashAsync(force: true);
+        }
+
         foreach (var stack in _stackItems)
         {
             _icons.Invalidate(stack.Stack.Path);
@@ -527,10 +534,18 @@ public sealed partial class DockViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// The bin's icon, empty or full, chosen from the bin's real state: File Explorer does not
+    /// always switch the bin's own icon (restoring the last item by dragging it out keeps it full).
+    /// </summary>
     private async void UpdateTrash(bool empty)
     {
         Trash.IsEmpty = empty;
-        _icons.Invalidate(ShellItems.RecycleBin);
-        Trash.Icon = await _icons.GetIconAsync(ShellItems.RecycleBin);
+        var version = ++_trashIconVersion;
+        var icon = await _icons.GetRecycleBinIconAsync(empty) ?? await _icons.GetIconAsync(ShellItems.RecycleBin);
+        if (version == _trashIconVersion)
+        {
+            Trash.Icon = icon;
+        }
     }
 }

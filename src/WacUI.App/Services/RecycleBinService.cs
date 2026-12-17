@@ -33,6 +33,9 @@ public sealed class RecycleBinService : IDisposable
     /// <summary>Raised on the UI thread when the bin switches between empty and full.</summary>
     public event EventHandler<bool>? Changed;
 
+    /// <summary>Raised on the UI thread when items may have entered or left the bin.</summary>
+    public event EventHandler? ContentsChanged;
+
     /// <summary>Call on the UI thread.</summary>
     public void Start()
     {
@@ -126,6 +129,7 @@ public sealed class RecycleBinService : IDisposable
     {
         var count = RecycleBinInterop.TryGetItemCount();
         var empty = count is null or 0;
+        ContentsChanged?.Invoke(this, EventArgs.Empty);
         if (empty == IsEmpty)
         {
             return;

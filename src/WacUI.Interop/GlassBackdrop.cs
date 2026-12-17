@@ -18,6 +18,11 @@ namespace WacUI.Interop;
 /// takes focus or clicks and has no Alt+Tab entry. Create and use it on the UI thread (its
 /// messages come through the dispatcher loop).
 /// </para>
+/// <para>
+/// No backdrop has square corners (DWMWCP_DONOTROUND): DWM turned such a backdrop (the
+/// TopBar's) flat grey whenever another WacUI window opened (a panel, a menu), and kept it so,
+/// whatever it answered to WM_NCACTIVATE. A square surface gets round corners cut off instead.
+/// </para>
 /// </summary>
 public sealed unsafe class GlassBackdrop : IDisposable
 {
@@ -27,12 +32,34 @@ public sealed unsafe class GlassBackdrop : IDisposable
     private const uint WM_NCHITTEST = 0x0084;
     private const int HTTRANSPARENT = -1;
     private const int MA_NOACTIVATE = 3;
+    private const uint WM_SYSCOLORCHANGE = 0x0015;
+    private const uint WM_SETTINGCHANGE = 0x001A;
+    private const uint WM_DISPLAYCHANGE = 0x007E;
+    private const uint WM_TIMER = 0x0113;
+    private const uint WM_THEMECHANGED = 0x031A;
+    private const uint WM_DWMCOMPOSITIONCHANGED = 0x031E;
+    private const uint WM_DWMCOLORIZATIONCOLORCHANGED = 0x0320;
+    private const uint WM_RENEW = 0x8000 + 0x47; // WM_APP + n: renew the material now
+
+    /// <summary>
+    /// Renewals after a change of wallpaper or theme: Windows fades the new wallpaper in and
+    /// applies the colours over a moment, so the material is renewed again once it is done.
+    /// </summary>
+    private static readonly (nuint Id, uint DelayMs)[] s_lateRenewals = [(1, 700), (2, 2500)];
 
     private static readonly WNDPROC s_wndProc = WndProc;
     private static bool s_registered;
 
+    /// <summary>
+    /// How far a square backdrop reaches past each side of its surface, at 96 DPI: more than
+    /// the radius of its small round corners (4 px), so that they fall outside the surface.
+    /// </summary>
+    private const int SquareBleed = 8;
+
+    private readonly bool _square;
     private HWND _hwnd;
     private PixelRect _rect;
+    private int _bleed;
     private bool _shown;
 
     public GlassBackdrop(bool dark, WindowCorners corners)
@@ -70,7 +97,8 @@ public sealed unsafe class GlassBackdrop : IDisposable
         }
 
         Dwm.SetDarkMode(_hwnd, dark);
-        Dwm.SetCorners(_hwnd, corners);
+        _square = corners == WindowCorners.Square;
+        Dwm.SetCorners(_hwnd, _square ? WindowCorners.RoundSmall : corners);
         Dwm.HideBorder(_hwnd); // the surface draws its own light rim
         IsSupported = Dwm.TryEnableAcrylic(_hwnd);
         // The client area now covers the whole window (WM_NCCALCSIZE below).
@@ -97,14 +125,26 @@ public sealed unsafe class GlassBackdrop : IDisposable
             return;
         }
 
+        var bleed = _square ? SquareBleed * (int)PInvoke.GetDpiForWindow(new HWND(surface)) / 96 : 0;
         var flags = SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW;
-        if (_shown && rect == _rect)
+        if (_shown && rect == _rect && bleed == _bleed)
         {
             flags |= SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE;
         }
+        else if (_square)
+        {
+            ClipTo(rect, bleed);
+        }
 
         // Inserted after the (topmost) surface: right below it, in the topmost band.
-        PInvoke.SetWindowPos(_hwnd, new HWND(surface), rect.Left, rect.Top, rect.Width, rect.Height, flags);
+        PInvoke.SetWindowPos(_hwnd, new HWND(surface), rect.Left - bleed, rect.Top, rect.Width + 2 * bleed, rect.Height, flags);
+        _bleed = bleed;
+        if (!_shown)
+        {
+            // Hidden, it could not take the active look: a newly shown backdrop would start grey.
+            ShellWindowStyles.DrawAsActive(_hwnd);
+        }
+
         _rect = rect;
         _shown = true;
     }
@@ -125,6 +165,20 @@ public sealed unsafe class GlassBackdrop : IDisposable
         {
             Dwm.SetDarkMode(_hwnd, dark);
             ShellWindowStyles.DrawAsActive(_hwnd);
+        }
+    }
+
+    /// <summary>
+    /// A square surface gets a backdrop with small round corners, wider than the surface by
+    /// <paramref name="bleed"/> on the left and right, cut back to the surface by a window region:
+    /// the corners are cut off and nothing reaches a neighbouring screen.
+    /// </summary>
+    private void ClipTo(PixelRect rect, int bleed)
+    {
+        var region = PInvoke.CreateRectRgn(bleed, 0, bleed + rect.Width, rect.Height);
+        if (!region.IsNull && PInvoke.SetWindowRgn(_hwnd, region, true) == 0)
+        {
+            PInvoke.DeleteObject(region); // kept by the window only when set
         }
     }
 
@@ -149,8 +203,45 @@ public sealed unsafe class GlassBackdrop : IDisposable
                 return new LRESULT(HTTRANSPARENT);
             case WM_MOUSEACTIVATE:
                 return new LRESULT(MA_NOACTIVATE);
+
+            // New wallpaper, theme, colours or display: the material would keep the old look
+            // until the next click on WacUI. Renewed now and once the change has settled.
+            case WM_SETTINGCHANGE or WM_THEMECHANGED or WM_SYSCOLORCHANGE or WM_DISPLAYCHANGE
+                or WM_DWMCOMPOSITIONCHANGED or WM_DWMCOLORIZATIONCOLORCHANGED:
+                PInvoke.PostMessage(hwnd, WM_RENEW, default, default);
+                foreach (var (id, delay) in s_lateRenewals)
+                {
+                    PInvoke.SetTimer(hwnd, id, delay, null);
+                }
+
+                return PInvoke.DefWindowProc(hwnd, msg, wParam, lParam);
+            case WM_RENEW:
+                Renew(hwnd);
+                return new LRESULT(0);
+            case WM_TIMER when s_lateRenewals.Any(r => r.Id == wParam.Value):
+                PInvoke.KillTimer(hwnd, wParam.Value);
+                Renew(hwnd);
+                return new LRESULT(0);
             default:
                 return PInvoke.DefWindowProc(hwnd, msg, wParam, lParam);
         }
+    }
+
+    /// <summary>
+    /// Has DWM draw the material again, as a click on WacUI did: the backdrop is set again,
+    /// the frame recomputed, and the window drawn active.
+    /// </summary>
+    private static void Renew(HWND hwnd)
+    {
+        if (!PInvoke.IsWindowVisible(hwnd))
+        {
+            return; // done when it is shown (Show)
+        }
+
+        Dwm.TryEnableAcrylic(hwnd);
+        PInvoke.SetWindowPos(hwnd, HWND.Null, 0, 0, 0, 0,
+            SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED | SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE |
+            SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOOWNERZORDER);
+        ShellWindowStyles.DrawAsActive(hwnd);
     }
 }

@@ -177,9 +177,9 @@
         <!--
             Stack: its newest items piled up (the newest on top, the two before slightly turned
             under it), or the folder's icon (Display = Folder, or an empty folder). Bounces when
-            a file arrives in it.
+            a file arrives in it. The Recycle Bin uses it too (its own icon by default).
         -->
-        <DataTemplate DataType="{x:Type vm:DockStackItemViewModel}">
+        <DataTemplate DataType="{x:Type vm:DockPileItemViewModel}">
             <Grid x:Name="Root" AutomationProperties.Name="{Binding Name}" Background="Transparent">
                 <Grid x:Name="Icon">
                     <Grid.RenderTransform>
@@ -265,12 +265,6 @@
                     </DataTrigger.EnterActions>
                 </DataTrigger>
             </DataTemplate.Triggers>
-        </DataTemplate>
-
-        <DataTemplate DataType="{x:Type vm:DockTrashItemViewModel}">
-            <Grid AutomationProperties.Name="{Binding Name}" Background="Transparent">
-                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource IconContent}" Focusable="False" />
-            </Grid>
         </DataTemplate>
 
         <!--

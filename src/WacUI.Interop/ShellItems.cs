@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
 using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.System.Com;
 using Windows.Win32.UI.Shell;
@@ -247,6 +248,129 @@ public static unsafe class ShellItems
         return result;
     }
 
+    /// <summary>
+    /// The items of the Recycle Bin (all drives), as File Explorer lists them: original name,
+    /// date deleted, the file kept in $Recycle.Bin (for thumbnails) and the item's ID list (for
+    /// its menu, a restore). Call from an STA thread.
+    /// </summary>
+    public static IReadOnlyList<RecycledItem> EnumerateRecycleBin()
+    {
+        var result = new List<RecycledItem>();
+        IShellItem? bin = null;
+        IEnumShellItems? items = null;
+        // System.Recycle.DateDeleted (propkey.h).
+        var dateDeleted = new PROPERTYKEY { fmtid = new Guid("9B174B33-40FF-11D2-A27E-00C04FC30871"), pid = 3 };
+        try
+        {
+            bin = CreateItem(RecycleBin, typeof(IShellItem).GUID) as IShellItem;
+            if (bin is null)
+            {
+                return result;
+            }
+
+            bin.BindToHandler(null!, PInvoke.BHID_EnumItems, out items);
+            var buffer = new IShellItem[1];
+            while (true)
+            {
+                items.Next(buffer, out var fetched);
+                if (fetched == 0 || buffer[0] is not { } item)
+                {
+                    break;
+                }
+
+                ITEMIDLIST* pidl = null;
+                try
+                {
+                    var name = GetName(item, SIGDN.SIGDN_NORMALDISPLAY);
+                    string? file = null;
+                    try
+                    {
+                        file = GetName(item, SIGDN.SIGDN_FILESYSPATH);
+                    }
+                    catch (COMException)
+                    {
+                    }
+
+                    if (string.IsNullOrEmpty(name) || PInvoke.SHGetIDListFromObject(item, out pidl).Failed || pidl == null)
+                    {
+                        continue;
+                    }
+
+                    var isFolder = file is not null && Directory.Exists(file);
+                    // The bin names its items by their original path: keep the name only.
+                    if (Path.IsPathRooted(name) && Path.GetFileName(name.TrimEnd('\\')) is { Length: > 0 } leaf)
+                    {
+                        name = leaf;
+                    }
+
+                    // The display name follows "hide extensions"; the kept file has the real one.
+                    if (!isFolder && Path.GetExtension(file) is { Length: > 1 } extension
+                        && !name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+                    {
+                        name += extension;
+                    }
+
+                    var modified = file is null ? DateTime.MinValue : isFolder ? Directory.GetLastWriteTimeUtc(file) : File.GetLastWriteTimeUtc(file);
+                    var deleted = GetDate(item, dateDeleted) ?? modified;
+                    result.Add(new RecycledItem(name, file, isFolder, deleted, modified, ShellIds.Of(pidl)));
+                }
+                catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    // Skip the item.
+                }
+                finally
+                {
+                    if (pidl != null)
+                    {
+                        PInvoke.CoTaskMemFree(pidl);
+                    }
+
+                    Marshal.ReleaseComObject(item);
+                    buffer[0] = null!;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or ArgumentException)
+        {
+            // Return what was read so far.
+        }
+        finally
+        {
+            if (items is not null)
+            {
+                Marshal.ReleaseComObject(items);
+            }
+
+            if (bin is not null)
+            {
+                Marshal.ReleaseComObject(bin);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>A date property of a shell item (UTC), or null when it has none.</summary>
+    private static DateTime? GetDate(IShellItem item, PROPERTYKEY key)
+    {
+        if (item is not IShellItem2 item2)
+        {
+            return null;
+        }
+
+        try
+        {
+            System.Runtime.InteropServices.ComTypes.FILETIME time;
+            item2.GetFileTime(&key, &time);
+            var ticks = ((long)time.dwHighDateTime << 32) | (uint)time.dwLowDateTime;
+            return ticks > 0 ? DateTime.FromFileTimeUtc(ticks) : null;
+        }
+        catch (COMException)
+        {
+            return null;
+        }
+    }
+
     private static string? GetName(IShellItem item, SIGDN kind)
     {
         item.GetDisplayName(kind, out var name);
@@ -312,11 +436,107 @@ public static unsafe class ShellItems
         }
     }
 
+    /// <summary>
+    /// Opens <paramref name="folder"/> in File Explorer with <paramref name="paths"/> (items of
+    /// that folder) selected, reusing a window already showing it.
+    /// </summary>
+    public static bool SelectInExplorer(string folder, IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 1)
+        {
+            return SelectInExplorer(paths[0]);
+        }
+
+        ITEMIDLIST* folderPidl = null;
+        var items = new ITEMIDLIST*[paths.Count];
+        try
+        {
+            if (PInvoke.SHParseDisplayName(folder, null, out folderPidl, 0, out _).Failed || folderPidl == null)
+            {
+                return false;
+            }
+
+            var children = new List<nint>(paths.Count);
+            for (var i = 0; i < paths.Count; i++)
+            {
+                if (PInvoke.SHParseDisplayName(paths[i], null, out items[i], 0, out _).Succeeded && items[i] != null)
+                {
+                    // The last part of an item's full ID list names it inside its folder.
+                    children.Add((nint)PInvoke.ILFindLastID(in *items[i]));
+                }
+            }
+
+            fixed (nint* list = children.ToArray())
+            {
+                return PInvoke.SHOpenFolderAndSelectItems(in *folderPidl, (uint)children.Count, (ITEMIDLIST**)list, 0).Succeeded;
+            }
+        }
+        finally
+        {
+            if (folderPidl != null)
+            {
+                PInvoke.CoTaskMemFree(folderPidl);
+            }
+
+            foreach (var item in items)
+            {
+                if (item != null)
+                {
+                    PInvoke.CoTaskMemFree(item);
+                }
+            }
+        }
+    }
+
     private static object? CreateItem(string parsingName, Guid iid)
     {
         fixed (char* name = parsingName)
         {
             return PInvoke.SHCreateItemFromParsingName(new PCWSTR(name), null, &iid, out var obj).Succeeded ? obj : null;
+        }
+    }
+
+    private const string RecycleBinIconKey = @"CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon";
+
+    /// <summary>
+    /// The Recycle Bin's empty or full icon (an HICON to free with <see cref="DestroyIcon"/>, 0
+    /// if none), at <paramref name="pixels"/>. Chosen by WacUI rather than read from the bin's
+    /// current icon: File Explorer does not always switch that one (an item restored by dragging
+    /// it out leaves the full icon). The user's own choice (HKCU) comes first, as in Explorer.
+    /// </summary>
+    public static nint TryExtractRecycleBinIcon(bool empty, int pixels)
+    {
+        var value = empty ? "empty" : "full";
+        var location =
+            Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\" + RecycleBinIconKey)?.GetValue(value) as string
+            ?? Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(RecycleBinIconKey)?.GetValue(value) as string;
+        if (string.IsNullOrWhiteSpace(location))
+        {
+            return 0;
+        }
+
+        // "C:\WINDOWS\System32\imageres.dll,-55": a file and an index (negative: a resource ID).
+        var comma = location.LastIndexOf(',');
+        var file = Environment.ExpandEnvironmentVariables((comma > 0 ? location[..comma] : location).Trim().Trim('"'));
+        var index = comma > 0 && int.TryParse(location[(comma + 1)..].Trim(), out var parsed) ? parsed : 0;
+        if (PInvoke.SHDefExtractIcon(file, index, 0, out var large, out var small, (uint)Math.Clamp(pixels, 16, 256)).Failed)
+        {
+            large.Dispose();
+            small.Dispose();
+            return 0;
+        }
+
+        small.Dispose();
+        var icon = large.DangerousGetHandle();
+        large.SetHandleAsInvalid(); // the caller frees it (DestroyIcon)
+        return icon;
+    }
+
+    public static void DestroyIcon(nint icon)
+    {
+        if (icon != 0)
+        {
+            PInvoke.DestroyIcon(new HICON(icon));
         }
     }
 
@@ -365,6 +585,12 @@ public static unsafe class ShellItems
         return new ShellImage(width, height, pixels);
     }
 }
+
+/// <summary>An item of the Recycle Bin.</summary>
+/// <param name="Name">Its original name.</param>
+/// <param name="File">The file or folder kept for it in $Recycle.Bin (thumbnails), if any.</param>
+/// <param name="Id">Its absolute ID list: its menu, a restore (<see cref="ShellSelection.FromIds"/>).</param>
+public sealed record RecycledItem(string Name, string? File, bool IsFolder, DateTime DeletedUtc, DateTime ModifiedUtc, byte[] Id);
 
 /// <summary>An entry of the Start menu's "All apps" (shell:AppsFolder).</summary>
 /// <param name="Target">What a classic app's shortcut starts (System.Link.TargetParsingPath); null for Store apps.</param>

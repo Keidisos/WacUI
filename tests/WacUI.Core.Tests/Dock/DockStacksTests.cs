@@ -90,6 +90,15 @@ public sealed class DockStacksTests : IDisposable
     }
 
     [Fact]
+    public void Sort_KeepsTheShellIdsOfRecycleBinItems()
+    {
+        var deleted = Entry("deleted.txt", 1) with { ShellId = [1, 2, 3] };
+        var sorted = DockStacks.Sort([Entry("other.txt", 9), deleted], StackSort.Name);
+        Assert.Equal(new byte[] { 1, 2, 3 }, sorted[0].ShellId);
+        Assert.Null(sorted[1].ShellId);
+    }
+
+    [Fact]
     public void Read_ListsVisibleItemsSortedAndCapped()
     {
         Touch("first.txt", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
