@@ -17,7 +17,7 @@
 | 5g | Dock : aperçu des fenêtres au survol | ✅ (PR #14) |
 | 5h | Dock : badges (notifications, progression) | ✅ (PR #15) |
 | 5i | Launchpad : menu contextuel (clic droit) | ✅ (PR #16) |
-| 5j | Dock : piles (Téléchargements) | ✅ (PR #17) |
+| 5j | Dock : piles (Téléchargements) | ✅ (PR #17, #18) |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
