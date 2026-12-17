@@ -9,6 +9,16 @@
     <!-- Custom Main (Program.cs): single instance + logging before WPF starts -->
     <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
     <StartupObject>WacUI.Program</StartupObject>
+    <!-- Drawn by tools/make-icon.ps1 -->
+    <ApplicationIcon>Assets\WacUI.ico</ApplicationIcon>
+    <!-- Only the French resources of the framework and packages are copied (the UI is French). -->
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <!-- Release package: one self-contained WacUI.exe for win-x64 (tools/build-installer.ps1). -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
 
   <ItemGroup>

@@ -19,7 +19,7 @@
 | 5i | Launchpad : menu contextuel (clic droit) | ✅ (PR #16) |
 | 5j | Dock : piles (Téléchargements) | ✅ (PR #17, #18) |
 | 5k | Réglages : intensité du flou et opacité du fond | ✅ (PR #19) |
-| 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
+| 6 | Livraison (`WacUI-Setup.exe`) | ⏳ en validation |
 
 ## Environnement de la VM (constaté au démarrage)
 - .NET SDK 8.0.428, GitHub CLI connecté (scopes `repo`, `workflow`).
@@ -291,7 +291,24 @@ Demande de l'utilisateur : régler l'intensité et l'opacité du flou des interf
 - Vérifié dans la VM sur la TopBar, le Dock et le centre de contrôle : flou à 100, 50 et 0 %, opacité à 0 et 100 %. À 50 %, la TopBar ne devient pas grise et ne clignote pas, que ce soit à l'ouverture des six menus ou pendant 16 ouvertures/fermetures rapides.
 
 ## Phase 6 — Livraison
-- `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.
-- `installer/WacUI.iss` : installation par utilisateur **sans droits admin** (`PrivilegesRequired=lowest`, `{localappdata}\Programs\WacUI`), raccourci dans le menu Démarrer, tâche optionnelle « Lancer au démarrage de Windows », désinstallation qui ferme WacUI, lance `--restore-taskbar` et supprime la clé Run.
-- `.github/workflows/release.yml` : sur un tag `v*` → version tirée du tag, publication, ISCC, puis GitHub Release avec `WacUI-Setup.exe` attaché.
-- Sans signature de code, SmartScreen affichera un avertissement au premier lancement.
+**Réalisé**
+- Icône de l'application : le « W » de la barre de menus sur une tuile arrondie en dégradé bleu-violet. Elle est dessinée avec WPF par `tools/make-icon.ps1`, qui produit `src/WacUI.App/Assets/WacUI.ico` (de 16 à 256 px) et un aperçu PNG.
+- Publication : un seul `WacUI.exe` autonome pour win-x64, d'environ 72 Mo. Les bibliothèques natives sont incluses dans le fichier et compressées, les symboles sont embarqués, et seules les ressources françaises sont conservées (`SatelliteResourceLanguages=fr`). L'assistant du Launchpad (`--catalog`) fonctionne avec ce fichier unique.
+- `installer/WacUI.iss` (Inno Setup 6, en français) :
+  - installation par utilisateur **sans droits admin** (`PrivilegesRequired=lowest`) dans `%LOCALAPPDATA%\Programs\WacUI`, Windows 11 x64 uniquement ;
+  - raccourci dans le menu Démarrer ;
+  - tâche « Ouvrir WacUI à l'ouverture de session », décochée par défaut, qui écrit la même valeur `Run` que le réglage de WacUI ;
+  - « Lancer WacUI maintenant » à la fin de l'installation.
+- Si WacUI tourne, d'où qu'il ait été lancé, l'installeur le détecte grâce à son mutex et l'arrête avec la copie qu'il installe (`--restore-taskbar`), qui rétablit la barre des tâches. Le gestionnaire de redémarrage de Windows n'intervient donc pas.
+- La désinstallation lance `WacUI.exe --restore-taskbar` avant de supprimer les fichiers. Elle supprime la valeur `Run` si elle pointe vers cette copie, puis demande s'il faut supprimer les réglages (`%LOCALAPPDATA%\WacUI`, et `HKCU\Software\WacUI`) ; « Non » est la réponse par défaut, et en mode silencieux les réglages sont gardés.
+- `tools/build-installer.ps1 [-Version x.y.z]` : publication, contrôle qu'aucun autre fichier n'accompagne `WacUI.exe`, puis ISCC (installation par utilisateur ou pour tous les utilisateurs), avec en sortie `publish\WacUI-Setup.exe` (environ 67 Mo).
+- CI :
+  - `build.yml` construit aussi l'installeur à chaque PR (artefact `WacUI-Setup`) ;
+  - `release.yml`, sur un tag `v1.2.3`, compile, teste, construit l'installeur à cette version et publie une GitHub Release (notes générées automatiquement) ;
+  - Inno Setup est installé avec Chocolatey s'il est absent de l'image.
+- Vérifié dans la VM :
+  - installation silencieuse (fichiers, raccourci, entrée « Applications installées » en 0.2.0) ;
+  - lancement de la version installée, sans erreur dans les logs ;
+  - réinstallation par-dessus WacUI lancé : arrêt propre et barre des tâches rétablie ;
+  - désinstallation avec WacUI lancé : arrêt, fichiers, raccourci et entrée supprimés, barre des tâches visible, réglages gardés.
+- Sans signature de code, SmartScreen affiche un avertissement au premier lancement.
