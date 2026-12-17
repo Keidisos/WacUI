@@ -11,7 +11,11 @@ public enum ConnectionKind
 
 /// <param name="Name">SSID for Wi-Fi, profile name otherwise.</param>
 /// <param name="SignalBars">0..4 (Wi-Fi / cellular).</param>
-public sealed record NetworkState(ConnectionKind Kind, bool HasInternet, string? Name, int SignalBars)
+/// <param name="WifiSsid">
+/// The Wi-Fi network the PC is joined to, even when the Internet goes through another
+/// connection (Ethernet); null when not on Wi-Fi.
+/// </param>
+public sealed record NetworkState(ConnectionKind Kind, bool HasInternet, string? Name, int SignalBars, string? WifiSsid = null)
 {
     public static NetworkState Disconnected { get; } = new(ConnectionKind.None, false, null, 0);
 

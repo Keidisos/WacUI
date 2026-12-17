@@ -109,7 +109,7 @@ public sealed class WifiService(ILogger<WifiService> logger)
             }
 
             await _adapter.ScanAsync();
-            var connectedSsid = await GetConnectedSsidAsync(_adapter);
+            var connectedSsid = await GetConnectedSsidAsync(_adapter) ?? WifiConnection.CurrentSsid();
             var saved = KnownProfiles().Select(p => p.ProfileName).ToHashSet(StringComparer.Ordinal);
             var raw = _adapter.NetworkReport.AvailableNetworks;
 

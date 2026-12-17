@@ -55,6 +55,12 @@ public sealed partial class NetworkViewModel : ObservableObject, IDisposable
     private int _scanGeneration;
     private bool _active;
 
+    /// <summary>
+    /// A network just joined from here: Windows takes a few seconds to report it (address,
+    /// profile), so the list shows it connected meanwhile.
+    /// </summary>
+    private (string Ssid, DateTime Until)? _joining;
+
     [ObservableProperty]
     private bool _isOpen;
 
@@ -115,13 +121,23 @@ public sealed partial class NetworkViewModel : ObservableObject, IDisposable
         ApplyRadios();
     }
 
-    partial void OnStateChanged(NetworkState value)
+    partial void OnStateChanged(NetworkState? oldValue, NetworkState newValue)
     {
         OnPropertyChanged(nameof(IconGlyph));
         OnPropertyChanged(nameof(ShowSignalBackdrop));
         OnPropertyChanged(nameof(IsEthernet));
         OnPropertyChanged(nameof(Tooltip));
         OnPropertyChanged(nameof(EthernetStatus));
+        if (newValue.WifiSsid == _joining?.Ssid)
+        {
+            _joining = null;
+        }
+
+        // Joined or left a Wi-Fi network (here or elsewhere): the list shows it.
+        if (_active && oldValue?.WifiSsid != newValue.WifiSsid)
+        {
+            _ = ScanAsync();
+        }
     }
 
     partial void OnIsOpenChanged(bool value) => SetActive(value);
@@ -179,6 +195,7 @@ public sealed partial class NetworkViewModel : ObservableObject, IDisposable
         }
 
         item.IsConnecting = true;
+        _joining = null;
         await _wifi.DisconnectAsync();
         item.IsConnecting = false;
         await ScanAsync();
@@ -199,7 +216,7 @@ public sealed partial class NetworkViewModel : ObservableObject, IDisposable
         }
         else
         {
-            item.Error = "Windows a refusÃ© d'oublier ce rÃ©seau. Utilisez les rÃ©glages Wi-Fi.";
+            item.Error = "Windows a refusé d'oublier ce réseau. Utilisez les réglages Wi-Fi.";
         }
     }
 
@@ -228,6 +245,7 @@ public sealed partial class NetworkViewModel : ObservableObject, IDisposable
         {
             case WifiConnectResult.Connected:
                 item.IsExpanded = false;
+                _joining = (item.Ssid, DateTime.UtcNow.AddSeconds(20));
                 await ScanAsync();
                 break;
             case WifiConnectResult.PasswordRequired:
@@ -238,16 +256,16 @@ public sealed partial class NetworkViewModel : ObservableObject, IDisposable
                 item.Error = "Mot de passe incorrect.";
                 break;
             case WifiConnectResult.NotAvailable:
-                item.Error = "RÃ©seau hors de portÃ©e.";
+                item.Error = "Réseau hors de portée.";
                 break;
             case WifiConnectResult.TimedOut:
-                item.Error = "Le rÃ©seau ne rÃ©pond pas. RÃ©essayez.";
+                item.Error = "Le réseau ne répond pas. Réessayez.";
                 break;
             case WifiConnectResult.Unsupported:
-                item.Error = "Ce rÃ©seau demande une connexion que WacUI ne gÃ¨re pas : utilisez les rÃ©glages Wi-Fi.";
+                item.Error = "Ce réseau demande une connexion que WacUI ne gère pas : utilisez les réglages Wi-Fi.";
                 break;
             case WifiConnectResult.Denied:
-                item.Error = "Windows a refusÃ© la connexion.";
+                item.Error = "Windows a refusé la connexion.";
                 break;
             default:
                 item.Error = "Connexion impossible.";
@@ -293,10 +311,24 @@ public sealed partial class NetworkViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var networks = result.Networks;
+        if (_joining is { } joining)
+        {
+            if (DateTime.UtcNow > joining.Until || networks.Any(n => n.IsConnected && n.Ssid == joining.Ssid))
+            {
+                _joining = null;
+            }
+            else
+            {
+                networks = WifiNetworks.Normalize(
+                    networks.Select(n => n with { IsConnected = n.Ssid == joining.Ssid, IsKnown = n.IsKnown || n.Ssid == joining.Ssid }));
+            }
+        }
+
         // Keep the expanded/password state of networks still in range.
         var previous = Networks.ToDictionary(n => n.Ssid);
         Networks.Clear();
-        foreach (var network in result.Networks)
+        foreach (var network in networks)
         {
             var item = new WifiNetworkItem(network);
             if (previous.TryGetValue(network.Ssid, out var old) && !network.IsConnected)

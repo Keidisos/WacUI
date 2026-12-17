@@ -29,12 +29,12 @@ internal sealed class FakeNetworkService : INetworkService
     {
         wifi.ConnectedChanged += (_, ssid) =>
         {
-            Current = ssid is null ? NetworkState.Disconnected : new NetworkState(ConnectionKind.WiFi, true, ssid, 3);
+            Current = ssid is null ? NetworkState.Disconnected : new NetworkState(ConnectionKind.WiFi, true, ssid, 3, ssid);
             Changed?.Invoke(this, Current);
         };
     }
 
-    public NetworkState Current { get; private set; } = new(ConnectionKind.WiFi, true, "Maison", 3);
+    public NetworkState Current { get; private set; } = new(ConnectionKind.WiFi, true, "Maison", 3, "Maison");
 
     public event EventHandler<NetworkState>? Changed;
 

@@ -164,16 +164,23 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
                 return "Désactivé";
             }
 
+            // The Wi-Fi tile names the Wi-Fi network joined, even when Ethernet carries the Internet.
+            if (Network.HasWifi && !string.IsNullOrEmpty(state.WifiSsid))
+            {
+                return state.WifiSsid;
+            }
+
             return state.Kind switch
             {
                 ConnectionKind.None => "Non connecté",
+                ConnectionKind.Ethernet when Network.HasWifi => "Ethernet",
                 ConnectionKind.Ethernet => Network.EthernetStatus,
                 _ => string.IsNullOrEmpty(state.Name) ? "Connecté" : state.Name,
             };
         }
     }
 
-    public bool IsConnected => Network.State.Kind != ConnectionKind.None;
+    public bool IsConnected => Network.State.Kind != ConnectionKind.None || !string.IsNullOrEmpty(Network.State.WifiSsid);
 
     public bool IsMainPage => Page == ControlCenterPage.Main;
 
