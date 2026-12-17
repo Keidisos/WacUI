@@ -17,7 +17,7 @@ Installing over a running WacUI closes it first, and so does uninstalling (Setti
 
 ## Requirements
 - Windows 11 (22H2 or later)
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) to build
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) to build
 - [Inno Setup 6](https://jrsoftware.org/isinfo.php) to build the installer
 
 ## Repository layout
