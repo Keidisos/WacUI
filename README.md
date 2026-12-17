@@ -2,9 +2,14 @@
 
 A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visually replace the Windows taskbar. WacUI runs on top of Explorer (it never replaces it), needs no administrator rights, and always restores the Windows taskbar when it exits or crashes.
 
-> **Status:** early development, phases 0 to 5 done (settings, performance, animations) glass look, notification center and a rearrangeable menu bar. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status:** phases 0 to 6 done: top bar, Dock, Launchpad, settings, glass look, notification center, control center, and an installer. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Planned features
+## Install
+Download `WacUI-Setup.exe` from the [releases](https://github.com/Keidisos/WacUI/releases) and run it. It installs for your account only, with no administrator rights, in `%LOCALAPPDATA%\Programs\WacUI`. It adds WacUI to the Start menu and, if you tick the box, starts it when you sign in. The setup is not code-signed, so SmartScreen may warn the first time: choose **More info › Run anyway**.
+
+Installing over a running WacUI closes it first, and so does uninstalling (Settings › Apps › Installed apps › WacUI); both put the Windows taskbar back. The uninstaller asks whether to delete your settings in `%LOCALAPPDATA%\WacUI` (Dock, menu bar layout, logs); keep them if you plan to reinstall.
+
+## Features
 - **Top bar**: WacUI menu (about, settings, restart or quit WacUI), power menu (sleep, restart, shut down, lock, sign out), active application name, icons of the apps running in the background (notification area), a control center (Wi-Fi/Ethernet, Bluetooth, do not disturb, power mode, display brightness, sound and output, now playing), battery, clock with a calendar popup, notification center (the Windows notifications grouped by app, with a dot for new ones).
 - **Dock**: pinned apps (imported from the taskbar), running apps with indicators, live window previews on hover, badges (notifications, progress, overlay icons), stacks (Downloads, and the Recycle Bin as a stack), Launchpad with every Start menu app (including Store apps), Recycle Bin, hover magnification.
 - Glass look: the Windows 11 Acrylic material blurs what is behind the top bar, its menus, the Dock and the Launchpad, with a light rim. It follows the light/dark theme and the "Transparency effects" setting, and falls back to near-opaque surfaces when that setting is off.
@@ -13,7 +18,7 @@ A macOS-style shell for Windows 11: a **top menu bar** and a **Dock** that visua
 ## Requirements
 - Windows 11 (22H2 or later)
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) to build
-- [Inno Setup 6](https://jrsoftware.org/isinfo.php) to build the installer (phase 6)
+- [Inno Setup 6](https://jrsoftware.org/isinfo.php) to build the installer
 
 ## Repository layout
 ```
@@ -21,7 +26,8 @@ src/WacUI.App/          WPF app (WacUI.exe): windows, views, view models, hostin
 src/WacUI.Core/         services, models and interfaces (no UI)
 src/WacUI.Interop/      Win32 / DWM / AppBar / Shell interop (CsWin32)
 tests/WacUI.Core.Tests/ xUnit tests
-tools/                  dev scripts (run, stop, screenshot, taskbar restore, perf)
+installer/WacUI.iss     Inno Setup script (WacUI-Setup.exe)
+tools/                  dev scripts (run, stop, screenshot, taskbar restore, perf, installer, icon)
 docs/                   roadmap and setup guide
 ```
 
@@ -35,7 +41,11 @@ powershell -ExecutionPolicy Bypass -File tools/screenshot.ps1 [path]       # ful
 powershell -ExecutionPolicy Bypass -File tools/perf.ps1 [-Seconds 30]      # CPU, memory, handles and GDI/USER objects of WacUI (average and peak)
 powershell -ExecutionPolicy Bypass -File tools/send-test-notification.ps1 -Count 3   # test notifications for the notification center
 powershell -ExecutionPolicy Bypass -File tools/send-test-progress.ps1               # a window with a taskbar progress bar and overlay icon (Dock badges)
+powershell -ExecutionPolicy Bypass -File tools/build-installer.ps1 [-Version 1.0.0] # publish one self-contained WacUI.exe, then publish\WacUI-Setup.exe
+powershell -ExecutionPolicy Bypass -File tools/make-icon.ps1                       # redraw src/WacUI.App/Assets/WacUI.ico
 ```
+
+Releases: pushing a tag `v1.2.3` runs `.github/workflows/release.yml`, which builds and tests WacUI, builds `WacUI-Setup.exe` with that version and publishes it as a GitHub release. Every pull request also builds the installer (artifact `WacUI-Setup`).
 
 Logs are written to `%LOCALAPPDATA%\WacUI\logs` (one file per day, 7 days kept).
 
@@ -118,8 +128,8 @@ powershell -ExecutionPolicy Bypass -File tools/run-dev.ps1 -AppArgs '--simulate-
 
 ## Emergency: taskbar missing or WacUI frozen
 1. `Ctrl+Shift+Esc` → Task Manager → **Run new task**
-2. `powershell -ExecutionPolicy Bypass -File C:\dev\WacUI\tools\restore-taskbar.ps1`
-3. Last resort: add `-RestartExplorer` to the command above.
+2. Installed WacUI: `%LOCALAPPDATA%\Programs\WacUI\WacUI.exe --restore-taskbar`. From the repository: `powershell -ExecutionPolicy Bypass -File C:\dev\WacUI\tools\restore-taskbar.ps1`
+3. Last resort: add `-RestartExplorer` to the script command above.
 
 `restore-taskbar.ps1` does not depend on any WacUI code: it kills WacUI, shows the taskbar on every monitor and puts back the auto-hide setting WacUI saved in `HKCU\Software\WacUI` before changing it.
 
