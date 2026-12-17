@@ -29,6 +29,9 @@ public sealed partial class WifiNetworkItem(WifiNetwork network) : ObservableObj
     public bool IsSecured => Network.IsSecured;
 
     public bool IsConnected => Network.IsConnected;
+
+    /// <summary>Windows knows it (joined before): no password needed, and it can be forgotten.</summary>
+    public bool IsKnown => Network.IsKnown;
 }
 
 public enum WifiListState
@@ -168,6 +171,39 @@ public sealed partial class NetworkViewModel : ObservableObject, IDisposable
     public Task ConnectWithPasswordAsync(WifiNetworkItem item, string password) => ConnectAsync(item, password);
 
     [RelayCommand]
+    private async Task Disconnect(WifiNetworkItem item)
+    {
+        if (!item.IsConnected)
+        {
+            return;
+        }
+
+        item.IsConnecting = true;
+        await _wifi.DisconnectAsync();
+        item.IsConnecting = false;
+        await ScanAsync();
+    }
+
+    [RelayCommand]
+    private async Task Forget(WifiNetworkItem item)
+    {
+        if (!item.IsKnown)
+        {
+            return;
+        }
+
+        item.Error = null;
+        if (await _wifi.ForgetAsync(item.Network))
+        {
+            await ScanAsync();
+        }
+        else
+        {
+            item.Error = "Windows a refusÃ© d'oublier ce rÃ©seau. Utilisez les rÃ©glages Wi-Fi.";
+        }
+    }
+
+    [RelayCommand]
     private void CancelPassword(WifiNetworkItem item)
     {
         item.IsExpanded = false;
@@ -200,6 +236,18 @@ public sealed partial class NetworkViewModel : ObservableObject, IDisposable
             case WifiConnectResult.InvalidPassword:
                 item.IsExpanded = true;
                 item.Error = "Mot de passe incorrect.";
+                break;
+            case WifiConnectResult.NotAvailable:
+                item.Error = "RÃ©seau hors de portÃ©e.";
+                break;
+            case WifiConnectResult.TimedOut:
+                item.Error = "Le rÃ©seau ne rÃ©pond pas. RÃ©essayez.";
+                break;
+            case WifiConnectResult.Unsupported:
+                item.Error = "Ce rÃ©seau demande une connexion que WacUI ne gÃ¨re pas : utilisez les rÃ©glages Wi-Fi.";
+                break;
+            case WifiConnectResult.Denied:
+                item.Error = "Windows a refusÃ© la connexion.";
                 break;
             default:
                 item.Error = "Connexion impossible.";

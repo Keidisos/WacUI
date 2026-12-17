@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
@@ -20,11 +21,45 @@ public enum ControlCenterPage
     Network,
     Bluetooth,
     Sound,
-    PowerMode,
+}
+
+/// <summary>The brightness slider of one display.</summary>
+public sealed partial class DisplayBrightnessItem(string id, string name, double percent, Action<string, double> set) : ObservableObject
+{
+    private bool _applying;
+
+    [ObservableProperty]
+    private double _percent = percent;
+
+    public string Id { get; } = id;
+
+    public string Name { get; } = name;
+
+    /// <summary>A value read from the display: shown, not sent back.</summary>
+    public void Show(double percent)
+    {
+        _applying = true;
+        try
+        {
+            Percent = Math.Round(percent);
+        }
+        finally
+        {
+            _applying = false;
+        }
+    }
+
+    partial void OnPercentChanged(double value)
+    {
+        if (!_applying)
+        {
+            set(Id, value);
+        }
+    }
 }
 
 /// <summary>
-/// The control centre, as on macOS: Wi-Fi, Bluetooth, focus, power mode, display brightness,
+/// The control centre, as on macOS: Wi-Fi, Bluetooth, focus, display brightness,
 /// sound and what is playing in one panel. Its tiles open the full Wi-Fi, Bluetooth and sound
 /// panels as pages (the same view models as the bar icons, which it replaces by default).
 /// </summary>
@@ -36,7 +71,6 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
     private readonly SettingsLauncher _settings;
     private readonly ILogger<ControlCenterViewModel> _logger;
     private readonly Action _unsubscribe;
-    private bool _applying;
 
     [ObservableProperty]
     private bool _isOpen;
@@ -47,8 +81,9 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
     [ObservableProperty]
     private bool _hasBrightness;
 
+    /// <summary>Several displays: each slider is labelled with its display's name.</summary>
     [ObservableProperty]
-    private double _brightnessPercent;
+    private bool _showDisplayNames;
 
     [ObservableProperty]
     private MediaState _media = MediaState.None;
@@ -63,7 +98,6 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
         NetworkViewModel network,
         BluetoothViewModel bluetooth,
         SoundViewModel sound,
-        BatteryViewModel battery,
         IBrightnessService brightness,
         IMediaService media,
         IDoNotDisturbService doNotDisturb,
@@ -73,7 +107,6 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
         Network = network;
         Bluetooth = bluetooth;
         Sound = sound;
-        Battery = battery;
         _brightness = brightness;
         _mediaService = media;
         _doNotDisturb = doNotDisturb;
@@ -93,34 +126,17 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
                 OnPropertyChanged(nameof(IsConnected));
             }
         };
-        PropertyChangedEventHandler onPowerMode = (_, e) =>
-        {
-            if (e.PropertyName == nameof(PowerModeItem.IsSelected))
-            {
-                OnPropertyChanged(nameof(PowerModeText));
-            }
-        };
         EventHandler onBrightness = (_, _) => Application.Current?.Dispatcher.BeginInvoke(ApplyBrightness);
         EventHandler<MediaState> onMedia = (_, state) => Application.Current?.Dispatcher.BeginInvoke(() => ApplyMedia(state));
         EventHandler onDoNotDisturb = (_, _) => Application.Current?.Dispatcher.BeginInvoke(() => IsDoNotDisturbOn = _doNotDisturb.IsOn);
 
         network.PropertyChanged += onNetwork;
-        foreach (var mode in battery.PowerModes)
-        {
-            mode.PropertyChanged += onPowerMode;
-        }
-
         brightness.Changed += onBrightness;
         media.Changed += onMedia;
         doNotDisturb.Changed += onDoNotDisturb;
         _unsubscribe = () =>
         {
             network.PropertyChanged -= onNetwork;
-            foreach (var mode in battery.PowerModes)
-            {
-                mode.PropertyChanged -= onPowerMode;
-            }
-
             brightness.Changed -= onBrightness;
             media.Changed -= onMedia;
             doNotDisturb.Changed -= onDoNotDisturb;
@@ -133,7 +149,8 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
 
     public SoundViewModel Sound { get; }
 
-    public BatteryViewModel Battery { get; }
+    /// <summary>One brightness slider per display that allows it.</summary>
+    public ObservableCollection<DisplayBrightnessItem> Displays { get; } = [];
 
     public string NetworkTitle => Network.HasWifi ? "Wi-Fi" : Network.IsEthernet ? "Ethernet" : "Réseau";
 
@@ -157,10 +174,6 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
     }
 
     public bool IsConnected => Network.State.Kind != ConnectionKind.None;
-
-    public string PowerModeText => Battery.IsPowerModeSupported
-        ? Battery.PowerModes.FirstOrDefault(m => m.IsSelected)?.Label ?? "Inconnu"
-        : "Options";
 
     public bool IsMainPage => Page == ControlCenterPage.Main;
 
@@ -202,14 +215,6 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
         }
     }
 
-    partial void OnBrightnessPercentChanged(double value)
-    {
-        if (!_applying)
-        {
-            _brightness.Set(value);
-        }
-    }
-
     [RelayCommand]
     private void ShowPage(ControlCenterPage page) => Page = page;
 
@@ -222,22 +227,6 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
     /// </summary>
     [RelayCommand]
     private void OpenFocus() => _settings.Open(SettingsLauncher.Notifications);
-
-    [RelayCommand]
-    private void OpenPowerMode()
-    {
-        if (Battery.IsPowerModeSupported)
-        {
-            Page = ControlCenterPage.PowerMode;
-        }
-        else
-        {
-            _settings.Open(SettingsLauncher.Power);
-        }
-    }
-
-    [RelayCommand]
-    private void OpenPowerSettings() => _settings.Open(SettingsLauncher.Power);
 
     [RelayCommand]
     private void OpenDisplaySettings() => _settings.Open(SettingsLauncher.Display);
@@ -253,19 +242,29 @@ public sealed partial class ControlCenterViewModel : ObservableObject, IDisposab
 
     private void ApplyBrightness()
     {
-        _applying = true;
-        try
+        var displays = _brightness.Displays;
+        if (!Displays.Select(d => (d.Id, d.Name)).SequenceEqual(displays.Select(d => (d.Id, d.Name))))
         {
-            HasBrightness = _brightness.IsSupported;
-            if (Math.Abs(BrightnessPercent - _brightness.Percent) >= 0.5)
+            // Displays plugged in or out: new sliders.
+            Displays.Clear();
+            foreach (var display in displays)
             {
-                BrightnessPercent = Math.Round(_brightness.Percent);
+                Displays.Add(new DisplayBrightnessItem(display.Id, display.Name, Math.Round(display.Percent), _brightness.Set));
             }
         }
-        finally
+        else
         {
-            _applying = false;
+            for (var i = 0; i < displays.Count; i++)
+            {
+                if (Math.Abs(Displays[i].Percent - displays[i].Percent) >= 0.5)
+                {
+                    Displays[i].Show(displays[i].Percent);
+                }
+            }
         }
+
+        HasBrightness = Displays.Count > 0;
+        ShowDisplayNames = Displays.Count > 1;
     }
 
     private void ApplyMedia(MediaState state)

@@ -49,9 +49,9 @@ internal sealed class FakeWifiService(ILogger<FakeWifiService> logger) : IWifiSe
 
     private readonly List<WifiNetwork> _networks =
     [
-        new("Maison", 3, true, true),
+        new("Maison", 3, true, true, true),
         new("Livebox-5G", 4, true, false),
-        new("FreeWifi_secure", 2, true, false),
+        new("FreeWifi_secure", 2, true, false, true),
         new("Café du coin", 1, false, false),
     ];
 
@@ -77,7 +77,7 @@ internal sealed class FakeWifiService(ILogger<FakeWifiService> logger) : IWifiSe
     public async Task<WifiConnectResult> ConnectAsync(WifiNetwork network, string? password)
     {
         await Task.Delay(900);
-        if (network.IsSecured && network.Ssid != "Maison")
+        if (network.IsSecured && !network.IsKnown)
         {
             if (string.IsNullOrEmpty(password))
             {
@@ -92,12 +92,44 @@ internal sealed class FakeWifiService(ILogger<FakeWifiService> logger) : IWifiSe
 
         for (var i = 0; i < _networks.Count; i++)
         {
-            _networks[i] = _networks[i] with { IsConnected = _networks[i].Ssid == network.Ssid };
+            var target = _networks[i].Ssid == network.Ssid;
+            _networks[i] = _networks[i] with { IsConnected = target, IsKnown = _networks[i].IsKnown || target };
         }
 
         logger.LogInformation("[fake] connected to {Ssid}", network.Ssid);
         ConnectedChanged?.Invoke(this, network.Ssid);
         return WifiConnectResult.Connected;
+    }
+
+    public Task DisconnectAsync()
+    {
+        for (var i = 0; i < _networks.Count; i++)
+        {
+            _networks[i] = _networks[i] with { IsConnected = false };
+        }
+
+        logger.LogInformation("[fake] Wi-Fi disconnected");
+        ConnectedChanged?.Invoke(this, null);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> ForgetAsync(WifiNetwork network)
+    {
+        var index = _networks.FindIndex(n => n.Ssid == network.Ssid);
+        if (index < 0 || !_networks[index].IsKnown)
+        {
+            return Task.FromResult(false);
+        }
+
+        var wasConnected = _networks[index].IsConnected;
+        _networks[index] = _networks[index] with { IsKnown = false, IsConnected = false };
+        logger.LogInformation("[fake] forgot {Ssid}", network.Ssid);
+        if (wasConnected)
+        {
+            ConnectedChanged?.Invoke(this, null);
+        }
+
+        return Task.FromResult(true);
     }
 
     public Task<bool> SetEnabledAsync(bool enabled)
@@ -110,13 +142,28 @@ internal sealed class FakeWifiService(ILogger<FakeWifiService> logger) : IWifiSe
     }
 }
 
+/// <summary>A radio that switches, and four paired devices (two connected).</summary>
 internal sealed class FakeBluetoothService(ILogger<FakeBluetoothService> logger) : IBluetoothService
 {
     public bool HasAdapter => true;
 
     public bool IsEnabled { get; private set; } = true;
 
+    public IReadOnlyList<BluetoothDeviceInfo> Devices { get; } = BluetoothDevices.Merge(
+    [
+        ("a", new BluetoothDeviceInfo("a", "AirPods Pro", true, BluetoothDeviceKind.Audio)),
+        ("b", new BluetoothDeviceInfo("b", "MX Master 3S", true, BluetoothDeviceKind.Mouse)),
+        ("c", new BluetoothDeviceInfo("c", "Clavier Keychron K3", false, BluetoothDeviceKind.Keyboard)),
+        ("d", new BluetoothDeviceInfo("d", "Pixel 8", false, BluetoothDeviceKind.Phone)),
+    ]);
+
     public event EventHandler? Changed;
+
+    public event EventHandler? DevicesChanged
+    {
+        add { }
+        remove { }
+    }
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -129,11 +176,16 @@ internal sealed class FakeBluetoothService(ILogger<FakeBluetoothService> logger)
     }
 }
 
+/// <summary>Two monitors, each with its own brightness.</summary>
 internal sealed class FakeBrightnessService(ILogger<FakeBrightnessService> logger) : IBrightnessService
 {
     public bool IsSupported => true;
 
-    public double Percent { get; private set; } = 70;
+    public IReadOnlyList<DisplayBrightness> Displays { get; private set; } =
+    [
+        new(@"\\.\DISPLAY1#0", "DELL U2720Q", 70),
+        new(@"\\.\DISPLAY2#0", "LG ULTRAGEAR", 45),
+    ];
 
     public event EventHandler? Changed
     {
@@ -145,10 +197,10 @@ internal sealed class FakeBrightnessService(ILogger<FakeBrightnessService> logge
     {
     }
 
-    public void Set(double percent)
+    public void Set(string id, double percent)
     {
-        Percent = percent;
-        logger.LogDebug("[fake] Brightness {Percent} %", Math.Round(percent));
+        Displays = [.. Displays.Select(d => d.Id == id ? d with { Percent = percent } : d)];
+        logger.LogDebug("[fake] Brightness of {Display}: {Percent} %", id, Math.Round(percent));
     }
 }
 

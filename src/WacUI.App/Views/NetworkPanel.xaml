@@ -113,55 +113,72 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="vm:WifiNetworkItem">
                             <StackPanel>
-                                <Button AutomationProperties.Name="{Binding Ssid}"
-                                        Command="{Binding DataContext.ConnectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                        CommandParameter="{Binding}"
-                                        Style="{StaticResource PanelRow}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="26" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button AutomationProperties.Name="{Binding Ssid}"
+                                            Command="{Binding DataContext.ConnectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource PanelRow}">
                                         <Grid>
-                                            <TextBlock Opacity="0.3" Style="{StaticResource PanelGlyph}" Text="&#xE701;" />
-                                            <TextBlock Style="{StaticResource PanelGlyph}" Text="{Binding SignalGlyph}" />
-                                        </Grid>
-                                        <TextBlock Grid.Column="1"
-                                                   VerticalAlignment="Center"
-                                                   Text="{Binding Ssid}"
-                                                   TextTrimming="CharacterEllipsis">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsConnected}" Value="True">
-                                                            <Setter Property="FontWeight" Value="SemiBold" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                        <TextBlock Grid.Column="2"
-                                                   Margin="6,0,0,0"
-                                                   FontSize="11"
-                                                   Opacity="0.6"
-                                                   Style="{StaticResource PanelGlyph}"
-                                                   Text="&#xE72E;"
-                                                   Visibility="{Binding IsSecured, Converter={StaticResource Visible}}" />
-                                        <Grid Grid.Column="3" Width="22">
-                                            <TextBlock HorizontalAlignment="Right"
-                                                       FontSize="12"
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="26" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid>
+                                                <TextBlock Opacity="0.3" Style="{StaticResource PanelGlyph}" Text="&#xE701;" />
+                                                <TextBlock Style="{StaticResource PanelGlyph}" Text="{Binding SignalGlyph}" />
+                                            </Grid>
+                                            <TextBlock Grid.Column="1"
+                                                       VerticalAlignment="Center"
+                                                       Text="{Binding Ssid}"
+                                                       TextTrimming="CharacterEllipsis">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Grid.Column="2"
+                                                       Margin="6,0,0,0"
+                                                       FontSize="11"
+                                                       Opacity="0.6"
                                                        Style="{StaticResource PanelGlyph}"
-                                                       Text="&#xE8FB;"
-                                                       Visibility="{Binding IsConnected, Converter={StaticResource Visible}}" />
-                                            <TextBlock HorizontalAlignment="Right"
-                                                       Style="{StaticResource SecondaryText}"
-                                                       Text="…"
-                                                       Visibility="{Binding IsConnecting, Converter={StaticResource Visible}}" />
+                                                       Text="&#xE72E;"
+                                                       Visibility="{Binding IsSecured, Converter={StaticResource Visible}}" />
+                                            <Grid Grid.Column="3" Width="22">
+                                                <TextBlock HorizontalAlignment="Right"
+                                                           FontSize="12"
+                                                           Style="{StaticResource PanelGlyph}"
+                                                           Text="&#xE8FB;"
+                                                           Visibility="{Binding IsConnected, Converter={StaticResource Visible}}" />
+                                                <TextBlock HorizontalAlignment="Right"
+                                                           Style="{StaticResource SecondaryText}"
+                                                           Text="…"
+                                                           Visibility="{Binding IsConnecting, Converter={StaticResource Visible}}" />
+                                            </Grid>
                                         </Grid>
-                                    </Grid>
-                                </Button>
+                                    </Button>
+                                    <!-- Options of the network: connect or disconnect, forget, settings. -->
+                                    <Button Grid.Column="1"
+                                            Width="26"
+                                            Height="26"
+                                            Margin="0,0,6,0"
+                                            AutomationProperties.Name="{Binding Ssid, StringFormat='Options de {0}'}"
+                                            Click="OnOptionsClick"
+                                            Style="{StaticResource IconButton}"
+                                            ToolTip="Options">
+                                        <TextBlock FontSize="12" Style="{StaticResource PanelGlyph}" Text="&#xE712;" />
+                                    </Button>
+                                </Grid>
 
                                 <!-- Password entry -->
                                 <StackPanel Margin="36,2,10,6" Visibility="{Binding IsExpanded, Converter={StaticResource Visible}}">

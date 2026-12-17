@@ -14,12 +14,28 @@ public sealed class DdcMonitor : IDisposable
 {
     private PHYSICAL_MONITOR _monitor;
 
-    private DdcMonitor(PHYSICAL_MONITOR monitor, uint minimum, uint maximum)
+    private DdcMonitor(PHYSICAL_MONITOR monitor, uint minimum, uint maximum, string deviceName, int index, PixelRect bounds)
     {
         _monitor = monitor;
         Minimum = minimum;
         Maximum = maximum;
+        DeviceName = deviceName;
+        Index = index;
+        Bounds = bounds;
+        Description = monitor.szPhysicalMonitorDescription.ToString().Trim();
     }
+
+    /// <summary>GDI name of the display it shows (\\.\DISPLAY1...).</summary>
+    public string DeviceName { get; }
+
+    /// <summary>Its rank among the physical monitors of that display (mirrored screens share one).</summary>
+    public int Index { get; }
+
+    /// <summary>Where that display is on the desktop, in physical pixels.</summary>
+    public PixelRect Bounds { get; }
+
+    /// <summary>The driver's description (often only "Generic PnP Monitor").</summary>
+    public string Description { get; }
 
     public uint Minimum { get; }
 
@@ -38,6 +54,16 @@ public sealed class DdcMonitor : IDisposable
         var result = new List<DdcMonitor>();
         foreach (var handle in handles)
         {
+            var info = new MONITORINFOEXW();
+            info.monitorInfo.cbSize = (uint)sizeof(MONITORINFOEXW);
+            if (!PInvoke.GetMonitorInfo(handle, (MONITORINFO*)&info))
+            {
+                continue;
+            }
+
+            var r = info.monitorInfo.rcMonitor;
+            var bounds = new PixelRect(r.left, r.top, r.right, r.bottom);
+            var deviceName = info.szDevice.ToString();
             if (!PInvoke.GetNumberOfPhysicalMonitorsFromHMONITOR(handle, out var count) || count == 0)
             {
                 continue;
@@ -52,11 +78,12 @@ public sealed class DdcMonitor : IDisposable
                 }
             }
 
-            foreach (var monitor in monitors)
+            for (var index = 0; index < monitors.Length; index++)
             {
+                var monitor = monitors[index];
                 if (Read(monitor.hPhysicalMonitor) is { } range)
                 {
-                    result.Add(new DdcMonitor(monitor, range.Min, range.Max));
+                    result.Add(new DdcMonitor(monitor, range.Min, range.Max, deviceName, index, bounds));
                 }
                 else
                 {
