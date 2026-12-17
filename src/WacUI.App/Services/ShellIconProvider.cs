@@ -53,6 +53,28 @@ public sealed class ShellIconProvider : IDisposable
             return null;
         });
 
+    /// <summary>The Recycle Bin's empty or full icon, whatever File Explorer shows for it now.</summary>
+    public Task<ImageSource?> GetRecycleBinIconAsync(bool empty) =>
+        Enqueue<ImageSource?>(() => _icons.GetOrAdd(empty ? "wacui:recyclebin-empty" : "wacui:recyclebin-full", _ =>
+        {
+            var icon = ShellItems.TryExtractRecycleBinIcon(empty, IconPixels);
+            if (icon == 0)
+            {
+                return null;
+            }
+
+            try
+            {
+                var bitmap = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(icon, System.Windows.Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                bitmap.Freeze();
+                return bitmap;
+            }
+            finally
+            {
+                ShellItems.DestroyIcon(icon);
+            }
+        }));
+
     public Task<string?> GetDisplayNameAsync(string parsingName) =>
         Enqueue(() => _names.GetOrAdd(parsingName, ShellItems.TryGetDisplayName));
 

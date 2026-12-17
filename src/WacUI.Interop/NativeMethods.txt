@@ -191,3 +191,4 @@ ILFindLastID
 SHBindToParent
 SHGetIDListFromObject
 ILGetSize
+SHDefExtractIcon

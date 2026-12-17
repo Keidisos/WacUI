@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
 using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.System.Com;
 using Windows.Win32.UI.Shell;
@@ -492,6 +493,50 @@ public static unsafe class ShellItems
         fixed (char* name = parsingName)
         {
             return PInvoke.SHCreateItemFromParsingName(new PCWSTR(name), null, &iid, out var obj).Succeeded ? obj : null;
+        }
+    }
+
+    private const string RecycleBinIconKey = @"CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon";
+
+    /// <summary>
+    /// The Recycle Bin's empty or full icon (an HICON to free with <see cref="DestroyIcon"/>, 0
+    /// if none), at <paramref name="pixels"/>. Chosen by WacUI rather than read from the bin's
+    /// current icon: File Explorer does not always switch that one (an item restored by dragging
+    /// it out leaves the full icon). The user's own choice (HKCU) comes first, as in Explorer.
+    /// </summary>
+    public static nint TryExtractRecycleBinIcon(bool empty, int pixels)
+    {
+        var value = empty ? "empty" : "full";
+        var location =
+            Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\" + RecycleBinIconKey)?.GetValue(value) as string
+            ?? Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(RecycleBinIconKey)?.GetValue(value) as string;
+        if (string.IsNullOrWhiteSpace(location))
+        {
+            return 0;
+        }
+
+        // "C:\WINDOWS\System32\imageres.dll,-55": a file and an index (negative: a resource ID).
+        var comma = location.LastIndexOf(',');
+        var file = Environment.ExpandEnvironmentVariables((comma > 0 ? location[..comma] : location).Trim().Trim('"'));
+        var index = comma > 0 && int.TryParse(location[(comma + 1)..].Trim(), out var parsed) ? parsed : 0;
+        if (PInvoke.SHDefExtractIcon(file, index, 0, out var large, out var small, (uint)Math.Clamp(pixels, 16, 256)).Failed)
+        {
+            large.Dispose();
+            small.Dispose();
+            return 0;
+        }
+
+        small.Dispose();
+        var icon = large.DangerousGetHandle();
+        large.SetHandleAsInvalid(); // the caller frees it (DestroyIcon)
+        return icon;
+    }
+
+    public static void DestroyIcon(nint icon)
+    {
+        if (icon != 0)
+        {
+            PInvoke.DestroyIcon(new HICON(icon));
         }
     }
 

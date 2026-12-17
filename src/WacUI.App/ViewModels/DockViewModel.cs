@@ -535,23 +535,17 @@ public sealed partial class DockViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The bin's icon, empty or full. File Explorer switches the bin's icon a moment after
-    /// the bin changes, so it is read again a little later, until it is up to date.
+    /// The bin's icon, empty or full, chosen from the bin's real state: File Explorer does not
+    /// always switch the bin's own icon (restoring the last item by dragging it out keeps it full).
     /// </summary>
     private async void UpdateTrash(bool empty)
     {
         Trash.IsEmpty = empty;
         var version = ++_trashIconVersion;
-        foreach (var delay in new[] { 0, 800, 2500, 6000 })
+        var icon = await _icons.GetRecycleBinIconAsync(empty) ?? await _icons.GetIconAsync(ShellItems.RecycleBin);
+        if (version == _trashIconVersion)
         {
-            await Task.Delay(delay);
-            if (version != _trashIconVersion)
-            {
-                return; // the bin changed again
-            }
-
-            _icons.Invalidate(ShellItems.RecycleBin);
-            Trash.Icon = await _icons.GetIconAsync(ShellItems.RecycleBin);
+            Trash.Icon = icon;
         }
     }
 }
