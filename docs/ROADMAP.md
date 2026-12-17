@@ -20,7 +20,7 @@
 | 5j | Dock : piles (Téléchargements) | ✅ (PR #17, #18) |
 | 5k | Réglages : intensité du flou et opacité du fond | ✅ (PR #19) |
 | 6 | Livraison (`WacUI-Setup.exe`) | ✅ (PR #20, v1.0.0) |
-| 6a | Retours sur le PC principal (multi-écrans, luminosité, son, Wi-Fi, Bluetooth) | ⏳ en validation |
+| 6a | Retours sur le PC principal (multi-écrans, luminosité, son, Wi-Fi, Bluetooth) | ✅ (PR #21, v1.0.1) |
 
 ## Environnement de la VM (constaté au démarrage)
 - .NET SDK 8.0.428, GitHub CLI connecté (scopes `repo`, `workflow`).
