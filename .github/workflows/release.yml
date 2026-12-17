@@ -27,7 +27,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       # The tag name goes through the environment, never into the script text: a tag may
       # contain quotes or semicolons, and this job holds a token that can write releases.

@@ -33,7 +33,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $repoRoot 'src\WacUI.App\WacUI.App.csproj'
-$exe = Join-Path $repoRoot "src\WacUI.App\bin\$Configuration\net8.0-windows10.0.22621.0\WacUI.exe"
+$exe = Join-Path $repoRoot "src\WacUI.App\bin\$Configuration\net10.0-windows10.0.22621.0\WacUI.exe"
 $logDir = Join-Path $env:LOCALAPPDATA 'WacUI\logs'
 $shutdownEventName = 'Local\WacUI.Shutdown'
 $gracefulTimeoutMs = 5000
