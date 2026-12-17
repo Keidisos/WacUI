@@ -10,6 +10,8 @@ public sealed class AppSettings
     public DockSettings Dock { get; set; } = new();
 
     public TaskbarSettings Taskbar { get; set; } = new();
+
+    public AppearanceSettings Appearance { get; set; } = new();
 }
 
 public sealed class ClockSettings
@@ -86,4 +88,23 @@ public sealed class TaskbarSettings
     /// Hide the Windows taskbar while WacUI runs (it always comes back when WacUI exits).
     /// </summary>
     public bool HideWindowsTaskbar { get; set; } = true;
+}
+
+/// <summary>The glass of the bars, the Dock, the menus and the Launchpad.</summary>
+public sealed class AppearanceSettings
+{
+    /// <summary>
+    /// Strength of the blur, in percent: 100 is the full Windows material, lower values let the
+    /// desktop show through sharper (the material is faded), 0 leaves no blur.
+    /// </summary>
+    public int BlurIntensity { get; set; } = 100;
+
+    /// <summary>
+    /// Opacity of the tint drawn over the blur, in percent: 0 is the lightest glass (default),
+    /// 100 a near-opaque fill in the colours of the theme.
+    /// </summary>
+    public int TintOpacity { get; set; }
+
+    /// <summary>A percentage brought back between 0 and 100 (hand-edited settings file).</summary>
+    public static int Clamp(int percent) => Math.Clamp(percent, 0, 100);
 }

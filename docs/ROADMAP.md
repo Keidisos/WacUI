@@ -18,6 +18,7 @@
 | 5h | Dock : badges (notifications, progression) | ✅ (PR #15) |
 | 5i | Launchpad : menu contextuel (clic droit) | ✅ (PR #16) |
 | 5j | Dock : piles (Téléchargements) | ✅ (PR #17, #18) |
+| 5k | Réglages : intensité du flou et opacité du fond | ⏳ en validation |
 | 6 | Livraison (`WacUI-Setup.exe`) | ⏳ |
 
 ## Environnement de la VM (constaté au démarrage)
@@ -278,6 +279,16 @@ Demande de l'utilisateur : des piles comme sur macOS, en commençant par Téléc
 - Debug : `--open-stack[=fan|grid|list|menu|itemsN]`, et `--open-stack=trash…` (mêmes options) pour la Corbeille.
 - Ajouts demandés après la validation : sélection multiple dans la pile (Ctrl+clic, Maj+clic, Ctrl+A ; glisser la sélection) et clic droit sur les éléments. Le menu WacUI (Ouvrir, Ouvrir avec…, Afficher dans l'Explorateur, Copier, Couper, Renommer sur place, Supprimer vers la Corbeille, Propriétés) se termine par « Plus d'options », qui ouvre le menu de l'Explorateur (`IContextMenu` obtenu du dossier par `SHBindToParent` + `GetUIObjectOf`, sous-menus remplis via `IContextMenu3::HandleMenuMsg2`). Ouvrir avec : `SHOpenWithDialog`. Propriétés : verbe `properties`, une seule fenêtre pour toute la sélection. Raccourcis : Entrée, F2, Suppr. Toute erreur d'une extension du Shell est interceptée, elle ne peut plus arrêter WacUI.
 - La Corbeille devient une pile : un clic l'ouvre au-dessus du Dock (éventail, grille ou liste, éléments supprimés les plus récents d'abord). Un clic sélectionne ; clic droit : Restaurer, Supprimer définitivement…, Propriétés, Plus d'options ; Suppr supprime définitivement ; glisser un élément vers un dossier le restaure. En-tête : Vider la corbeille… et Ouvrir la Corbeille. Clic droit sur la Corbeille : Trier par (date de suppression, nom, type), Afficher comme (Pile ou Icône) et Présentation, enregistrés dans dock.json. L'icône vide/pleine est choisie par WacUI selon le contenu réel de la corbeille (l'Explorateur ne la change pas quand on restaure le dernier élément en le glissant dehors). Verre : le matériau Acrylic est renouvelé quand le fond d'écran, le thème ou les couleurs changent. La TopBar ne devient plus grise à l'ouverture de ses menus : DWM ne le fait qu'aux fonds Acrylic à coins carrés (`DWMWCP_DONOTROUND`) ; celui de la barre a désormais de petits coins arrondis, rejetés hors de la barre (fond un peu plus large, recoupé par une région de fenêtre). Correctif : un clic ailleurs après le menu d'un élément ferme aussi la pile.
+
+## Phase 5k — Apparence : intensité du flou et opacité du fond
+Demande de l'utilisateur : régler l'intensité et l'opacité du flou des interfaces avec un curseur.
+
+**Réalisé**
+- Nouvelle page « Apparence » des Réglages : deux curseurs de 0 à 100 % (pas de 5), appliqués en direct pendant le glissement et enregistrés dans `settings.json` (section `Appearance` : `BlurIntensity`, 100 par défaut ; `TintOpacity`, 0 par défaut ; valeurs ramenées entre 0 et 100 à la lecture).
+- Intensité du flou : l'Acrylic de Windows n'a pas de rayon réglable. La fenêtre Win32 qui porte le matériau est rendue « layered » avec une opacité globale (`SetLayeredWindowAttributes`, `LWA_ALPHA`, API documentée). DWM garde le flou, et le bureau net transparaît d'autant plus que la valeur baisse. La courbe est en racine carrée (50 % donne une opacité de 180/255), pour que le flou reste dominant sur la moitié haute du curseur. À 100 %, le style `WS_EX_LAYERED` est retiré et le rendu est identique à avant. Le constat de la phase 5b portait sur la fenêtre WPF elle-même, pas sur cette fenêtre de matériau.
+- Opacité du fond : les voiles de la TopBar, du Dock, des menus et du Launchpad sont mélangés (couleurs prémultipliées) vers un fond presque opaque aux couleurs du thème (`#F2262626` en sombre, `#F2F4F4F4` en clair).
+- Quand les effets de transparence de Windows sont coupés, la page est désactivée et une explication s'affiche (WacUI utilise alors ses fonds opaques).
+- Vérifié dans la VM sur la TopBar, le Dock et le centre de contrôle : flou à 100, 50 et 0 %, opacité à 0 et 100 %. À 50 %, la TopBar ne devient pas grise et ne clignote pas, que ce soit à l'ouverture des six menus ou pendant 16 ouvertures/fermetures rapides.
 
 ## Phase 6 — Livraison
 - `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`.

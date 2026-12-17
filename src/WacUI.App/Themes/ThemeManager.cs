@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using Microsoft.Extensions.Logging;
+using WacUI.Core.Settings;
 using WacUI.Core.Theme;
 
 namespace WacUI.Themes;
@@ -13,11 +14,15 @@ public sealed class ThemeManager
 {
     private readonly IThemeService _themeService;
     private readonly ILogger<ThemeManager> _logger;
+    private int _blurIntensity;
+    private int _tintOpacity;
 
-    public ThemeManager(IThemeService themeService, ILogger<ThemeManager> logger)
+    public ThemeManager(IThemeService themeService, AppSettings settings, ILogger<ThemeManager> logger)
     {
         _themeService = themeService;
         _logger = logger;
+        _blurIntensity = settings.Appearance.BlurIntensity;
+        _tintOpacity = settings.Appearance.TintOpacity;
         _themeService.Changed += (_, snapshot) =>
             Application.Current?.Dispatcher.BeginInvoke(new Action(() => Apply(snapshot)));
     }
@@ -28,6 +33,25 @@ public sealed class ThemeManager
     public event EventHandler<ThemeSnapshot>? Applied;
 
     public void Initialize() => Apply(_themeService.Current);
+
+    /// <summary>
+    /// New blur intensity and tint opacity (settings, or their preview while a slider moves):
+    /// the brushes and the backdrops are updated in place. UI thread.
+    /// </summary>
+    public void ApplyAppearance(int blurIntensity, int tintOpacity)
+    {
+        blurIntensity = AppearanceSettings.Clamp(blurIntensity);
+        tintOpacity = AppearanceSettings.Clamp(tintOpacity);
+        if (blurIntensity == _blurIntensity && tintOpacity == _tintOpacity)
+        {
+            // Already shown by the live preview: the save that follows changes nothing.
+            return;
+        }
+
+        _blurIntensity = blurIntensity;
+        _tintOpacity = tintOpacity;
+        Apply(_themeService.Current);
+    }
 
     private void Apply(ThemeSnapshot theme)
     {
@@ -41,13 +65,18 @@ public sealed class ThemeManager
 
         if (glass)
         {
+            // The tint opacity setting lays a fill in the theme's colours over these (GlassTint).
+            var fill = dark ? GlassTint.DarkFill : GlassTint.LightFill;
+            uint Tint(uint argb) => GlassTint.Blend(argb, fill, _tintOpacity);
+            uint[] Tints(uint[] stops) => Array.ConvertAll(stops, Tint);
+
             // Dark: a faint white sheen at the top over the material; light: a milky veil.
             // Kept faint (more transparency): Windows already tints the material. Never fully
             // transparent: a layered window lets clicks through its fully transparent pixels.
-            Set(resources, "Bar.Background", dark ? 0x03000000u : 0x14FFFFFFu);
-            Gradient(resources, "Dock.Background", dark ? [0x14FFFFFFu, 0x03FFFFFFu] : [0x59FFFFFFu, 0x26FFFFFFu]);
-            Gradient(resources, "Popup.Background", dark ? [0x0FFFFFFFu, 0x03FFFFFFu] : [0x66FFFFFFu, 0x38FFFFFFu]);
-            Gradient(resources, "Launchpad.Background", dark ? [0x0FFFFFFFu, 0x03FFFFFFu] : [0x66FFFFFFu, 0x38FFFFFFu]);
+            Set(resources, "Bar.Background", Tint(dark ? 0x03000000u : 0x14FFFFFFu));
+            Gradient(resources, "Dock.Background", Tints(dark ? [0x14FFFFFFu, 0x03FFFFFFu] : [0x59FFFFFFu, 0x26FFFFFFu]));
+            Gradient(resources, "Popup.Background", Tints(dark ? [0x0FFFFFFFu, 0x03FFFFFFu] : [0x66FFFFFFu, 0x38FFFFFFu]));
+            Gradient(resources, "Launchpad.Background", Tints(dark ? [0x0FFFFFFFu, 0x03FFFFFFu] : [0x66FFFFFFu, 0x38FFFFFFu]));
             // Light catching the edge: bright on top, faint on the sides, a softer glint at the bottom.
             Gradient(resources, "Glass.Rim", dark ? [0x8CFFFFFFu, 0x1FFFFFFFu, 0x40FFFFFFu] : [0xF2FFFFFFu, 0x59FFFFFFu, 0xA6FFFFFFu]);
             resources["Popup.Effect"] = null; // Windows draws the shadow of the material
@@ -96,8 +125,8 @@ public sealed class ThemeManager
         Set(resources, "Accent", accent);
         Set(resources, "Accent.Foreground", IsLight(accent) ? 0xFF000000u : 0xFFFFFFFFu);
 
-        _logger.LogDebug("Theme applied: {Theme}, glass {Glass}", theme, glass);
-        Glass.Apply(glass, dark);
+        _logger.LogDebug("Theme applied: {Theme}, glass {Glass}, blur {Blur} %, tint {Tint} %", theme, glass, _blurIntensity, _tintOpacity);
+        Glass.Apply(glass, dark, _blurIntensity);
         Applied?.Invoke(this, theme);
     }
 

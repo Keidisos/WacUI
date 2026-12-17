@@ -60,6 +60,7 @@ public sealed unsafe class GlassBackdrop : IDisposable
     private HWND _hwnd;
     private PixelRect _rect;
     private int _bleed;
+    private byte _strength = 255;
     private bool _shown;
 
     public GlassBackdrop(bool dark, WindowCorners corners)
@@ -157,6 +158,33 @@ public sealed unsafe class GlassBackdrop : IDisposable
         }
 
         _shown = false;
+    }
+
+    /// <summary>
+    /// How strongly the material covers the desktop, 0 to 255: below 255 the window is faded
+    /// (WS_EX_LAYERED with a constant alpha), so the desktop shows through sharper and the blur
+    /// looks lighter. Windows offers no setting for the blur radius of its material.
+    /// </summary>
+    public void SetStrength(byte strength)
+    {
+        if (_hwnd.IsNull || strength == _strength)
+        {
+            return;
+        }
+
+        var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLong(_hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        if (strength == 255)
+        {
+            // Full strength: a plain window again, as DWM draws it best.
+            _ = PInvoke.SetWindowLong(_hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, (int)(style & ~WINDOW_EX_STYLE.WS_EX_LAYERED));
+        }
+        else
+        {
+            _ = PInvoke.SetWindowLong(_hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, (int)(style | WINDOW_EX_STYLE.WS_EX_LAYERED));
+            PInvoke.SetLayeredWindowAttributes(_hwnd, new COLORREF(0), strength, LAYERED_WINDOW_ATTRIBUTES_FLAGS.LWA_ALPHA);
+        }
+
+        _strength = strength;
     }
 
     public void SetDark(bool dark)

@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
+using WacUI.Core.Theme;
 using WacUI.Interop;
 
 namespace WacUI.Themes;
@@ -23,6 +24,9 @@ public static class Glass
     public static bool IsEnabled { get; private set; }
 
     public static bool IsDark { get; private set; }
+
+    /// <summary>How strongly the material covers the desktop (blur intensity setting), 0 to 255.</summary>
+    public static byte Strength { get; private set; } = 255;
 
     /// <summary>Windows draws the Acrylic material (probed once with a hidden window).</summary>
     public static bool IsSupported
@@ -46,11 +50,13 @@ public static class Glass
         }
     }
 
-    /// <summary>Theme changed (ThemeManager): updates every surface.</summary>
-    internal static void Apply(bool enabled, bool dark)
+    /// <summary>Theme or appearance changed (ThemeManager): updates every surface.</summary>
+    /// <param name="blurIntensity">Blur intensity setting, in percent.</param>
+    internal static void Apply(bool enabled, bool dark, int blurIntensity)
     {
         IsEnabled = enabled;
         IsDark = dark;
+        Strength = GlassStrength.FromPercent(blurIntensity);
         foreach (var surface in s_surfaces.ToArray())
         {
             surface.Refresh(restack: true);
@@ -205,6 +211,7 @@ public sealed class GlassSurface : IDisposable
             _backdropDark = Glass.IsDark;
         }
 
+        _backdrop.SetStrength(Glass.Strength);
         _backdrop.Show(rect, source.Handle, restack);
     }
 
