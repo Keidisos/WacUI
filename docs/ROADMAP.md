@@ -21,8 +21,8 @@
 | 5k | Réglages : intensité du flou et opacité du fond | ✅ (PR #19) |
 | 6 | Livraison (`WacUI-Setup.exe`) | ✅ (PR #20, v1.0.0) |
 | 6a | Retours sur le PC principal (multi-écrans, luminosité, son, Wi-Fi, Bluetooth) | ✅ (PR #21, v1.0.1) |
-| 7 | Audit de sécurité et de performance ([docs/AUDIT.md](AUDIT.md)) | ✅ (PR #22) |
-| 8 | Migration vers .NET 10 LTS | ⏳ en validation |
+| 7 | Audit de sécurité et de performance ([docs/AUDIT.md](AUDIT.md)) | ✅ (PR #22, v1.1.0) |
+| 8 | Migration vers .NET 10 LTS | ✅ (PR #23, v1.1.0) |
 
 ## Environnement de la VM (constaté au démarrage)
 - .NET SDK 8.0.428, GitHub CLI connecté (scopes `repo`, `workflow`). Depuis la phase 8 : SDK .NET 10.0.405 installé au niveau système (winget), à côté du SDK 8.
