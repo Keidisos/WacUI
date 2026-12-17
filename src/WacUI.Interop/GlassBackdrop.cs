@@ -27,6 +27,21 @@ public sealed unsafe class GlassBackdrop : IDisposable
     private const uint WM_NCHITTEST = 0x0084;
     private const int HTTRANSPARENT = -1;
     private const int MA_NOACTIVATE = 3;
+    private const uint WM_SYSCOLORCHANGE = 0x0015;
+    private const uint WM_SETTINGCHANGE = 0x001A;
+    private const uint WM_ACTIVATEAPP = 0x001C;
+    private const uint WM_DISPLAYCHANGE = 0x007E;
+    private const uint WM_TIMER = 0x0113;
+    private const uint WM_THEMECHANGED = 0x031A;
+    private const uint WM_DWMCOMPOSITIONCHANGED = 0x031E;
+    private const uint WM_DWMCOLORIZATIONCOLORCHANGED = 0x0320;
+    private const uint WM_RENEW = 0x8000 + 0x47; // WM_APP + n: renew the material now
+
+    /// <summary>
+    /// Renewals after a change of wallpaper or theme: Windows fades the new wallpaper in and
+    /// applies the colours over a moment, so the material is renewed again once it is done.
+    /// </summary>
+    private static readonly (nuint Id, uint DelayMs)[] s_lateRenewals = [(1, 700), (2, 2500)];
 
     private static readonly WNDPROC s_wndProc = WndProc;
     private static bool s_registered;
@@ -105,6 +120,12 @@ public sealed unsafe class GlassBackdrop : IDisposable
 
         // Inserted after the (topmost) surface: right below it, in the topmost band.
         PInvoke.SetWindowPos(_hwnd, new HWND(surface), rect.Left, rect.Top, rect.Width, rect.Height, flags);
+        if (!_shown)
+        {
+            // Hidden, it could not take the active look: a newly shown backdrop would start grey.
+            ShellWindowStyles.DrawAsActive(_hwnd);
+        }
+
         _rect = rect;
         _shown = true;
     }
@@ -149,8 +170,51 @@ public sealed unsafe class GlassBackdrop : IDisposable
                 return new LRESULT(HTTRANSPARENT);
             case WM_MOUSEACTIVATE:
                 return new LRESULT(MA_NOACTIVATE);
+
+            // WacUI's windows were activated or deactivated (a menu, a panel opened): DWM may
+            // then draw the material inactive, a flat grey. Renewed once the change is done.
+            case WM_ACTIVATEAPP:
+                PInvoke.PostMessage(hwnd, WM_RENEW, default, default);
+                return PInvoke.DefWindowProc(hwnd, msg, wParam, lParam);
+
+            // New wallpaper, theme, colours or display: the material would keep the old look
+            // until the next click on WacUI. Renewed now and once the change has settled.
+            case WM_SETTINGCHANGE or WM_THEMECHANGED or WM_SYSCOLORCHANGE or WM_DISPLAYCHANGE
+                or WM_DWMCOMPOSITIONCHANGED or WM_DWMCOLORIZATIONCOLORCHANGED:
+                PInvoke.PostMessage(hwnd, WM_RENEW, default, default);
+                foreach (var (id, delay) in s_lateRenewals)
+                {
+                    PInvoke.SetTimer(hwnd, id, delay, null);
+                }
+
+                return PInvoke.DefWindowProc(hwnd, msg, wParam, lParam);
+            case WM_RENEW:
+                Renew(hwnd);
+                return new LRESULT(0);
+            case WM_TIMER when s_lateRenewals.Any(r => r.Id == wParam.Value):
+                PInvoke.KillTimer(hwnd, wParam.Value);
+                Renew(hwnd);
+                return new LRESULT(0);
             default:
                 return PInvoke.DefWindowProc(hwnd, msg, wParam, lParam);
         }
+    }
+
+    /// <summary>
+    /// Has DWM draw the material again, as a click on WacUI did: the backdrop is set again,
+    /// the frame recomputed, and the window drawn active.
+    /// </summary>
+    private static void Renew(HWND hwnd)
+    {
+        if (!PInvoke.IsWindowVisible(hwnd))
+        {
+            return; // done when it is shown (Show)
+        }
+
+        Dwm.TryEnableAcrylic(hwnd);
+        PInvoke.SetWindowPos(hwnd, HWND.Null, 0, 0, 0, 0,
+            SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED | SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE |
+            SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOOWNERZORDER);
+        ShellWindowStyles.DrawAsActive(hwnd);
     }
 }
